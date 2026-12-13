@@ -11,12 +11,12 @@ export default function Frekuensi({ now }: { now: number | null }) {
   const ringkasan = jam.map((h) => `${String(h).padStart(2, "0")}:00 ${FREKUENSI[h]} kereta`).join(", ");
 
   return (
-    <section aria-label="Keberangkatan per jam" className="mb-5 rounded-2xl bg-kartu p-4">
+    <section aria-label="Keberangkatan per jam" className="mb-4 rounded-2xl bg-kartu p-3 md:mb-5 md:p-4">
       <div className="mb-3 flex items-baseline justify-between">
         <h2 className="text-[15px] font-semibold text-teks">Keberangkatan per jam</h2>
         <span className="text-[13px] text-teks-redup">{total} kereta</span>
       </div>
-      <div className="flex h-24 items-end gap-1" role="img" aria-label={ringkasan}>
+      <div className="flex h-16 items-end gap-1 md:h-24" role="img" aria-label={ringkasan}>
         {jam.map((h) => (
           <div key={h} className="flex h-full flex-1 flex-col justify-end" aria-hidden="true" title={`${String(h).padStart(2, "0")}:00 — ${FREKUENSI[h]} kereta`}>
             <div

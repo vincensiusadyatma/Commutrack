@@ -225,7 +225,7 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
     );
 
   const tombol =
-    "grid h-11 w-11 place-items-center text-[15px] font-semibold text-teks hover:bg-kartu focus-visible:outline-2 focus-visible:outline-teks";
+    "grid h-9 w-9 place-items-center text-[15px] font-semibold text-teks hover:bg-kartu focus-visible:outline-2 focus-visible:outline-teks md:h-11 md:w-11";
 
   return (
     <div className="relative h-full w-full">
@@ -235,6 +235,8 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
         initialViewState={lihat.current ?? { bounds: BATAS.rute, fitBoundsOptions: { padding: 60 } }}
         maxBounds={BATAS.maks}
         minZoom={9}
+        // di HP: atribusi dilipat jadi ikon "i" supaya tidak menutupi peta
+        attributionControl={{ compact: true }}
         // MSAA: tepi model 3D dan gedung halus, tidak bergerigi
         canvasContextAttributes={{ antialias: true }}
         interactiveLayerIds={ikonSiap ? ["kereta-ikon", "kereta-3d", "stasiun-titik"] : ["kereta-3d", "stasiun-titik"]}
@@ -406,7 +408,7 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
       )}
       {!ikonSiap && !gagal && <div className="absolute inset-0 animate-pulse bg-kartu" aria-hidden="true" />}
       {!gagal && (
-        <div className="absolute bottom-4 left-4 flex max-w-[60%] flex-col gap-1 rounded-2xl bg-latar/85 px-3 py-2 text-[12px] leading-snug text-teks shadow-md backdrop-blur-md">
+        <div className="absolute bottom-4 left-4 hidden max-w-[60%] flex-col gap-1 rounded-2xl bg-latar/85 px-3 py-2 text-[12px] leading-snug text-teks shadow-md backdrop-blur-md md:flex">
           {JALUR.map(({ rute }) => (
             <span key={rute.id} className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: rute.warna }} aria-hidden="true" />
@@ -415,7 +417,7 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
           ))}
         </div>
       )}
-      <div className="absolute right-4 top-4 flex flex-col gap-2">
+      <div className="absolute right-3 top-3 flex flex-col gap-1.5 md:right-4 md:top-4 md:gap-2">
         <div className="flex flex-col overflow-hidden rounded-2xl bg-latar/85 shadow-md backdrop-blur-md">
           <button type="button" className={tombol} onClick={toggle3d} aria-pressed={tiga} aria-label="Tampilan 3D">
             {tiga ? "2D" : "3D"}

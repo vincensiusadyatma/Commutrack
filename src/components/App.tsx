@@ -6,7 +6,7 @@ import { SEMUA_STASIUN, TRIPS as trips, intervalRute, layananDi, relRute, stasiu
 import Detail, { BadgeRute, DetailRute, DetailStasiun, FotoThumb, IkonRute, formatLagi } from "./Detail";
 import Frekuensi from "./Frekuensi";
 import Terdekat from "./Terdekat";
-import { Moon, Search, Sun } from "lucide-react";
+import { ChevronDown, ChevronUp, Maximize2, Minimize2, Moon, Search, Sun } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -19,6 +19,14 @@ const Peta = dynamic(() => import("./Peta"), { ssr: false });
 
 const ruteDari = (id: string) => RUTE.find((r) => r.id === id)!;
 const TAB = ["Kereta", "Rute", "Stasiun"] as const;
+
+// panel bawah di HP: satu baris info, setengah layar, atau satu layar penuh (di atas peta)
+type Panel = "mini" | "setengah" | "penuh";
+const ALTURA: Record<Panel, string> = {
+  mini: "h-[4.25rem]",
+  setengah: "h-[58dvh]",
+  penuh: "fixed inset-0 z-40 h-dvh md:static md:z-auto",
+};
 
 // pesan saat pencarian tidak menemukan apa pun
 function KosongCari({ teks }: { teks: string }) {
@@ -41,6 +49,7 @@ export default function App() {
   const [pilih, setPilih] = useState<string | null>(null);
   const [pilihStasiun, setPilihStasiun] = useState<string | null>(null);
   const [pilihRute, setPilihRute] = useState<string | null>(null);
+  const [panel, setPanel] = useState<Panel>("setengah");
   // tema dibaca dari penyimpanan/sistem; saat render server dianggap terang
   const tema = useSyncExternalStore(langgananTema, temaEfektif, (): Tema => "terang");
 
@@ -62,6 +71,7 @@ export default function App() {
     const t = trips.find((x) => x.no === no);
     if (!t) return;
     setPilih(no);
+    setPanel((p) => (p === "mini" ? "setengah" : p));
     setPilihStasiun(null);
     setPilihRute(null);
     const s = stasiunRute(t.rute);
@@ -74,6 +84,7 @@ export default function App() {
     const s = SEMUA_STASIUN.find((x) => x.kode === kode);
     if (!s) return;
     setPilihStasiun(kode);
+    setPanel((p) => (p === "mini" ? "setengah" : p));
     setPilih(null);
     setPilihRute(null);
     setFokus({ lat: s.lat, lng: s.lng });
@@ -115,10 +126,34 @@ export default function App() {
 
   return (
     <div className="flex h-dvh flex-col-reverse md:flex-row">
-      <aside className="flex h-[48dvh] w-full shrink-0 flex-col bg-latar md:h-full md:w-[400px]">
+      <aside
+        className={`flex w-full shrink-0 flex-col overflow-hidden bg-latar pb-[env(safe-area-inset-bottom)] transition-[height] duration-300 ease-out motion-reduce:transition-none md:h-full md:w-[400px] md:overflow-visible ${ALTURA[panel]}`}
+      >
         <div className="h-1 shrink-0 bg-gradient-to-r from-amber-500 via-orange-400 to-rose-500" aria-hidden="true" />
-        {/* pegangan geser untuk tampilan mobile (panel di bawah peta) */}
-        <div className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-garis md:hidden" aria-hidden="true" />
+        {/* mode mini (HP): hanya satu baris info; ketuk untuk membuka */}
+        <button
+          type="button"
+          onClick={() => setPanel("setengah")}
+          aria-label="Buka panel jadwal"
+          className={`${panel === "mini" ? "flex" : "hidden"} min-h-0 flex-1 items-center justify-between gap-3 px-5 text-left md:hidden`}
+        >
+          <span className="shrink-0 text-[16px] font-semibold tabular-nums text-teks">
+            {now !== null ? `${jamDari(now)} WIB` : "Memuat jam…"}
+          </span>
+          <span className="truncate text-[14px] text-teks-redup">{kereta.length} kereta berjalan</span>
+          <ChevronUp className="h-5 w-5 shrink-0 text-teks-redup" aria-hidden="true" />
+        </button>
+        {/* pegangan (HP): ciutkan ke satu baris atau turunkan dari layar penuh */}
+        <button
+          type="button"
+          onClick={() => setPanel((p) => (p === "penuh" ? "setengah" : "mini"))}
+          aria-label={panel === "penuh" ? "Turunkan dari layar penuh" : "Ciutkan panel"}
+          className={`${panel === "mini" ? "hidden" : "flex"} w-full shrink-0 flex-col items-center gap-0.5 pb-1 pt-2 focus-visible:outline-2 focus-visible:outline-teks md:hidden`}
+        >
+          <span className="h-1.5 w-10 rounded-full bg-garis" aria-hidden="true" />
+          <ChevronDown className="h-4 w-4 text-teks-redup" aria-hidden="true" />
+        </button>
+        <div className={`${panel === "mini" ? "hidden md:flex" : "flex"} min-h-0 flex-1 flex-col`}>
         <header className="flex items-center gap-3 px-5 pt-5">
           <div className="min-w-0 flex-1">
             <h1 className="text-[22px] font-semibold tracking-tight text-teks">Commuter Jogja Live</h1>
@@ -136,6 +171,14 @@ export default function App() {
               )}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => setPanel((p) => (p === "penuh" ? "setengah" : "penuh"))}
+            aria-label={panel === "penuh" ? "Keluar layar penuh" : "Layar penuh"}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-garis bg-kartu text-teks md:hidden"
+          >
+            {panel === "penuh" ? <Minimize2 className="h-[18px] w-[18px]" /> : <Maximize2 className="h-[18px] w-[18px]" />}
+          </button>
           <Tooltip>
             <TooltipTrigger asChild>
               <button
@@ -188,7 +231,7 @@ export default function App() {
           />
         </div>
 
-        <div key={kunciKonten} className="masuk panel-scroll mt-4 flex-1 overflow-y-auto px-5 pb-4">
+        <div key={kunciKonten} className="masuk panel-scroll mt-4 min-h-0 flex-1 overflow-y-auto px-5 pb-4">
           {tripPilih && (
             <Detail
               key={tripPilih.no}
@@ -232,7 +275,10 @@ export default function App() {
               {!cari && (
                 <>
                   <Terdekat now={now} onKereta={bukaDetail} onStasiun={bukaStasiun} />
-                  <Frekuensi now={now} />
+                  {/* di HP grafik disembunyikan supaya daftar kereta punya ruang */}
+                  <div className="hidden md:block">
+                    <Frekuensi now={now} />
+                  </div>
                 </>
               )}
               <div className="mb-2 flex items-baseline justify-between">
@@ -347,9 +393,10 @@ export default function App() {
           )}
         </div>
 
-        <footer className="border-t border-garis px-5 py-3 text-[12px] leading-snug text-teks-redup">
+        <footer className="hidden border-t border-garis px-5 py-3 text-[12px] leading-snug text-teks-redup md:block">
           Posisi kereta adalah perkiraan menurut jadwal, bukan lokasi GPS. Data peta © kontributor OpenStreetMap · Jadwal: tiptip.id, Kompas, Tribun Jogja, Metro TV · Tidak berafiliasi dengan KAI Commuter
         </footer>
+        </div>
       </aside>
 
       <main className="min-h-0 flex-1">

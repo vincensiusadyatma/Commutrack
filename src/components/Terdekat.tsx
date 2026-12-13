@@ -57,7 +57,7 @@ export default function Terdekat({
 
   if (keadaan.status !== "ok") {
     return (
-      <section aria-label="Stasiun terdekat" className="mb-5 flex items-center justify-between gap-3 rounded-2xl bg-kartu p-4">
+      <section aria-label="Stasiun terdekat" className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-kartu p-3 md:mb-5 md:p-4">
         <div className="min-w-0">
           <h2 className="text-[15px] font-semibold text-teks">Stasiun terdekat</h2>
           <p className="text-[13px] text-teks-redup" role={keadaan.status === "gagal" ? "alert" : undefined}>
@@ -76,7 +76,7 @@ export default function Terdekat({
   const berikut = now === null ? [] : keberangkatan(TRIPS, stasiunRute, stasiun.kode, now, 3);
 
   return (
-    <section aria-label="Stasiun terdekat" className="mb-5 rounded-2xl bg-kartu p-4">
+    <section aria-label="Stasiun terdekat" className="mb-4 rounded-2xl bg-kartu p-3 md:mb-5 md:p-4">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[12px] font-medium uppercase tracking-wide text-teks-redup">Stasiun terdekat</p>
