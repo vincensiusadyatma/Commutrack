@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { LocateFixed } from "lucide-react";
-import { SEMUA_STASIUN, TRIPS, stasiunRute } from "@/lib/data";
+import { useData } from "@/lib/konteks";
 import { keberangkatan, type Stasiun } from "@/lib/posisi";
 import { formatLagi } from "./Detail";
 
@@ -29,6 +29,7 @@ export default function Terdekat({
   onKereta: (no: string) => void;
   onStasiun: (kode: string) => void;
 }) {
+  const { SEMUA_STASIUN, TRIPS, stasiunRute } = useData();
   const [keadaan, setKeadaan] = useState<Keadaan>({ status: "awal" });
 
   const cari = () => {

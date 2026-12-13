@@ -47,3 +47,19 @@ next-env.d.ts
 # file agent (generated/lokal)
 /AGENTS.md
 /CLAUDE.md
+
+# catatan & file sementara (tidak perlu di repo)
+/referensi*.png
+*.log
+*.bak
+*.tmp
+*.swp
+Thumbs.db
+desktop.ini
+
+# editor
+.vscode/
+.idea/
+
+# pengaturan lokal Claude (bisa berisi izin/rahasia lokal)
+.claude/

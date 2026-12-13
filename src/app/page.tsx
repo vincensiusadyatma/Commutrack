@@ -1,5 +1,5 @@
-import App from "@/components/App";
+import Gerbang from "@/components/Gerbang";
 
 export default function Home() {
-  return <App />;
+  return <Gerbang />;
 }

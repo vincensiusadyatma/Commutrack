@@ -100,10 +100,6 @@ body {
   }
 }
 
-.stasiun-mengambang {
-  animation: mengambang 2.4s ease-in-out infinite;
-}
-
 /* panel masuk halus saat ganti tab atau membuka detail */
 @keyframes masuk {
   from {

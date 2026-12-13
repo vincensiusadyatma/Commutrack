@@ -1,7 +1,8 @@
-import { FREKUENSI } from "@/lib/data";
+import { useData } from "@/lib/konteks";
 
 // batang jumlah keberangkatan per jam dari titik awal; jam sekarang disorot
 export default function Frekuensi({ now }: { now: number | null }) {
+  const { FREKUENSI } = useData();
   const awal = FREKUENSI.findIndex((n) => n > 0);
   const akhir = FREKUENSI.length - 1 - [...FREKUENSI].reverse().findIndex((n) => n > 0);
   const jam = Array.from({ length: akhir - awal + 1 }, (_, i) => awal + i);

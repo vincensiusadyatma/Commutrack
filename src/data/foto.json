@@ -148,5 +148,809 @@
     "pembuat": "Frostedcave",
     "lisensi": "CC BY-SA 4.0",
     "sumber": "https://commons.wikimedia.org/wiki/File:Prameks_553.jpg"
+  },
+  "krl-bogor": {
+    "src": "/foto/krl-bogor.jpg",
+    "pembuat": "Ayu Saraswati31",
+    "lisensi": "CC0 (domain publik)",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_(kereta_rel_listrik)_di_Stasiun_Bogor.jpg"
+  },
+  "krl-rangkasbitung": {
+    "src": "/foto/krl-rangkasbitung.jpg",
+    "pembuat": "Andra Radithya",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_di_Stasiun_Rangkasbitung.jpg"
+  },
+  "krl-tangerang": {
+    "src": "/foto/krl-tangerang.jpg",
+    "pembuat": "Muhammad Pascal Fajrin",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:7117_Duri-Tangerang.jpg"
+  },
+  "krl-tanjungpriok": {
+    "src": "/foto/krl-tanjungpriok.jpg",
+    "pembuat": "Muhammad Pascal Fajrin",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KFW_K3_1_11_13_Tanjung_Priok.jpg"
+  },
+  "krl-cikarang": {
+    "src": "/foto/krl-cikarang.jpg",
+    "pembuat": "TyewongX",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_SFC120-V_Cikarang_Line.jpg"
+  },
+  "mrt": {
+    "src": "/foto/mrt.jpg",
+    "pembuat": "VulcanSphere",
+    "lisensi": "CC BY 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_trains.jpg"
+  },
+  "lrt-jabodebek": {
+    "src": "/foto/lrt-jabodebek.jpg",
+    "pembuat": "Gunawan Kartapranata",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:LRT_Jabodebek_train_at_Dukuh_Atas_1.jpg"
+  },
+  "lrt-jakarta": {
+    "src": "/foto/lrt-jakarta.jpg",
+    "pembuat": "NFarras",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Jakarta_LRT_Train_at_Velodrome_LRT_Station.jpg"
+  },
+  "DP": {
+    "src": "/foto/st-dp.jpg",
+    "pembuat": "Muhammad Pascal Fajrin",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:205-142_KA_1209_Depok-Jakarta.jpg"
+  },
+  "CTA": {
+    "src": "/foto/krl-bogor.jpg",
+    "pembuat": "Ayu Saraswati31",
+    "lisensi": "CC0 (domain publik)",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_(kereta_rel_listrik)_di_Stasiun_Bogor.jpg"
+  },
+  "BJD": {
+    "src": "/foto/krl-bogor.jpg",
+    "pembuat": "Ayu Saraswati31",
+    "lisensi": "CC0 (domain publik)",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_(kereta_rel_listrik)_di_Stasiun_Bogor.jpg"
+  },
+  "CLT": {
+    "src": "/foto/krl-bogor.jpg",
+    "pembuat": "Ayu Saraswati31",
+    "lisensi": "CC0 (domain publik)",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_(kereta_rel_listrik)_di_Stasiun_Bogor.jpg"
+  },
+  "BOO": {
+    "src": "/foto/st-boo.jpg",
+    "pembuat": "Herusutimbul",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_Jakarta_Kota_(Stasiun_Beos).jpg"
+  },
+  "DPB": {
+    "src": "/foto/krl-bogor.jpg",
+    "pembuat": "Ayu Saraswati31",
+    "lisensi": "CC0 (domain publik)",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_(kereta_rel_listrik)_di_Stasiun_Bogor.jpg"
+  },
+  "POC": {
+    "src": "/foto/krl-bogor.jpg",
+    "pembuat": "Ayu Saraswati31",
+    "lisensi": "CC0 (domain publik)",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_(kereta_rel_listrik)_di_Stasiun_Bogor.jpg"
+  },
+  "UI": {
+    "src": "/foto/krl-bogor.jpg",
+    "pembuat": "Ayu Saraswati31",
+    "lisensi": "CC0 (domain publik)",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_(kereta_rel_listrik)_di_Stasiun_Bogor.jpg"
+  },
+  "UP": {
+    "src": "/foto/krl-bogor.jpg",
+    "pembuat": "Ayu Saraswati31",
+    "lisensi": "CC0 (domain publik)",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_(kereta_rel_listrik)_di_Stasiun_Bogor.jpg"
+  },
+  "LNA": {
+    "src": "/foto/st-lna.jpg",
+    "pembuat": "Herryz",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_Lenteng_Agung.jpg"
+  },
+  "TNT": {
+    "src": "/foto/st-tnt.jpg",
+    "pembuat": "RasyaAbhirama13",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Skybridge_Stasiun_Tanjung_Barat.jpg"
+  },
+  "PSM": {
+    "src": "/foto/st-psm.jpg",
+    "pembuat": "Unknown authorUnknown author",
+    "lisensi": "CC0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Pasar_Minggu_Station_(2018-05-10_08.52.00_Piqsels.com_en).jpg"
+  },
+  "PSMB": {
+    "src": "/foto/st-psmb.jpg",
+    "pembuat": "Sersan Mayor Kururu",
+    "lisensi": "CC BY-SA 3.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Pasar_Minggu_Baru_Station.jpg"
+  },
+  "DRN": {
+    "src": "/foto/st-drn.jpg",
+    "pembuat": "Fadly Kurniadi",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Kalibata_City_from_Duren_Kalibata_Station.jpg"
+  },
+  "CW": {
+    "src": "/foto/st-cw.jpg",
+    "pembuat": "Afrogindahood",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Cawang_Station_2022.jpg"
+  },
+  "TEB": {
+    "src": "/foto/st-teb.jpg",
+    "pembuat": "Akhmad Fauzi",
+    "lisensi": "CC BY 3.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_Tebet_-_panoramio.jpg"
+  },
+  "MRI": {
+    "src": "/foto/st-mri.jpg",
+    "pembuat": "BPMI Sekretariat Presiden/Citra",
+    "lisensi": "Public domain",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Kereta_LRT_Jakarta_mendekati_Stasiun_LRT_Manggarai.jpg"
+  },
+  "CKI": {
+    "src": "/foto/st-cki.jpg",
+    "pembuat": "Irvan Cahyo N",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_Cikini_aerial_view.jpg"
+  },
+  "GDD": {
+    "src": "/foto/krl-bogor.jpg",
+    "pembuat": "Ayu Saraswati31",
+    "lisensi": "CC0 (domain publik)",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_(kereta_rel_listrik)_di_Stasiun_Bogor.jpg"
+  },
+  "JUA": {
+    "src": "/foto/st-jua.jpg",
+    "pembuat": "sugeng widodo",
+    "lisensi": "CC BY-SA 3.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Jalan_dekat_Stasiun_Juanda,_Jakarta_Pusat_-_panoramio.jpg"
+  },
+  "SW": {
+    "src": "/foto/st-sw.jpg",
+    "pembuat": "Dydyanita",
+    "lisensi": "CC0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_Juanda_(JUA)_adalah_stasiun_kereta_api_layang_kelas_II_di_Pasar_Baru,_Sawah_Besar,_Jakarta_Pusat,_yang_khusus_melayani_KRL.png"
+  },
+  "MGB": {
+    "src": "/foto/st-mgb.jpg",
+    "pembuat": "M65.MGBD1",
+    "lisensi": "CC BY 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:CRRC_SFC-120V_(CLI-125.7000)_Departing_From_Mangga_Besar_Station_Bound_For_Jakarta_Kota_In_Bogor_Line.png"
+  },
+  "JAY": {
+    "src": "/foto/st-jay.jpg",
+    "pembuat": "Irvan Cahyo N",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_Jayakarta_depan.jpg"
+  },
+  "JAKK": {
+    "src": "/foto/st-jakk.jpg",
+    "pembuat": "Irvan Cahyo N",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Jakarta_Kota_underpass_tenants.jpg"
+  },
+  "PDRG": {
+    "src": "/foto/krl-bogor.jpg",
+    "pembuat": "Ayu Saraswati31",
+    "lisensi": "CC0 (domain publik)",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_(kereta_rel_listrik)_di_Stasiun_Bogor.jpg"
+  },
+  "CBN": {
+    "src": "/foto/krl-bogor.jpg",
+    "pembuat": "Ayu Saraswati31",
+    "lisensi": "CC0 (domain publik)",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_(kereta_rel_listrik)_di_Stasiun_Bogor.jpg"
+  },
+  "NMO": {
+    "src": "/foto/st-nmo.jpg",
+    "pembuat": "Desta231206",
+    "lisensi": "CC BY 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Yurakucho7000Saikyo95(7).jpg"
+  },
+  "PRP": {
+    "src": "/foto/krl-rangkasbitung.jpg",
+    "pembuat": "Andra Radithya",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_di_Stasiun_Rangkasbitung.jpg"
+  },
+  "JTK": {
+    "src": "/foto/krl-rangkasbitung.jpg",
+    "pembuat": "Andra Radithya",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_di_Stasiun_Rangkasbitung.jpg"
+  },
+  "CC": {
+    "src": "/foto/krl-rangkasbitung.jpg",
+    "pembuat": "Andra Radithya",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_di_Stasiun_Rangkasbitung.jpg"
+  },
+  "CSK": {
+    "src": "/foto/krl-rangkasbitung.jpg",
+    "pembuat": "Andra Radithya",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_di_Stasiun_Rangkasbitung.jpg"
+  },
+  "SRP": {
+    "src": "/foto/st-srp.jpg",
+    "pembuat": "Irvan Cahyo N",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:JPO_Stasiun_Pondok_Ranji.jpg"
+  },
+  "RU": {
+    "src": "/foto/st-ru.jpg",
+    "pembuat": "Sulthan Naufal",
+    "lisensi": "CC BY 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:WITM-205_Shuttle_Bus_Indorent_of_GIIAS_in_ICE_BSD_Tangerang,_Indonesia.jpg"
+  },
+  "SDM": {
+    "src": "/foto/krl-rangkasbitung.jpg",
+    "pembuat": "Andra Radithya",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_di_Stasiun_Rangkasbitung.jpg"
+  },
+  "JMU": {
+    "src": "/foto/krl-rangkasbitung.jpg",
+    "pembuat": "Andra Radithya",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_di_Stasiun_Rangkasbitung.jpg"
+  },
+  "PDJ": {
+    "src": "/foto/st-pdj.jpg",
+    "pembuat": "Irvan Cahyo N",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:JPO_Stasiun_Pondok_Ranji.jpg"
+  },
+  "KBY": {
+    "src": "/foto/st-kby.jpg",
+    "pembuat": "Alif Mikail",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Skywalk_Kebayoran_Lama.jpg"
+  },
+  "PLM": {
+    "src": "/foto/st-plm.jpg",
+    "pembuat": "VulcanSphere",
+    "lisensi": "CC BY 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Palmerah_Railway_Station_at_night.jpg"
+  },
+  "THB": {
+    "src": "/foto/st-thb.jpg",
+    "pembuat": "BPMI Sekretariat Presiden/Citra",
+    "lisensi": "Public domain",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_Tanah_Abang_Baru.jpg"
+  },
+  "CJT": {
+    "src": "/foto/krl-rangkasbitung.jpg",
+    "pembuat": "Andra Radithya",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_di_Stasiun_Rangkasbitung.jpg"
+  },
+  "DAR": {
+    "src": "/foto/krl-rangkasbitung.jpg",
+    "pembuat": "Andra Radithya",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_di_Stasiun_Rangkasbitung.jpg"
+  },
+  "TEJ": {
+    "src": "/foto/krl-rangkasbitung.jpg",
+    "pembuat": "Andra Radithya",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_di_Stasiun_Rangkasbitung.jpg"
+  },
+  "TGS": {
+    "src": "/foto/krl-rangkasbitung.jpg",
+    "pembuat": "Andra Radithya",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_di_Stasiun_Rangkasbitung.jpg"
+  },
+  "CKY": {
+    "src": "/foto/krl-rangkasbitung.jpg",
+    "pembuat": "Andra Radithya",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_di_Stasiun_Rangkasbitung.jpg"
+  },
+  "MJ": {
+    "src": "/foto/st-mj.jpg",
+    "pembuat": "Muhammad Pascal Fajrin",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:203_series_BOO109_KRL_Commuter_Line_Maja.jpg"
+  },
+  "CTR": {
+    "src": "/foto/krl-rangkasbitung.jpg",
+    "pembuat": "Andra Radithya",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_di_Stasiun_Rangkasbitung.jpg"
+  },
+  "RK": {
+    "src": "/foto/st-rk.jpg",
+    "pembuat": "Andra Radithya",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Perhentian_(Halte)_kereta_api_nonaktif_Pondok_Betung.jpg"
+  },
+  "SUD": {
+    "src": "/foto/st-sud.jpg",
+    "pembuat": "Irvan Cahyo N",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Sudirman_railway_station.jpg"
+  },
+  "SUDB": {
+    "src": "/foto/st-sudb.jpg",
+    "pembuat": "Irvan Cahyo N",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Papan_Nama_Stasiun_BNI_City.jpg"
+  },
+  "DU": {
+    "src": "/foto/st-du.jpg",
+    "pembuat": "Gunawan Kartapranata",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Duri_Station_1.JPG"
+  },
+  "AK": {
+    "src": "/foto/st-ak.jpg",
+    "pembuat": "Irvan Cahyo N",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Sekitar_Stasiun_Angke.jpg"
+  },
+  "TNG": {
+    "src": "/foto/st-tng.jpg",
+    "pembuat": "Boniepepitho",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Halte_TransJakarta_Puri_Beta_2.jpg"
+  },
+  "THI": {
+    "src": "/foto/krl-tangerang.jpg",
+    "pembuat": "Muhammad Pascal Fajrin",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:7117_Duri-Tangerang.jpg"
+  },
+  "BPR": {
+    "src": "/foto/krl-tangerang.jpg",
+    "pembuat": "Muhammad Pascal Fajrin",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:7117_Duri-Tangerang.jpg"
+  },
+  "PI": {
+    "src": "/foto/st-pi.jpg",
+    "pembuat": "Sulthan Naufal",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:TJ0738_Metrotrans_Transjakarta_Cityline_2_LE_Laksana.jpg"
+  },
+  "KDS": {
+    "src": "/foto/st-kds.jpg",
+    "pembuat": "Enperfectify World",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Kalideres_Station,_August_2024_(1).jpg"
+  },
+  "RW": {
+    "src": "/foto/st-rw.jpg",
+    "pembuat": "Hanif Al Husaini",
+    "lisensi": "CC BY 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_Rawa_Buaya_01.jpg"
+  },
+  "BOI": {
+    "src": "/foto/st-boi.jpg",
+    "pembuat": "Cal1407 at Indonesian Wikipedia",
+    "lisensi": "CC BY-SA 3.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:BOI_04.jpg"
+  },
+  "TKO": {
+    "src": "/foto/st-tko.jpg",
+    "pembuat": "Enperfectify World",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Taman_Kota_Station_entrance,_February_2024.jpg"
+  },
+  "PSG": {
+    "src": "/foto/st-psg.jpg",
+    "pembuat": "Ronniecoln Loudtiago",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Pesing_Station_entrance,_2021.jpg"
+  },
+  "GRG": {
+    "src": "/foto/st-grg.jpg",
+    "pembuat": "The original uploader was Fikri RA at Indonesian Wikipedia.",
+    "lisensi": "Public domain",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Peron_Stasiun_Grogol_2015.jpg"
+  },
+  "KPB": {
+    "src": "/foto/st-kpb.jpg",
+    "pembuat": "NFarras",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Sign_of_Kampung_Bandan_Railway_Station.jpg"
+  },
+  "AC": {
+    "src": "/foto/st-ac.jpg",
+    "pembuat": "Irvan Cahyo N",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Front_side_of_Ancol_railway_station.jpg"
+  },
+  "TPK": {
+    "src": "/foto/st-tpk.jpg",
+    "pembuat": "Alifro Maldini",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Tanjung_Priok_Railway_Station.jpg"
+  },
+  "JIS": {
+    "src": "/foto/st-jis.jpg",
+    "pembuat": "Austyn Jaya",
+    "lisensi": "CC0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Jakarta_International_Stadium_Ralway_Station_Building_(Front_Side).jpg"
+  },
+  "MTR": {
+    "src": "/foto/st-mtr.jpg",
+    "pembuat": "Andra Radithya",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Peron_pulau_Stasiun_Matraman,_Jakarta..jpg"
+  },
+  "JNG": {
+    "src": "/foto/st-jng.jpg",
+    "pembuat": "Irvan Cahyo N",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:JPO_Halte_Stasiun_Jatinegara_ke_Stasiun.jpg"
+  },
+  "KLD": {
+    "src": "/foto/st-kld.jpg",
+    "pembuat": "Arifin.wijaya at Indonesian Wikipedia",
+    "lisensi": "CC BY-SA 3.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Pintu_masuk_Stasiun_Klender_Baru,_2019.jpg"
+  },
+  "BUA": {
+    "src": "/foto/st-bua.jpg",
+    "pembuat": "Akhlispurnomo",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Buaran_Train_Station.jpg"
+  },
+  "KLDB": {
+    "src": "/foto/st-kldb.jpg",
+    "pembuat": "Arifin.wijaya at Indonesian Wikipedia",
+    "lisensi": "CC BY-SA 3.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Pintu_masuk_Stasiun_Klender_Baru,_2019.jpg"
+  },
+  "CUK": {
+    "src": "/foto/st-cuk.jpg",
+    "pembuat": "NFarras",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Unused_Cakung_BRT_Station_(2022).jpg"
+  },
+  "KRI": {
+    "src": "/foto/krl-cikarang.jpg",
+    "pembuat": "TyewongX",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_SFC120-V_Cikarang_Line.jpg"
+  },
+  "BKS": {
+    "src": "/foto/st-bks.jpg",
+    "pembuat": "Herusutimbul",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_Jakarta_Kota_(Stasiun_Beos).jpg"
+  },
+  "BKST": {
+    "src": "/foto/st-bkst.jpg",
+    "pembuat": "KOMITE NASIONAL KESELAMATAN TRANSPORTASI REPUBLIK INDONESIA",
+    "lisensi": "Public domain",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KNKT.26.04.03.02-Final-Report_(page_36-b_crop).jpg"
+  },
+  "TB": {
+    "src": "/foto/st-tb.jpg",
+    "pembuat": "TyewongX (talk · contribs)",
+    "lisensi": "CC BY 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:JR_205-5_TB.jpg"
+  },
+  "CIT": {
+    "src": "/foto/krl-cikarang.jpg",
+    "pembuat": "TyewongX",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_SFC120-V_Cikarang_Line.jpg"
+  },
+  "TLM": {
+    "src": "/foto/krl-cikarang.jpg",
+    "pembuat": "TyewongX",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_SFC120-V_Cikarang_Line.jpg"
+  },
+  "CKR": {
+    "src": "/foto/st-ckr.jpg",
+    "pembuat": "Irvan Cahyo N",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Sudirman_railway_station_new_platform.jpg"
+  },
+  "RJW": {
+    "src": "/foto/st-rjw.jpg",
+    "pembuat": "Syaifan Bahtiar Nirwansyah",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_Rajawali_2020.jpg"
+  },
+  "KMO": {
+    "src": "/foto/st-kmo.jpg",
+    "pembuat": "Wibowo Djatmiko (Wie146)",
+    "lisensi": "CC BY-SA 3.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Kemayoran_sta_100210-0840.jpg"
+  },
+  "GST": {
+    "src": "/foto/krl-cikarang.jpg",
+    "pembuat": "TyewongX",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:KRL_SFC120-V_Cikarang_Line.jpg"
+  },
+  "KMT": {
+    "src": "/foto/st-kmt.jpg",
+    "pembuat": "Syaifan Bahtiar Nirwansyah",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_Kramat.jpg"
+  },
+  "POK": {
+    "src": "/foto/st-pok.jpg",
+    "pembuat": "Afrogindahood",
+    "lisensi": "CC BY-SA 3.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Pondok_Jati_Station_00.jpg"
+  },
+  "PSE": {
+    "src": "/foto/st-pse.jpg",
+    "pembuat": "Mallory Cessair",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_Pasar_Senen,_Jakarta_Pusat.jpg"
+  },
+  "MRT-LBB": {
+    "src": "/foto/st-mrt-lbb.jpg",
+    "pembuat": "Syaifan Bahtiar Nirwansyah",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Kereta_MRT_Jakarta_di_Stasiun_MRT_Lebak_Bulus.jpg"
+  },
+  "MRT-FTM": {
+    "src": "/foto/st-mrt-ftm.jpg",
+    "pembuat": "Irvan Cahyo N",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Bangunan_Stasiun_Fatmawati.jpg"
+  },
+  "MRT-CPR": {
+    "src": "/foto/st-mrt-cpr.jpg",
+    "pembuat": "Kaliper1",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Cipete_Raya_MRT_station_1_Mar_II.jpg"
+  },
+  "MRT-HJN": {
+    "src": "/foto/st-mrt-hjn.jpg",
+    "pembuat": "Irfan Muhammad",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_TS11_leaving_Haji_Nawi_Station.jpg"
+  },
+  "MRT-BLA": {
+    "src": "/foto/st-mrt-bla.jpg",
+    "pembuat": "Irfantraveller21",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:MRT_Train_at_Blok_A_station.jpg"
+  },
+  "MRT-BLM": {
+    "src": "/foto/st-mrt-blm.jpg",
+    "pembuat": "Ayamkola",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Peron_Stasiun_MRT_Blok_M.jpg"
+  },
+  "MRT-ASN": {
+    "src": "/foto/st-mrt-asn.jpg",
+    "pembuat": "VulcanSphere",
+    "lisensi": "CC BY 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_train_departing_from_ASEAN_MRT_Station.jpg"
+  },
+  "MRT-SNY": {
+    "src": "/foto/st-mrt-sny.jpg",
+    "pembuat": "Firzafp",
+    "lisensi": "CC BY 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:SCTV_Tower,_Senayan_City_-_Jakarta.jpg"
+  },
+  "MRT-IST": {
+    "src": "/foto/st-mrt-ist.jpg",
+    "pembuat": "RasyaAbhirama13",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Istora_Mandiri_MRT_Station_Entrance.jpg"
+  },
+  "MRT-BNH": {
+    "src": "/foto/st-mrt-bnh.jpg",
+    "pembuat": "VulcanSphere",
+    "lisensi": "CC BY 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Jakarta_MRT_Bendungan_Hilir_Station_Platform.jpg"
+  },
+  "MRT-STB": {
+    "src": "/foto/st-mrt-stb.jpg",
+    "pembuat": "Medelam",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Pintu_Stasiun_MRT_Setiabudi.jpg"
+  },
+  "MRT-DKA": {
+    "src": "/foto/st-mrt-dka.jpg",
+    "pembuat": "Syaifan Bahtiar Nirwansyah",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_MRT_Jakarta_Dukuh_Atas.jpg"
+  },
+  "MRT-BHI": {
+    "src": "/foto/st-mrt-bhi.jpg",
+    "pembuat": "RasyaAbhirama13",
+    "lisensi": "CC BY-SA 3.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Bundaran_HI_MRT_station_signage.jpg"
+  },
+  "LRT-CRC": {
+    "src": "/foto/st-lrt-crc.jpg",
+    "pembuat": "RasyaAbhirama13",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Ciracas_LRT_Station.jpg"
+  },
+  "LRT-KRB": {
+    "src": "/foto/st-lrt-krb.jpg",
+    "pembuat": "Sumberjaya2014",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:StasiunLRTKPR_12-09-23.jpg"
+  },
+  "LRT-TMI": {
+    "src": "/foto/st-lrt-tmi.jpg",
+    "pembuat": "RasyaAbhirama13",
+    "lisensi": "CC BY-SA 3.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:(6)_TMII_LRT_Station.jpg"
+  },
+  "LRT-CWG": {
+    "src": "/foto/st-lrt-cwg.jpg",
+    "pembuat": "Afrogindahood",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Cawang_Station_2022.jpg"
+  },
+  "LRT-CLW": {
+    "src": "/foto/st-lrt-clw.jpg",
+    "pembuat": "RasyaAbhirama13",
+    "lisensi": "CC BY-SA 3.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Ciliwung_LRT_Station.jpg"
+  },
+  "LRT-CKK": {
+    "src": "/foto/st-lrt-ckk.jpg",
+    "pembuat": "NFarras for Transport for Bandung",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Cikoko_Stasiun_Cawang_BRT_Station_and_Cikoko_LRT_Station.jpg"
+  },
+  "LRT-PCR": {
+    "src": "/foto/st-lrt-pcr.jpg",
+    "pembuat": "Medelam",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_LRT_Pancoran_2024_(1).png"
+  },
+  "LRT-KNG": {
+    "src": "/foto/st-lrt-kng.jpg",
+    "pembuat": "RasyaAbhirama13",
+    "lisensi": "CC BY-SA 3.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Kuningan_LRT_Station.jpg"
+  },
+  "LRT-RSD": {
+    "src": "/foto/st-lrt-rsd.jpg",
+    "pembuat": "RasyaAbhirama13",
+    "lisensi": "CC BY-SA 3.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Rasuna_Said_LRT_Station.jpg"
+  },
+  "LRT-STB": {
+    "src": "/foto/st-lrt-stb.jpg",
+    "pembuat": "Medelam",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Pintu_Stasiun_MRT_Setiabudi.jpg"
+  },
+  "LRT-DKA": {
+    "src": "/foto/st-lrt-dka.jpg",
+    "pembuat": "Syaifan Bahtiar Nirwansyah",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_MRT_Jakarta_Dukuh_Atas.jpg"
+  },
+  "LRT-HRJ": {
+    "src": "/foto/st-lrt-hrj.jpg",
+    "pembuat": "RasyaAbhirama13",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Jalan_Akses_ke_Stasiun_LRT_Harjamukti.jpg"
+  },
+  "LRT-JTM": {
+    "src": "/foto/st-lrt-jtm.jpg",
+    "pembuat": "Sumberjaya2014",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:StasiunLRTBekTim_16-10-21.jpg"
+  },
+  "LRT-BKB": {
+    "src": "/foto/st-lrt-bkb.jpg",
+    "pembuat": "Fikri RA",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Revo_Town_Footbridge_to_Bekasi_Barat_LRT_station.jpg"
+  },
+  "LRT-CK2": {
+    "src": "/foto/lrt-jabodebek.jpg",
+    "pembuat": "Gunawan Kartapranata",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:LRT_Jabodebek_train_at_Dukuh_Atas_1.jpg"
+  },
+  "LRT-CK1": {
+    "src": "/foto/lrt-jabodebek.jpg",
+    "pembuat": "Gunawan Kartapranata",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:LRT_Jabodebek_train_at_Dukuh_Atas_1.jpg"
+  },
+  "LRT-JBB": {
+    "src": "/foto/lrt-jabodebek.jpg",
+    "pembuat": "Gunawan Kartapranata",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:LRT_Jabodebek_train_at_Dukuh_Atas_1.jpg"
+  },
+  "LRT-HLM": {
+    "src": "/foto/st-lrt-hlm.jpg",
+    "pembuat": "Irvan Cahyo N",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Halim_LRT_Station_entrance.jpg"
+  },
+  "LRTJ-KPG": {
+    "src": "/foto/st-lrtj-kpg.jpg",
+    "pembuat": "Irvan Cahyo N",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Sunter_Kelapa_Gading_barat_dalam.jpg"
+  },
+  "LRTJ-BLU": {
+    "src": "/foto/st-lrtj-blu.jpg",
+    "pembuat": "AdriansyahYS",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:LRT_Jakarta_-_Hyundai_Rotem_LRV_in_Boulevard_Utara_Station.jpg"
+  },
+  "LRTJ-BLS": {
+    "src": "/foto/st-lrtj-bls.jpg",
+    "pembuat": "Medelam",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_LRT_Boulevard_Selatan_(Desember_2024)_01.jpg"
+  },
+  "LRTJ-PLM": {
+    "src": "/foto/st-lrtj-plm.jpg",
+    "pembuat": "Sumberjaya2014",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Pulomas_LRT_platform.jpg"
+  },
+  "LRTJ-EQS": {
+    "src": "/foto/st-lrtj-eqs.jpg",
+    "pembuat": "Medelam",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Tampak_Luar_Stasiun_LRT_Equestrian_2024.jpg"
+  },
+  "LRTJ-VLD": {
+    "src": "/foto/st-lrtj-vld.jpg",
+    "pembuat": "AdriansyahYS",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:LRT_Jakarta_-_Hyundai_Rotem_LRV_Leaving_Velodrome_Station.jpg"
+  },
+  "LRTJ-RWM": {
+    "src": "/foto/st-lrtj-rwm.jpg",
+    "pembuat": "Jauhsekali",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_LRT_Rawamangun_dalam_pembangunan_040624_5.jpg"
+  },
+  "LRTJ-PRM": {
+    "src": "/foto/st-lrtj-prm.jpg",
+    "pembuat": "RasyaAbhirama13",
+    "lisensi": "CC BY-SA 3.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Pramuka_LIA_Transjakarta_BRT_station.jpg"
+  },
+  "LRTJ-MTR": {
+    "src": "/foto/st-lrtj-mtr.jpg",
+    "pembuat": "Andra Radithya",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Peron_pulau_Stasiun_Matraman,_Jakarta..jpg"
+  },
+  "LRTJ-PRK": {
+    "src": "/foto/st-lrtj-prk.jpg",
+    "pembuat": "Cilangkahan2account",
+    "lisensi": "CC BY-SA 4.0",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Stasiun_LRTJ_Proklamasi.png"
+  },
+  "LRTJ-MRI": {
+    "src": "/foto/st-lrtj-mri.jpg",
+    "pembuat": "BPMI Sekretariat Presiden/Citra",
+    "lisensi": "Public domain",
+    "sumber": "https://commons.wikimedia.org/wiki/File:Kereta_LRT_Jakarta_mendekati_Stasiun_LRT_Manggarai.jpg"
   }
 }

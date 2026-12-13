@@ -7,6 +7,7 @@ export type Rute = {
   warna: string;
   foto: string; // kunci di foto.json
   tarif?: string; // hanya bila sumbernya menyebutkan
+  sistem?: string; // krl | mrt | jbdb (LRT Jabodebek) | lrtj (LRT Jakarta); kosong = KRL
 };
 
 const HIJAU = "#1f8a4c";

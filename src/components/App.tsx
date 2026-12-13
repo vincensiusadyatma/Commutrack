@@ -1,24 +1,26 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { jamDari, keberangkatan, keretaAktif, menitDari, menitTrip, posisi, status, urutan } from "@/lib/posisi";
-import { SEMUA_STASIUN, TRIPS as trips, intervalRute, layananDi, relRute, stasiunRute } from "@/lib/data";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { jamDari, keberangkatan, keretaAktif, menitDari, menitTrip, posisi, status, urutan, type Keberangkatan } from "@/lib/posisi";
+import type { GrupSistem } from "@/lib/data";
+import { useData } from "@/lib/konteks";
 import Detail, { BadgeRute, DetailRute, DetailStasiun, FotoThumb, IkonRute, formatLagi } from "./Detail";
 import Frekuensi from "./Frekuensi";
 import Terdekat from "./Terdekat";
-import { ChevronDown, ChevronUp, Maximize2, Minimize2, Moon, Search, Sun } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, Maximize2, Minimize2, Moon, Search, Sun } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { RUTE, type Rute } from "@/data/rute";
+import type { Rute } from "@/data/rute";
 import { gantiTema, langgananTema, temaEfektif, type Tema } from "@/lib/tema";
 
 // MapLibre butuh window, jadi peta tidak dirender di server
 const Peta = dynamic(() => import("./Peta"), { ssr: false });
 
-const ruteDari = (id: string) => RUTE.find((r) => r.id === id)!;
 const TAB = ["Kereta", "Rute", "Stasiun"] as const;
+// jadwal dirender per bagian: ribuan baris sekaligus membuat DOM besar dan animasi tersendat
+const BATAS_DAFTAR = 60;
 
 // panel bawah di HP: satu baris info, setengah layar, atau satu layar penuh (di atas peta)
 type Panel = "mini" | "setengah" | "penuh";
@@ -41,10 +43,26 @@ function KosongCari({ teks }: { teks: string }) {
   );
 }
 
-export default function App() {
+export default function App({ onKembali }: { onKembali: () => void }) {
+  const { judul, atribusi, RUTE, TRIPS: trips, SEMUA_STASIUN, stasiunRute, relRute, intervalRute, layananDi, grupRute } = useData();
+  const ruteDari = (id: string) => RUTE.find((r) => r.id === id)!;
   const [now, setNow] = useState<number | null>(null);
   const [tab, setTab] = useState<(typeof TAB)[number]>("Kereta");
   const [q, setQ] = useState("");
+  const [batas, setBatas] = useState(BATAS_DAFTAR);
+  const [sistem, setSistem] = useState<GrupSistem>("semua");
+  // kartu Stasiunku: stasiun pilihan disimpan di perangkat per wilayah
+  const KUNCI_STASIUNKU = `stasiunku-${judul}`;
+  const [stasiunku, setStasiunku] = useState<string>(() => {
+    const simpan = typeof window !== "undefined" ? window.localStorage.getItem(KUNCI_STASIUNKU) : null;
+    if (simpan && SEMUA_STASIUN.some((x) => x.kode === simpan)) return simpan;
+    return (SEMUA_STASIUN.find((x) => x.nama === "Tanah Abang") ?? SEMUA_STASIUN[0]).kode;
+  });
+  useEffect(() => {
+    window.localStorage.setItem(KUNCI_STASIUNKU, stasiunku);
+  }, [KUNCI_STASIUNKU, stasiunku]);
+  // pencarian atau rute baru = daftar kembali ke bagian pertama
+  useEffect(() => setBatas(BATAS_DAFTAR), [q]);
   const [fokus, setFokus] = useState<{ lat: number; lng: number } | null>(null);
   const [pilih, setPilih] = useState<string | null>(null);
   const [pilihStasiun, setPilihStasiun] = useState<string | null>(null);
@@ -78,7 +96,7 @@ export default function App() {
     const k = posisi(t, s, menitDari(new Date()), relRute(t.rute));
     const asal = urutan(t, s)[0];
     setFokus({ lat: k?.lat ?? asal.lat, lng: k?.lng ?? asal.lng });
-  }, []);
+  }, [trips, stasiunRute, relRute]);
   const stasiunTerpilih = SEMUA_STASIUN.find((s) => s.kode === pilihStasiun);
   const bukaStasiun = useCallback((kode: string) => {
     const s = SEMUA_STASIUN.find((x) => x.kode === kode);
@@ -88,7 +106,7 @@ export default function App() {
     setPilih(null);
     setPilihRute(null);
     setFokus({ lat: s.lat, lng: s.lng });
-  }, []);
+  }, [SEMUA_STASIUN]);
   const rutePilih = RUTE.find((r) => r.id === pilihRute);
   const infoRute = (r: Rute) => {
     const iv = intervalRute(r.id);
@@ -113,10 +131,60 @@ export default function App() {
   const adaDetail = Boolean(tripPilih || stasiunTerpilih || rutePilih);
 
   // daftar yang sudah disaring pencarian
-  const daftarKereta = trips.filter(
-    (t) => cocok(t.no) || cocok(t.rute) || cocok(t.tujuan) || cocok(ruteDari(t.rute).layanan) || t.jam.some(cocok),
+  const daftarKereta = useMemo(
+    () =>
+      trips.filter(
+        (t) =>
+          (sistem === "semua" || grupRute(t.rute) === sistem) &&
+          (cocok(t.no) || cocok(t.rute) || cocok(t.tujuan) || cocok(ruteDari(t.rute).layanan) || t.jam.some(cocok)),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [trips, cari, RUTE, sistem, grupRute],
   );
-  const daftarRute = RUTE.filter((r) => cocok(r.ke) || cocok(r.layanan));
+  // jumlah kereta per kelompok sistem (untuk chip); chip hanya tampil bila ada MRT atau LRT
+  const jumlahGrup = useMemo(() => {
+    const j = { semua: trips.length, krl: 0, mrt: 0, lrt: 0 };
+    for (const t of trips) j[grupRute(t.rute)]++;
+    return j;
+  }, [trips, grupRute]);
+  const adaCampuran = jumlahGrup.mrt + jumlahGrup.lrt > 0;
+  // tombol filter sistem (KRL / MRT / LRT), dipakai bersama di tab Kereta dan Rute
+  const chipSistem = adaCampuran ? (
+              <div role="group" aria-label="Filter sistem" className="mb-3 flex flex-wrap gap-2">
+                {(["semua", "krl", "mrt", "lrt"] as const)
+                  .filter((g) => g === "semua" || jumlahGrup[g] > 0)
+                  .map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      aria-pressed={sistem === g}
+                      onClick={() => setSistem(g)}
+                      className={`rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-teks ${
+                        sistem === g ? "bg-teks text-latar" : "bg-kartu text-teks hover:bg-hover"
+                      }`}
+                    >
+                      {g === "semua" ? "Semua" : g.toUpperCase()} <span className="tabular-nums opacity-70">{jumlahGrup[g]}</span>
+                    </button>
+                  ))}
+              </div>
+  ) : null;
+  // papan Stasiunku: keberangkatan berikutnya dari stasiun pilihan, dikelompokkan per tujuan
+  // dihitung ulang hanya saat menit berganti (tampilan hanya menit), bukan tiap detik
+  const menitBulat = now === null ? null : Math.floor(now);
+  const arahStasiunku = useMemo(() => {
+    const arah = new Map<string, Keberangkatan[]>();
+    if (menitBulat === null) return arah;
+    for (const b of keberangkatan(trips, stasiunRute, stasiunku, menitBulat, 16)) {
+      const a = arah.get(b.trip.tujuan) ?? [];
+      if (a.length < 2) a.push(b);
+      arah.set(b.trip.tujuan, a);
+    }
+    return arah;
+  }, [menitBulat, stasiunku, trips, stasiunRute]);
+  const namaStasiunku = SEMUA_STASIUN.find((x) => x.kode === stasiunku)?.nama ?? "";
+  const daftarRute = RUTE.filter(
+    (r) => (sistem === "semua" || grupRute(r.id) === sistem) && (cocok(r.ke) || cocok(r.layanan)),
+  );
   const daftarStasiun = SEMUA_STASIUN.filter((s) => cocok(s.nama) || cocok(s.kode));
   // ganti tab atau buka detail = konten masuk ulang dengan animasi
   const kunciKonten = `${tab}-${pilih ?? ""}-${pilihStasiun ?? ""}-${pilihRute ?? ""}`;
@@ -155,8 +223,16 @@ export default function App() {
         </button>
         <div className={`${panel === "mini" ? "hidden md:flex" : "flex"} min-h-0 flex-1 flex-col`}>
         <header className="flex items-center gap-3 px-5 pt-5">
+          <button
+            type="button"
+            onClick={onKembali}
+            aria-label="Kembali ke pilihan wilayah"
+            className="-ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-teks transition-colors hover:bg-kartu focus-visible:outline-2 focus-visible:outline-teks"
+          >
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
           <div className="min-w-0 flex-1">
-            <h1 className="text-[22px] font-semibold tracking-tight text-teks">Commuter Jogja Live</h1>
+            <h1 className="text-[22px] font-semibold tracking-tight text-teks">{judul}</h1>
             <p className="mt-0.5 flex items-center gap-2 text-[14px] text-teks-redup">
               <span className="relative flex h-2 w-2" aria-hidden="true">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-aksen opacity-75 motion-reduce:animate-none" />
@@ -281,6 +357,67 @@ export default function App() {
                   </div>
                 </>
               )}
+              <section aria-label="Stasiunku" className="mb-4 rounded-2xl bg-kartu p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[12px] font-medium uppercase tracking-wide text-teks-redup">Stasiunku</p>
+                    <p className="truncate text-[18px] font-semibold text-teks">{namaStasiunku}</p>
+                  </div>
+                  <label className="shrink-0 text-[13px] font-medium text-aksen-teks">
+                    <span className="sr-only">Pilih stasiun</span>
+                    <select
+                      value={stasiunku}
+                      onChange={(e) => setStasiunku(e.target.value)}
+                      className="max-w-[11rem] rounded-lg bg-latar px-2 py-1.5 text-[13px] text-teks ring-1 ring-garis focus-visible:outline-2 focus-visible:outline-aksen"
+                    >
+                      {[...SEMUA_STASIUN]
+                        .sort((a, b) => a.nama.localeCompare(b.nama))
+                        .map((x) => (
+                          <option key={x.kode} value={x.kode}>
+                            {x.nama}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                </div>
+                {now === null ? (
+                  <p className="mt-3 text-[14px] text-teks-redup">Memuat jadwal…</p>
+                ) : arahStasiunku.size === 0 ? (
+                  <p className="mt-3 text-[14px] text-teks-redup">Tidak ada keberangkatan lagi hari ini.</p>
+                ) : (
+                  [...arahStasiunku.entries()].slice(0, 4).map(([tujuan, daftar]) => (
+                    <div key={tujuan} className="mt-3 border-t border-garis pt-3 first:mt-2 first:border-0 first:pt-0">
+                      <p className="mb-1 text-[13px] text-teks-redup">Ke {tujuan}</p>
+                      <ul className="space-y-1">
+                        {daftar.map((b) => {
+                          const r = ruteDari(b.trip.rute);
+                          return (
+                            <li key={b.trip.no}>
+                              <button
+                                type="button"
+                                onClick={() => bukaDetail(b.trip.no)}
+                                className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks"
+                              >
+                                <span
+                                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white"
+                                  style={{ background: r.warna }}
+                                  aria-hidden="true"
+                                >
+                                  {r.singkat}
+                                </span>
+                                <span className="min-w-0 flex-1 truncate text-[14px] text-teks">{b.trip.no}</span>
+                                <span className="text-[15px] font-semibold tabular-nums text-teks">{b.jam}</span>
+                                <span className="w-14 text-right text-[12px] tabular-nums text-teks-redup">{formatLagi(b.lagi)}</span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ))
+                )}
+              </section>
+              {chipSistem}
               <div className="mb-2 flex items-baseline justify-between">
                 <h2 className="text-[17px] font-semibold text-teks">Jadwal hari ini</h2>
                 <span className="text-[13px] text-teks-redup">
@@ -295,7 +432,7 @@ export default function App() {
                         <Skeleton className="h-11 w-full rounded-xl" />
                       </li>
                     ))
-                  : daftarKereta.map((t, i) => {
+                  : daftarKereta.slice(0, batas).map((t, i) => {
                     const r = ruteDari(t.rute);
                     const k = kereta.find((x) => x.no === t.no);
                     const st = status(t, stasiunRute(t.rute), now);
@@ -343,6 +480,15 @@ export default function App() {
                     );
                   })}
               </ul>
+              {daftarKereta.length > batas && (
+                <button
+                  type="button"
+                  onClick={() => setBatas((b) => b + BATAS_DAFTAR)}
+                  className="mt-3 w-full rounded-xl bg-kartu px-4 py-3 text-[14px] font-medium text-teks transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks"
+                >
+                  Tampilkan lebih banyak ({daftarKereta.length - batas} lagi)
+                </button>
+              )}
               {now !== null && daftarKereta.length === 0 && <KosongCari teks={q} />}
             </>
           )}
@@ -351,8 +497,9 @@ export default function App() {
             <>
               <div className="mb-2 flex items-baseline justify-between">
                 <h2 className="text-[17px] font-semibold text-teks">Commuter Line</h2>
-                <span className="text-[13px] text-teks-redup">{RUTE.length} rute</span>
+                <span className="text-[13px] text-teks-redup">{daftarRute.length} rute</span>
               </div>
+              {chipSistem && <div className="mb-3">{chipSistem}</div>}
               <ul className="divide-y divide-garis overflow-hidden rounded-2xl bg-kartu">
                 {daftarRute.map((r) => (
                   <li key={r.id}>
@@ -394,7 +541,7 @@ export default function App() {
         </div>
 
         <footer className="hidden border-t border-garis px-5 py-3 text-[12px] leading-snug text-teks-redup md:block">
-          Posisi kereta adalah perkiraan menurut jadwal, bukan lokasi GPS. Data peta © kontributor OpenStreetMap · Jadwal: tiptip.id, Kompas, Tribun Jogja, Metro TV · Tidak berafiliasi dengan KAI Commuter
+          Posisi kereta adalah perkiraan menurut jadwal, bukan lokasi GPS. Data peta © kontributor OpenStreetMap · {atribusi} · Tidak berafiliasi dengan KAI Commuter
         </footer>
         </div>
       </aside>
@@ -406,6 +553,7 @@ export default function App() {
           pilihan={tripPilih ?? null}
           onPilih={bukaDetail}
           onPilihStasiun={bukaStasiun}
+          sistem={sistem}
         />
       </main>
     </div>

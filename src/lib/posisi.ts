@@ -1,5 +1,5 @@
 export type Stasiun = { kode: string; nama: string; lat: number; lng: number };
-export type Trip = { no: string; rute: string; tujuan: string; jam: string[] };
+export type Trip = { no: string; rute: string; tujuan: string; jam: string[]; hari?: string };
 export type Aktif = {
   no: string;
   rute: string;
@@ -188,12 +188,20 @@ export const jejak = (k: Aktif, stasiun: Stasiun[], rel?: Garis[], panjang = 150
 };
 
 // stasiunRute / relRute: daftar stasiun & geometri rel milik rute trip
+// trip yang bisa sedang berjalan pada `now` (menit): cukup jendela waktunya, posisi tidak perlu dihitung untuk yang lain
+const mungkinBerjalan = (t: Trip, now: number) => {
+  const m = menitTrip(t);
+  const a = m[0] - 2;
+  const b = m[m.length - 1] + 2;
+  return (now >= a && now <= b) || (now + 1440 >= a && now + 1440 <= b);
+};
+
 export const keretaAktif = (
   trips: Trip[],
   stasiunRute: (rute: string) => Stasiun[],
   now: number,
   relRute?: (rute: string) => Garis[] | undefined,
-) => trips.map((t) => posisi(t, stasiunRute(t.rute), now, relRute?.(t.rute))).filter((k): k is Aktif => k !== null);
+) => trips.filter((t) => mungkinBerjalan(t, now)).map((t) => posisi(t, stasiunRute(t.rute), now, relRute?.(t.rute))).filter((k): k is Aktif => k !== null);
 
 // kemunculan berikutnya dari jam jadwal `m` (menit, bisa ≥ 1440 untuk bagian trip lewat tengah malam), dalam menit dari `now`
 const menuju = (m: number, now: number) => Math.min(...[m - 1440, m, m + 1440].filter((x) => x >= now)) - now;
