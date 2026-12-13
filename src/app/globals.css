@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+/* tema terang default; gelap bila data-tema="gelap", atau bila tanpa pilihan dan sistem gelap */
+:root {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #171717;
+  --latar: #ffffff;
+  --kartu: #f4f4f5;
+  --hover: rgb(228 228 231 / 0.6);
+  --garis: #e4e4e7;
+  --teks: #18181b;
+  --teks-redup: #52525b;
+  --aksen: #d97706; /* status berjalan, sorotan */
+  --aksen-teks: #b45309; /* aksen untuk teks kecil di latar terang */
+}
+
+/* gelap: pilihan pengguna, atau tanpa pilihan dan sistem gelap */
+:root[data-tema="gelap"] {
+  color-scheme: dark;
+  --background: #18181b;
+  --foreground: #fafafa;
+  --latar: #18181b;
+  --kartu: #27272a;
+  --hover: rgb(63 63 70 / 0.6);
+  --garis: #3f3f46;
+  --teks: #fafafa;
+  --teks-redup: #a1a1aa;
+  --aksen: #f59e0b;
+  --aksen-teks: #fbbf24;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema]) {
+    color-scheme: dark;
+    --background: #18181b;
+    --foreground: #fafafa;
+    --latar: #18181b;
+    --kartu: #27272a;
+    --hover: rgb(63 63 70 / 0.6);
+    --garis: #3f3f46;
+    --teks: #fafafa;
+    --teks-redup: #a1a1aa;
+    --aksen: #f59e0b;
+    --aksen-teks: #fbbf24;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-latar: var(--latar);
+  --color-kartu: var(--kartu);
+  --color-hover: var(--hover);
+  --color-garis: var(--garis);
+  --color-teks: var(--teks);
+  --color-teks-redup: var(--teks-redup);
+  --color-aksen: var(--aksen);
+  --color-aksen-teks: var(--aksen-teks);
+  /* token shadcn/ui, dipetakan ke palet di atas */
+  --color-accent: var(--garis);
+  --color-accent-foreground: var(--teks);
+  --color-border: var(--garis);
+  --color-destructive: #dc2626;
+  --color-input: var(--garis);
+  --color-muted: var(--kartu);
+  --color-muted-foreground: var(--teks-redup);
+  --color-primary: var(--aksen);
+  --color-primary-foreground: #1c1917;
+  --color-ring: var(--aksen);
+  --color-secondary: var(--kartu);
+  --color-secondary-foreground: var(--teks);
+  --font-sans: var(--font-figtree);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-figtree), system-ui, sans-serif;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--aksen) 35%, transparent);
+}
+
+/* scrollbar tipis, menyatu dengan tema */
+.panel-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--garis) transparent;
+}
+
+/* ikon stasiun di peta: naik-turun sedikit */
+@keyframes mengambang {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.stasiun-mengambang {
+  animation: mengambang 2.4s ease-in-out infinite;
+}
+
+/* panel masuk halus saat ganti tab atau membuka detail */
+@keyframes masuk {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.masuk {
+  animation: masuk 0.3s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stasiun-mengambang,
+  .masuk {
+    animation: none;
+  }
+}
