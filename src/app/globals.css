@@ -116,9 +116,42 @@ body {
   animation: masuk 0.3s ease-out both;
 }
 
+/* garis angin di sekitar kereta: mengalir mundur searah jalan (sumbu x sudah diputar ke arah kereta) */
+@keyframes angin {
+  0% {
+    transform: translateX(170px);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.3;
+  }
+  65% {
+    opacity: 0.3;
+  }
+  100% {
+    transform: translateX(-170px);
+    opacity: 0;
+  }
+}
+
+/* garis angin halus: ujungnya memudar, sedikit kabur, dan kecepatan tiap garis berbeda (durasi diisi inline) */
+.garis-angin {
+  position: absolute;
+  height: 1.5px;
+  border-radius: 2px;
+  background: linear-gradient(to left, transparent, var(--teks) 50%, transparent);
+  filter: blur(0.6px);
+  opacity: 0;
+  animation: angin 0.9s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .stasiun-mengambang,
-  .masuk {
+  .masuk,
+  .garis-angin {
     animation: none;
+  }
+  .garis-angin {
+    display: none;
   }
 }

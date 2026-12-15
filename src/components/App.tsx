@@ -22,11 +22,10 @@ const TAB = ["Kereta", "Rute", "Stasiun"] as const;
 // jadwal dirender per bagian: ribuan baris sekaligus membuat DOM besar dan animasi tersendat
 const BATAS_DAFTAR = 60;
 
-// panel bawah di HP: satu baris info, setengah layar, atau satu layar penuh (di atas peta)
-type Panel = "mini" | "setengah" | "penuh";
+// panel bawah di HP: hanya satu baris info (peta terlihat penuh) atau satu layar penuh; tidak ada setengah layar
+type Panel = "mini" | "penuh";
 const ALTURA: Record<Panel, string> = {
   mini: "h-[4.25rem]",
-  setengah: "h-[58dvh]",
   penuh: "fixed inset-0 z-40 h-dvh md:static md:z-auto",
 };
 
@@ -67,7 +66,7 @@ export default function App({ onKembali }: { onKembali: () => void }) {
   const [pilih, setPilih] = useState<string | null>(null);
   const [pilihStasiun, setPilihStasiun] = useState<string | null>(null);
   const [pilihRute, setPilihRute] = useState<string | null>(null);
-  const [panel, setPanel] = useState<Panel>("setengah");
+  const [panel, setPanel] = useState<Panel>("mini");
   // tema dibaca dari penyimpanan/sistem; saat render server dianggap terang
   const tema = useSyncExternalStore(langgananTema, temaEfektif, (): Tema => "terang");
 
@@ -89,7 +88,6 @@ export default function App({ onKembali }: { onKembali: () => void }) {
     const t = trips.find((x) => x.no === no);
     if (!t) return;
     setPilih(no);
-    setPanel((p) => (p === "mini" ? "setengah" : p));
     setPilihStasiun(null);
     setPilihRute(null);
     const s = stasiunRute(t.rute);
@@ -102,7 +100,6 @@ export default function App({ onKembali }: { onKembali: () => void }) {
     const s = SEMUA_STASIUN.find((x) => x.kode === kode);
     if (!s) return;
     setPilihStasiun(kode);
-    setPanel((p) => (p === "mini" ? "setengah" : p));
     setPilih(null);
     setPilihRute(null);
     setFokus({ lat: s.lat, lng: s.lng });
@@ -130,17 +127,25 @@ export default function App({ onKembali }: { onKembali: () => void }) {
   };
   const adaDetail = Boolean(tripPilih || stasiunTerpilih || rutePilih);
 
-  // daftar yang sudah disaring pencarian
-  const daftarKereta = useMemo(
-    () =>
-      trips.filter(
-        (t) =>
-          (sistem === "semua" || grupRute(t.rute) === sistem) &&
-          (cocok(t.no) || cocok(t.rute) || cocok(t.tujuan) || cocok(ruteDari(t.rute).layanan) || t.jam.some(cocok)),
-      ),
+  // daftar yang sudah disaring pencarian; kereta yang sedang berjalan di atas, lalu yang paling dekat berangkat
+  // dihitung ulang hanya saat menit berganti (urutan tidak perlu tiap detik)
+  const menitBulat = now === null ? null : Math.floor(now);
+  const daftarKereta = useMemo(() => {
+    const hasil = trips.filter(
+      (t) =>
+        (sistem === "semua" || grupRute(t.rute) === sistem) &&
+        (cocok(t.no) || cocok(t.rute) || cocok(t.tujuan) || cocok(ruteDari(t.rute).layanan) || t.jam.some(cocok)),
+    );
+    if (menitBulat === null) return hasil;
+    return hasil
+      .map((t) => ({
+        t,
+        k: posisi(t, stasiunRute(t.rute), menitBulat, relRute(t.rute)) ? -1 : (menitTrip(t)[0] - menitBulat + 1440) % 1440,
+      }))
+      .sort((a, b) => a.k - b.k)
+      .map((x) => x.t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [trips, cari, RUTE, sistem, grupRute],
-  );
+  }, [trips, cari, RUTE, sistem, grupRute, menitBulat, stasiunRute, relRute]);
   // jumlah kereta per kelompok sistem (untuk chip); chip hanya tampil bila ada MRT atau LRT
   const jumlahGrup = useMemo(() => {
     const j = { semua: trips.length, krl: 0, mrt: 0, lrt: 0 };
@@ -170,7 +175,6 @@ export default function App({ onKembali }: { onKembali: () => void }) {
   ) : null;
   // papan Stasiunku: keberangkatan berikutnya dari stasiun pilihan, dikelompokkan per tujuan
   // dihitung ulang hanya saat menit berganti (tampilan hanya menit), bukan tiap detik
-  const menitBulat = now === null ? null : Math.floor(now);
   const arahStasiunku = useMemo(() => {
     const arah = new Map<string, Keberangkatan[]>();
     if (menitBulat === null) return arah;
@@ -182,6 +186,8 @@ export default function App({ onKembali }: { onKembali: () => void }) {
     return arah;
   }, [menitBulat, stasiunku, trips, stasiunRute]);
   const namaStasiunku = SEMUA_STASIUN.find((x) => x.kode === stasiunku)?.nama ?? "";
+  // keberangkatan berikutnya dari Stasiunku, untuk baris ringkas di panel mini (HP)
+  const berikut = menitBulat === null ? null : keberangkatan(trips, stasiunRute, stasiunku, menitBulat, 1)[0];
   const daftarRute = RUTE.filter(
     (r) => (sistem === "semua" || grupRute(r.id) === sistem) && (cocok(r.ke) || cocok(r.layanan)),
   );
@@ -201,20 +207,29 @@ export default function App({ onKembali }: { onKembali: () => void }) {
         {/* mode mini (HP): hanya satu baris info; ketuk untuk membuka */}
         <button
           type="button"
-          onClick={() => setPanel("setengah")}
+          onClick={() => setPanel("penuh")}
           aria-label="Buka panel jadwal"
           className={`${panel === "mini" ? "flex" : "hidden"} min-h-0 flex-1 items-center justify-between gap-3 px-5 text-left md:hidden`}
         >
           <span className="shrink-0 text-[16px] font-semibold tabular-nums text-teks">
             {now !== null ? `${jamDari(now)} WIB` : "Memuat jam…"}
           </span>
-          <span className="truncate text-[14px] text-teks-redup">{kereta.length} kereta berjalan</span>
+          {/* kereta/stasiun yang dipilih dari peta tampil di baris ini, peta tetap terlihat */}
+          <span className="truncate text-[14px] text-teks-redup">
+            {tripPilih
+              ? `Kereta ${tripPilih.no} → ${tripPilih.tujuan}`
+              : stasiunTerpilih
+                ? stasiunTerpilih.nama
+                : berikut
+                  ? `${namaStasiunku} · ${berikut.jam} ke ${berikut.trip.tujuan}`
+                  : `${kereta.length} kereta berjalan`}
+          </span>
           <ChevronUp className="h-5 w-5 shrink-0 text-teks-redup" aria-hidden="true" />
         </button>
         {/* pegangan (HP): ciutkan ke satu baris atau turunkan dari layar penuh */}
         <button
           type="button"
-          onClick={() => setPanel((p) => (p === "penuh" ? "setengah" : "mini"))}
+          onClick={() => setPanel("mini")}
           aria-label={panel === "penuh" ? "Turunkan dari layar penuh" : "Ciutkan panel"}
           className={`${panel === "mini" ? "hidden" : "flex"} w-full shrink-0 flex-col items-center gap-0.5 pb-1 pt-2 focus-visible:outline-2 focus-visible:outline-teks md:hidden`}
         >
@@ -225,8 +240,15 @@ export default function App({ onKembali }: { onKembali: () => void }) {
         <header className="flex items-center gap-3 px-5 pt-5">
           <button
             type="button"
-            onClick={onKembali}
-            aria-label="Kembali ke pilihan wilayah"
+            onClick={() => {
+              // detail terbuka: panah menutup detail dulu, baru kembali ke pilihan wilayah
+              if (adaDetail) {
+                setPilih(null);
+                setPilihStasiun(null);
+                setPilihRute(null);
+              } else onKembali();
+            }}
+            aria-label={adaDetail ? "Tutup detail" : "Kembali ke pilihan wilayah"}
             className="-ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-teks transition-colors hover:bg-kartu focus-visible:outline-2 focus-visible:outline-teks"
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -249,7 +271,7 @@ export default function App({ onKembali }: { onKembali: () => void }) {
           </div>
           <button
             type="button"
-            onClick={() => setPanel((p) => (p === "penuh" ? "setengah" : "penuh"))}
+            onClick={() => setPanel((p) => (p === "penuh" ? "mini" : "penuh"))}
             aria-label={panel === "penuh" ? "Keluar layar penuh" : "Layar penuh"}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-garis bg-kartu text-teks md:hidden"
           >
@@ -275,7 +297,6 @@ export default function App({ onKembali }: { onKembali: () => void }) {
           value={tab}
           onValueChange={(v) => {
             setTab(v as (typeof TAB)[number]);
-            setQ(""); // pencarian (mis. hasil "Lihat jadwal") tidak terbawa ke tab lain
             setPilih(null);
             setPilihStasiun(null);
             setPilihRute(null);
@@ -538,6 +559,10 @@ export default function App({ onKembali }: { onKembali: () => void }) {
               {daftarStasiun.length === 0 && <KosongCari teks={q} />}
             </>
           )}
+          {/* di HP footer disembunyikan; disclaimer tetap terlihat di bagian bawah daftar */}
+          <p className="mt-4 text-[12px] leading-snug text-teks-redup md:hidden">
+            Posisi kereta adalah perkiraan menurut jadwal, bukan lokasi GPS.
+          </p>
         </div>
 
         <footer className="hidden border-t border-garis px-5 py-3 text-[12px] leading-snug text-teks-redup md:block">
