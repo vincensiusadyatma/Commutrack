@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Figtree } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import DaftarSW from "@/components/DaftarSW";
 import "./globals.css";
 
 const figtree = Figtree({
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col">
         <TooltipProvider>{children}</TooltipProvider>
+        <DaftarSW />
       </body>
     </html>
   );

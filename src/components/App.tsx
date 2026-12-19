@@ -2,12 +2,14 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { jamDari, keberangkatan, keretaAktif, menitDari, menitTrip, posisi, status, urutan, type Keberangkatan } from "@/lib/posisi";
-import type { GrupSistem } from "@/lib/data";
+import type { GrupSistem, IdWilayah } from "@/lib/data";
+import { waktu } from "@/lib/jam";
+import { PERUBAHAN, type Perubahan } from "@/lib/perubahan";
 import { useData } from "@/lib/konteks";
 import Detail, { BadgeRute, DetailRute, DetailStasiun, FotoThumb, IkonRute, formatLagi } from "./Detail";
 import Frekuensi from "./Frekuensi";
 import Terdekat from "./Terdekat";
-import { ArrowLeft, ChevronDown, ChevronUp, Maximize2, Minimize2, Moon, Search, Sun } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronUp, Maximize2, Minimize2, Moon, Search, Share2, Sun, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -42,12 +44,20 @@ function KosongCari({ teks }: { teks: string }) {
   );
 }
 
-export default function App({ onKembali }: { onKembali: () => void }) {
+export default function App({ onKembali, wilayah }: { onKembali: () => void; wilayah: IdWilayah }) {
   const { judul, atribusi, RUTE, TRIPS: trips, SEMUA_STASIUN, stasiunRute, relRute, intervalRute, layananDi, grupRute } = useData();
   const ruteDari = (id: string) => RUTE.find((r) => r.id === id)!;
   const [now, setNow] = useState<number | null>(null);
   const [tab, setTab] = useState<(typeof TAB)[number]>("Kereta");
   const [q, setQ] = useState("");
+  // filter arah: tujuan akhir kereta ("semua" = tanpa filter)
+  const [tujuanF, setTujuanF] = useState("semua");
+  // pengumuman perubahan jadwal; ditutup sekali, tidak muncul lagi di perangkat ini
+  const [pengumuman, setPengumuman] = useState<Perubahan | null>(() => {
+    const p = PERUBAHAN.find((x) => x.wilayah === wilayah);
+    return p && window.localStorage.getItem(`pengumuman-${p.id}`) !== "1" ? p : null;
+  });
+  const [salin, setSalin] = useState(false);
   const [batas, setBatas] = useState(BATAS_DAFTAR);
   const [sistem, setSistem] = useState<GrupSistem>("semua");
   // kartu Stasiunku: stasiun pilihan disimpan di perangkat per wilayah
@@ -71,7 +81,7 @@ export default function App({ onKembali }: { onKembali: () => void }) {
   const tema = useSyncExternalStore(langgananTema, temaEfektif, (): Tema => "terang");
 
   useEffect(() => {
-    const tick = () => setNow(menitDari(new Date()));
+    const tick = () => setNow(menitDari(waktu()));
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
@@ -91,7 +101,7 @@ export default function App({ onKembali }: { onKembali: () => void }) {
     setPilihStasiun(null);
     setPilihRute(null);
     const s = stasiunRute(t.rute);
-    const k = posisi(t, s, menitDari(new Date()), relRute(t.rute));
+    const k = posisi(t, s, menitDari(waktu()), relRute(t.rute));
     const asal = urutan(t, s)[0];
     setFokus({ lat: k?.lat ?? asal.lat, lng: k?.lng ?? asal.lng });
   }, [trips, stasiunRute, relRute]);
@@ -104,6 +114,36 @@ export default function App({ onKembali }: { onKembali: () => void }) {
     setPilihRute(null);
     setFokus({ lat: s.lat, lng: s.lng });
   }, [SEMUA_STASIUN]);
+  // buka dari tautan: ?kereta= atau ?stasiun= langsung membuka detailnya (wilayah sudah dipilih di Gerbang)
+  // harus dideklarasikan sebelum efek penulis URL di bawah, supaya membaca URL sebelum ditulis ulang
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const kereta = p.get("kereta");
+    const stasiun = p.get("stasiun");
+    if (kereta && trips.some((t) => t.no === kereta)) bukaDetail(kereta);
+    else if (stasiun) bukaStasiun(stasiun);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // kereta atau stasiun yang sedang dibuka ditulis ke URL, jadi alamat di bar bisa langsung dibagikan
+  useEffect(() => {
+    const p = new URLSearchParams({ wilayah });
+    if (tripPilih) p.set("kereta", tripPilih.no);
+    else if (stasiunTerpilih) p.set("stasiun", stasiunTerpilih.kode);
+    window.history.replaceState(null, "", `?${p}`);
+  }, [wilayah, tripPilih, stasiunTerpilih]);
+  // Web Share bila ada (ponsel), selain itu salin ke papan klip
+  const bagikan = async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) return await navigator.share({ title: tripPilih ? `Kereta ${tripPilih.no}` : (stasiunTerpilih?.nama ?? judul), url });
+      await navigator.clipboard.writeText(url);
+      setSalin(true);
+      setTimeout(() => setSalin(false), 2000);
+    } catch {
+      // dibatalkan pengguna, atau akses papan klip ditolak
+    }
+  };
+
   const rutePilih = RUTE.find((r) => r.id === pilihRute);
   const infoRute = (r: Rute) => {
     const iv = intervalRute(r.id);
@@ -130,10 +170,17 @@ export default function App({ onKembali }: { onKembali: () => void }) {
   // daftar yang sudah disaring pencarian; kereta yang sedang berjalan di atas, lalu yang paling dekat berangkat
   // dihitung ulang hanya saat menit berganti (urutan tidak perlu tiap detik)
   const menitBulat = now === null ? null : Math.floor(now);
+  // pilihan arah mengikuti sistem yang dipilih; bila arah lama tidak ada lagi, kembali ke "semua"
+  const tujuanList = useMemo(
+    () => [...new Set(trips.filter((t) => sistem === "semua" || grupRute(t.rute) === sistem).map((t) => t.tujuan))].sort((a, b) => a.localeCompare(b)),
+    [trips, sistem, grupRute],
+  );
+  const tujuanAktif = tujuanList.includes(tujuanF) ? tujuanF : "semua";
   const daftarKereta = useMemo(() => {
     const hasil = trips.filter(
       (t) =>
         (sistem === "semua" || grupRute(t.rute) === sistem) &&
+        (tujuanAktif === "semua" || t.tujuan === tujuanAktif) &&
         (cocok(t.no) || cocok(t.rute) || cocok(t.tujuan) || cocok(ruteDari(t.rute).layanan) || t.jam.some(cocok)),
     );
     if (menitBulat === null) return hasil;
@@ -145,7 +192,7 @@ export default function App({ onKembali }: { onKembali: () => void }) {
       .sort((a, b) => a.k - b.k)
       .map((x) => x.t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trips, cari, RUTE, sistem, grupRute, menitBulat, stasiunRute, relRute]);
+  }, [trips, cari, RUTE, sistem, tujuanAktif, grupRute, menitBulat, stasiunRute, relRute]);
   // jumlah kereta per kelompok sistem (untuk chip); chip hanya tampil bila ada MRT atau LRT
   const jumlahGrup = useMemo(() => {
     const j = { semua: trips.length, krl: 0, mrt: 0, lrt: 0 };
@@ -277,6 +324,16 @@ export default function App({ onKembali }: { onKembali: () => void }) {
           >
             {panel === "penuh" ? <Minimize2 className="h-[18px] w-[18px]" /> : <Maximize2 className="h-[18px] w-[18px]" />}
           </button>
+          {(tripPilih || stasiunTerpilih) && (
+            <button
+              type="button"
+              onClick={bagikan}
+              aria-label={salin ? "Tautan disalin" : "Bagikan tautan"}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-garis bg-kartu text-teks transition-all hover:scale-105 hover:bg-garis focus-visible:outline-2 focus-visible:outline-teks"
+            >
+              {salin ? <Check className="h-[18px] w-[18px]" /> : <Share2 className="h-[18px] w-[18px]" />}
+            </button>
+          )}
           <Tooltip>
             <TooltipTrigger asChild>
               <button
@@ -292,6 +349,23 @@ export default function App({ onKembali }: { onKembali: () => void }) {
             <TooltipContent>{tema === "gelap" ? "Tema terang" : "Tema gelap"}</TooltipContent>
           </Tooltip>
         </header>
+
+        {pengumuman && (
+          <div role="status" className="mx-5 mt-4 flex items-start gap-3 rounded-2xl bg-kartu px-4 py-3 text-[14px] leading-snug text-teks">
+            <p className="min-w-0 flex-1">{pengumuman.teks}</p>
+            <button
+              type="button"
+              onClick={() => {
+                window.localStorage.setItem(`pengumuman-${pengumuman.id}`, "1");
+                setPengumuman(null);
+              }}
+              aria-label="Tutup pengumuman"
+              className="-mr-1 -mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-teks-redup transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
         <Tabs
           value={tab}
@@ -439,6 +513,23 @@ export default function App({ onKembali }: { onKembali: () => void }) {
                 )}
               </section>
               {chipSistem}
+              {tujuanList.length > 1 && (
+                <label className="mb-3 flex items-center gap-2 text-[14px] text-teks-redup">
+                  <span className="shrink-0">Arah</span>
+                  <select
+                    value={tujuanAktif}
+                    onChange={(e) => setTujuanF(e.target.value)}
+                    className="min-w-0 flex-1 rounded-lg bg-kartu px-2.5 py-2 text-[14px] text-teks ring-1 ring-garis focus-visible:outline-2 focus-visible:outline-aksen"
+                  >
+                    <option value="semua">Semua tujuan</option>
+                    {tujuanList.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <div className="mb-2 flex items-baseline justify-between">
                 <h2 className="text-[17px] font-semibold text-teks">Jadwal hari ini</h2>
                 <span className="text-[13px] text-teks-redup">
@@ -579,6 +670,7 @@ export default function App({ onKembali }: { onKembali: () => void }) {
           onPilih={bukaDetail}
           onPilihStasiun={bukaStasiun}
           sistem={sistem}
+          stasiun={pilihStasiun}
         />
       </main>
     </div>

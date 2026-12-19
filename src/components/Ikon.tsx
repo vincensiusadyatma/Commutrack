@@ -1,6 +1,5 @@
 import type { SVGProps } from "react";
 
-// Satu set ikon garis: viewBox 24, goresan 2, sudut membulat. Ukuran lewat className.
 const dasar = (className: string | undefined, def: string): SVGProps<SVGSVGElement> => ({
   viewBox: "0 0 24 24",
   className: className ?? def,
@@ -24,6 +23,12 @@ export const IkonLokasi = ({ className }: Props) => (
 export const IkonTambah = ({ className }: Props) => (
   <svg {...dasar(className, "h-5 w-5")}>
     <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+
+export const IkonKabin = ({ className }: Props) => (
+  <svg {...dasar(className, "h-5 w-5")}>
+    <path d="M3 8h18M10 8l-4 13M14 8l4 13M8 14h8M7 18h10" />
   </svg>
 );
 

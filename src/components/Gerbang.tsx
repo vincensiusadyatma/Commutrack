@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import App from "./App";
 import { muatWilayah, type Data, type IdWilayah } from "@/lib/data";
@@ -40,16 +40,30 @@ const PILIHAN = [
 export default function Gerbang() {
   const [data, setData] = useState<Data | null>(null);
   const [memuat, setMemuat] = useState(false);
+  const [idAktif, setIdAktif] = useState<IdWilayah | null>(null);
   const pilih = (id: IdWilayah) => {
     setMemuat(true);
+    setIdAktif(id);
     muatWilayah(id)
       .then((d) => setData(d))
       .finally(() => setMemuat(false));
   };
-  if (data) {
+  // tautan bersama: ?wilayah=... langsung membuka wilayah itu
+  useEffect(() => {
+    const w = new URLSearchParams(window.location.search).get("wilayah");
+    if (PILIHAN.some((p) => p.id === w && p.aktif)) pilih(w as IdWilayah);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (data && idAktif) {
     return (
       <KonteksWilayah.Provider value={data}>
-        <App onKembali={() => setData(null)} />
+        <App
+          wilayah={idAktif}
+          onKembali={() => {
+            window.history.replaceState(null, "", "/");
+            setData(null);
+          }}
+        />
       </KonteksWilayah.Provider>
     );
   }

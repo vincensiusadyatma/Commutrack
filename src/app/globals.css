@@ -1,6 +1,5 @@
 @import "tailwindcss";
 
-/* tema terang default; gelap bila data-tema="gelap", atau bila tanpa pilihan dan sistem gelap */
 :root {
   color-scheme: light;
   --background: #ffffff;
@@ -11,11 +10,10 @@
   --garis: #e4e4e7;
   --teks: #18181b;
   --teks-redup: #52525b;
-  --aksen: #d97706; /* status berjalan, sorotan */
-  --aksen-teks: #b45309; /* aksen untuk teks kecil di latar terang */
+  --aksen: #d97706;
+  --aksen-teks: #b45309;
 }
 
-/* gelap: pilihan pengguna, atau tanpa pilihan dan sistem gelap */
 :root[data-tema="gelap"] {
   color-scheme: dark;
   --background: #18181b;
@@ -57,7 +55,6 @@
   --color-teks-redup: var(--teks-redup);
   --color-aksen: var(--aksen);
   --color-aksen-teks: var(--aksen-teks);
-  /* token shadcn/ui, dipetakan ke palet di atas */
   --color-accent: var(--garis);
   --color-accent-foreground: var(--teks);
   --color-border: var(--garis);
@@ -83,13 +80,11 @@ body {
   background: color-mix(in srgb, var(--aksen) 35%, transparent);
 }
 
-/* scrollbar tipis, menyatu dengan tema */
 .panel-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--garis) transparent;
 }
 
-/* ikon stasiun di peta: naik-turun sedikit */
 @keyframes mengambang {
   0%,
   100% {
@@ -100,7 +95,6 @@ body {
   }
 }
 
-/* panel masuk halus saat ganti tab atau membuka detail */
 @keyframes masuk {
   from {
     opacity: 0;
@@ -116,7 +110,6 @@ body {
   animation: masuk 0.3s ease-out both;
 }
 
-/* garis angin di sekitar kereta: mengalir mundur searah jalan (sumbu x sudah diputar ke arah kereta) */
 @keyframes angin {
   0% {
     transform: translateX(170px);
@@ -134,21 +127,47 @@ body {
   }
 }
 
-/* garis angin halus: ujungnya memudar, sedikit kabur, dan kecepatan tiap garis berbeda (durasi diisi inline) */
 .garis-angin {
   position: absolute;
   height: 1.5px;
   border-radius: 2px;
   background: linear-gradient(to left, transparent, var(--teks) 50%, transparent);
-  filter: blur(0.6px);
+  will-change: transform, opacity;
   opacity: 0;
   animation: angin 0.9s ease-in-out infinite;
+}
+
+@keyframes denyut {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.denyut {
+  animation: denyut 1.6s ease-out infinite;
+}
+
+@keyframes denyut-kecil {
+  50% {
+    transform: scale(1.35);
+  }
+}
+
+.denyut-kecil {
+  animation: denyut-kecil 1.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .stasiun-mengambang,
   .masuk,
-  .garis-angin {
+  .garis-angin,
+  .denyut,
+  .denyut-kecil {
     animation: none;
   }
   .garis-angin {
