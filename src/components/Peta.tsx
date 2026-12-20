@@ -3,11 +3,11 @@ import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type 
 import { Clock, Navigation2 } from "lucide-react";
 import { jamDigeser, kembaliSekarang, lajuJam, langgananJam, setelLaju, setelWaktu, versiJam, waktu } from "@/lib/jam";
 import Map, { Layer, Marker, Source, type MapRef } from "react-map-gl/maplibre";
-import { LngLat, setWorkerUrl, type ExpressionSpecification, type SkySpecification, type FilterSpecification, type GeoJSONSource, type Map as MaplibreMap } from "maplibre-gl";
+import { LngLat, setWorkerUrl, type ExpressionSpecification, type SkySpecification, type FilterSpecification, type GeoJSONSource, type LightSpecification, type Map as MaplibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { jamDari, jejak, kedepan, keberangkatan, keretaAktif, menitDari, menitTrip, posisi, sisaMenit, urutan, type Aktif, type Stasiun } from "@/lib/posisi";
+import { jamDari, jejak, kedepan, keberangkatan, keretaAktif, menitDari, menitTrip, mungkinBerjalan, posisi, sisaMenit, urutan, type Aktif, type Stasiun, type Trip } from "@/lib/posisi";
 import { gerbong3d, letakIkon, panjangRangkaian, potongJejak, skalaZoom, titikSepanjang } from "@/lib/gerbong";
-import { faktorSiang, lapisanKereta3d, type Peron } from "@/lib/model3d";
+import { arahCahaya, faktorSenja, faktorSiang, JANGKAU_POHON, lapisanKereta3d, mercX, mercY, ZOOM_POHON, type Peron, type Perlintasan, type Pohon } from "@/lib/model3d";
 import { koridor } from "@/lib/koridor";
 import type { Data, GrupSistem } from "@/lib/data";
 import { useData } from "@/lib/konteks";
@@ -115,7 +115,8 @@ const ukuranIkon = (zoom: number) => {
 
 const ZOOM_IKON_HILANG = ZOOM_3D + 0.5;
 const PANJANG_EKOR = 2.4;
-const jedaUpdate = (zoom: number) => (zoom >= ZOOM_3D ? 16 : zoom >= 13 ? 66 : 250);
+// Ikon 2D bergerak sub-piksel per detik di zoom ini; sering di-setData hanya memicu re-tiling dan placement ulang.
+const jedaUpdate = (zoom: number) => (zoom >= ZOOM_3D ? 16 : zoom >= 13 ? 100 : 400);
 
 const titikKereta = (kereta: Aktif[], zoom: number, d: Data) => {
   const ekor: { type: "Feature"; properties: { geser: number }; geometry: { type: "LineString"; coordinates: [number, number][] } }[] = [];
@@ -156,6 +157,7 @@ const badanKereta = (kereta: Aktif[], skala: { panjang: number; lebar: number },
     })),
     (k) => d.warnaRute(k.rute ?? ""),
     skala,
+    false,
   );
 };
 
@@ -219,6 +221,8 @@ function bangunGeo(d: Data) {
   for (const [kode, rute] of Object.entries(ruteDiStasiun)) WARNA_STASIUN[kode] = [...new Set([...rute].map(d.warnaRute))];
 
   const KAWAT = d.JALUR.filter(({ rute }) => ["krl", "mrt"].includes(d.gayaRute(rute.id))).map(({ rute }) => d.garisRute(rute.id));
+  const REL_DATAR = d.JALUR.filter(({ rute }) => ["krl", "prameks", "yia"].includes(d.gayaRute(rute.id))).map(({ rute }) => d.garisRute(rute.id));
+  const SEMUA_REL = d.JALUR.map(({ rute }) => d.garisRute(rute.id));
 
   const kx = Math.cos((((rute[1] + rute[3]) / 2) * Math.PI) / 180);
   const lebarMini = (rute[2] - rute[0]) * kx;
@@ -237,8 +241,197 @@ function bangunGeo(d: Data) {
       .join(""),
   }));
 
-  return { GARIS_RUTE, titikKoridor, TITIK_STASIUN, BATAS, PERON, WARNA_STASIUN, KAWAT, keMini, JALUR_MINI };
+  return { GARIS_RUTE, titikKoridor, TITIK_STASIUN, BATAS, PERON, WARNA_STASIUN, KAWAT, REL_DATAR, SEMUA_REL, keMini, JALUR_MINI };
 }
+
+type Lapis = { jalan: string[]; rel: string[] };
+const KELAS_JALAN = new Set(["trunk", "primary", "secondary", "tertiary", "minor", "service"]);
+const POTONG_REL = 120;
+const JANGKAU_PALANG_M = 1500;
+
+// Cari perlintasan sebidang di sekitar pusat peta. Rel dipotong ±120 m; tiap potongan = satu kueri kecil
+// ke jalan yang tergambar di layar (pakai indeks petak MapLibre, bukan memindai seluruh tile).
+// Generator: satu kueri per langkah, dicicil antar-frame supaya tidak tersendat.
+function* cariPerlintasan(map: MaplibreMap, rel: [number, number][][], peron: Peron[], lapis: Lapis, hasil: Perlintasan[], selesai: () => void) {
+  const c = map.getCenter();
+  const kx = Math.cos((c.lat * Math.PI) / 180);
+  const meter = (dx: number, dy: number) => Math.hypot(dx * kx, dy) * 111_320;
+  const keSeg = (x: number, y: number, a: number[], b: number[]) => {
+    const dx = (b[0] - a[0]) * kx;
+    const dy = b[1] - a[1];
+    const px = (x - a[0]) * kx;
+    const py = y - a[1];
+    const t = Math.max(0, Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(px - t * dx, py - t * dy) * 111_320;
+  };
+  // Buang perlintasan yang sudah jauh dari pusat; tanpa ini daftar terus membesar saat peta digeser.
+  let buang = false;
+  for (let i = hasil.length - 1; i >= 0; i--)
+    if (meter(hasil[i].lng - c.lng, hasil[i].lat - c.lat) > JANGKAU_PALANG_M * 1.5) {
+      hasil.splice(i, 1);
+      buang = true;
+    }
+  const dLat = JANGKAU_PALANG_M / 111_320;
+  const dLng = dLat / kx;
+  const potong: number[][] = [];
+  const sudah = new Set<string>();
+  for (const g of rel)
+    for (let i = 1; i < g.length; i++) {
+      const [a, b] = [g[i - 1], g[i]];
+      if (Math.max(a[0], b[0]) < c.lng - dLng || Math.min(a[0], b[0]) > c.lng + dLng || Math.max(a[1], b[1]) < c.lat - dLat || Math.min(a[1], b[1]) > c.lat + dLat) continue;
+      const n = Math.max(1, Math.ceil(meter(b[0] - a[0], b[1] - a[1]) / POTONG_REL));
+      for (let k = 0; k < n; k++) {
+        const p = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n, a[0] + ((b[0] - a[0]) * (k + 1)) / n, a[1] + ((b[1] - a[1]) * (k + 1)) / n];
+        const kunci = `${Math.round((p[0] + p[2]) * 5e3)},${Math.round((p[1] + p[3]) * 5e3)}`;
+        if (sudah.has(kunci)) continue;
+        sudah.add(kunci);
+        potong.push(p);
+      }
+    }
+  yield;
+  let baru = false;
+  for (const [ax, ay, bx, by] of potong) {
+    const layers = [...lapis.jalan, ...lapis.rel].filter((id) => map.getLayer(id));
+    const kanvas = map.getCanvas();
+    const p = map.project([ax, ay]);
+    const q = map.project([bx, by]);
+    const [x0, x1, y0, y1] = [Math.min(p.x, q.x) - 16, Math.max(p.x, q.x) + 16, Math.min(p.y, q.y) - 16, Math.max(p.y, q.y) + 16];
+    // Lewati potongan di luar layar / di belakang kamera.
+    if (!layers.length || !(x1 > 0 && y1 > 0 && x0 < kanvas.clientWidth && y0 < kanvas.clientHeight) || x1 - x0 > kanvas.clientWidth) {
+      yield;
+      continue;
+    }
+    const jalan: number[][][] = [];
+    const layang: number[][][] = [];
+    for (const f of map.queryRenderedFeatures([[x0, y0], [x1, y1]], { layers })) {
+      const g = f.geometry;
+      const garis = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
+      if (f.properties.class === "rail") {
+        if (f.properties.brunnel === "bridge") layang.push(...garis);
+      } else if (KELAS_JALAN.has(f.properties.class) && !f.properties.brunnel) jalan.push(...garis);
+    }
+    const qx = bx - ax;
+    const qy = by - ay;
+    const arahRel = Math.atan2(qy, qx * kx);
+    for (const l of jalan)
+      for (let i = 1; i < l.length; i++) {
+        const [cx, cy] = l[i - 1];
+        const rx = l[i][0] - cx;
+        const ry = l[i][1] - cy;
+        const den = rx * qy - ry * qx;
+        if (!den) continue;
+        const t = ((ax - cx) * qy - (ay - cy) * qx) / den;
+        const u = ((ax - cx) * ry - (ay - cy) * rx) / den;
+        if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+        const lng = cx + t * rx;
+        const lat = cy + t * ry;
+        const arahJalan = Math.atan2(ry, rx * kx);
+        if (Math.abs(Math.sin(arahJalan - arahRel)) < 0.35) continue;
+        if (hasil.some((h) => meter(h.lng - lng, h.lat - lat) < 30)) continue;
+        if (peron.some((h) => meter(h.lng - lng, h.lat - lat) < 100)) continue;
+        if (layang.some((g) => g.some((x, j) => j > 0 && keSeg(lng, lat, g[j - 1], x) < 15))) continue;
+        hasil.push({ lng, lat, jalan: arahJalan, rel: arahRel });
+        baru = true;
+      }
+    yield;
+  }
+  if (baru || buang) selesai();
+}
+
+// [peluang pohon per sel 11 m, porsi kelapa] per kelas tutupan lahan OpenMapTiles.
+const KELAS_POHON: Record<string, [number, number]> = { wood: [0.55, 0.25], park: [0.3, 0.35], cemetery: [0.3, 0.1], grass: [0.07, 0.4], farmland: [0.012, 0.75] };
+const KELILING = 40_075_016.686;
+const SEL_POHON = 11 / (KELILING * Math.cos((7 * Math.PI) / 180));
+const SEL_REL = 12 / (KELILING * Math.cos((7 * Math.PI) / 180));
+const acakSel = (i: number, j: number, k: number) => {
+  let h = Math.imul(i, 0x9e3779b1) ^ Math.imul(j, 0x85ebca77) ^ Math.imul(k, 0xc2b2ae3d);
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+const dalamPoligon = (cincin: number[][][], x: number, y: number) => {
+  let d = false;
+  for (const r of cincin)
+    for (let a = 0, b = r.length - 1; a < r.length; b = a++)
+      if (r[a][1] > y !== r[b][1] > y && x < ((r[b][0] - r[a][0]) * (y - r[a][1])) / (r[b][1] - r[a][1]) + r[a][0]) d = !d;
+  return d;
+};
+
+// Tanam pohon di hutan/taman/makam/rumput sekitar pusat peta. Titik = grid merkator dunia + acak dari hash sel,
+// jadi hasilnya sama tiap kali dan tidak dobel antar-tile. Menjauhi rel (≥12 m) dan stasiun (100 m).
+function* cariPohon(map: MaplibreMap, rel: [number, number][][], peron: Peron[], hasil: Map<number, Pohon>, selesai: () => void) {
+  const c = map.getCenter();
+  const cx = mercX(c.lng);
+  const cy = mercY(c.lat);
+  const r = JANGKAU_POHON / (KELILING * Math.cos((c.lat * Math.PI) / 180));
+  if (hasil.size > 8000) for (const [k, t] of hasil) if (Math.abs(t.mx - cx) > 3 * r || Math.abs(t.my - cy) > 3 * r) hasil.delete(k);
+  const dekatRel = new Set<number>();
+  for (const g of rel)
+    for (let i = 1; i < g.length; i++) {
+      const [ax, ay, bx, by] = [mercX(g[i - 1][0]), mercY(g[i - 1][1]), mercX(g[i][0]), mercY(g[i][1])];
+      if (Math.max(ax, bx) < cx - 1.2 * r || Math.min(ax, bx) > cx + 1.2 * r || Math.max(ay, by) < cy - 1.2 * r || Math.min(ay, by) > cy + 1.2 * r) continue;
+      const n = Math.ceil(Math.hypot(bx - ax, by - ay) / (SEL_REL / 2));
+      for (let k = 0; k <= n; k++) dekatRel.add(Math.floor((ax + ((bx - ax) * k) / n) / SEL_REL) * 4194304 + Math.floor((ay + ((by - ay) * k) / n) / SEL_REL));
+    }
+  const stasiun = peron.map((p) => [mercX(p.lng), mercY(p.lat)]);
+  const jauhStasiun = 100 / (KELILING * Math.cos((c.lat * Math.PI) / 180));
+  const ambil = (sourceLayer: string, filter?: FilterSpecification) => map.querySourceFeatures("openmaptiles", { sourceLayer, filter });
+  // Tiap querySourceFeatures dipisah dengan yield supaya tidak memblokir satu frame penuh.
+  const hutan = ambil("landcover", ["in", ["get", "class"], ["literal", ["wood", "grass", "farmland"]]]).map((f) => [String(f.properties.class), f] as const);
+  yield;
+  const taman = ambil("park").map((f) => ["park", f] as const);
+  yield;
+  const makam = ambil("landuse", ["==", ["get", "class"], "cemetery"]).map((f) => ["cemetery", f] as const);
+  const fitur = [...hutan, ...taman, ...makam];
+  yield;
+  let baru = false;
+  let langkah = 0;
+  for (const [kelas, f] of fitur) {
+    const [peluang, kelapa] = KELAS_POHON[kelas] ?? [0, 0];
+    if (!peluang) continue;
+    const g = f.geometry;
+    for (const cincinLL of g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : []) {
+      const cincin = cincinLL.map((ring) => ring.map(([lng, lat]) => [mercX(lng), mercY(lat)]));
+      let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const [x, y] of cincin[0]) {
+        x0 = Math.min(x0, x);
+        y0 = Math.min(y0, y);
+        x1 = Math.max(x1, x);
+        y1 = Math.max(y1, y);
+      }
+      [x0, y0, x1, y1] = [Math.max(x0, cx - r), Math.max(y0, cy - r), Math.min(x1, cx + r), Math.min(y1, cy + r)];
+      for (let i = Math.floor(x0 / SEL_POHON); i * SEL_POHON < x1; i++)
+        for (let j = Math.floor(y0 / SEL_POHON); j * SEL_POHON < y1; j++) {
+          if (++langkah % 500 === 0) yield;
+          if (acakSel(i, j, 1) >= peluang) continue;
+          const kunci = i * 4194304 + j;
+          if (hasil.has(kunci)) continue;
+          const x = (i + acakSel(i, j, 2)) * SEL_POHON;
+          const y = (j + acakSel(i, j, 3)) * SEL_POHON;
+          if (!dalamPoligon(cincin, x, y)) continue;
+          const ri = Math.floor(x / SEL_REL);
+          const rj = Math.floor(y / SEL_REL);
+          let rapat = false;
+          for (let di = -1; di <= 1 && !rapat; di++) for (let dj = -1; dj <= 1 && !rapat; dj++) rapat = dekatRel.has((ri + di) * 4194304 + rj + dj);
+          if (rapat || stasiun.some(([sx, sy]) => Math.abs(sx - x) < jauhStasiun && Math.abs(sy - y) < jauhStasiun)) continue;
+          hasil.set(kunci, { mx: x, my: y, jenis: acakSel(i, j, 4) < kelapa ? 1 : 0, besar: 0.75 + 0.55 * acakSel(i, j, 5), putar: acakSel(i, j, 6) * Math.PI * 2, rona: acakSel(i, j, 7) });
+          baru = true;
+        }
+      yield;
+    }
+  }
+  if (baru) selesai();
+}
+const gayaLalu = new WeakMap<HTMLElement, Record<string, string>>();
+// Tulis gaya hanya bila nilainya berubah: menulis ulang var CSS tiap frame memaksa hitung ulang gaya + gambar ulang masker layar penuh.
+const setel = (el: HTMLElement, k: string, v: string) => {
+  let m = gayaLalu.get(el);
+  if (!m) gayaLalu.set(el, (m = {}));
+  if (m[k] === v) return;
+  m[k] = v;
+  el.style.setProperty(k, v);
+};
+
 const geoCache = new WeakMap<Data, ReturnType<typeof bangunGeo>>();
 const geoWilayah = (d: Data) => {
   let g = geoCache.get(d);
@@ -349,6 +542,18 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
   const miniPilihRef = useRef<SVGCircleElement>(null);
   const menitLangit = Math.floor(kini);
   const langit = useMemo(() => langitPada(menitLangit, gelap), [menitLangit, gelap]);
+  // Cahaya gedung 3D mengikuti matahari/bulan yang sama dengan model kereta.
+  const cahaya = useMemo((): LightSpecification => {
+    const a = arahCahaya(menitLangit);
+    const f = faktorSiang(menitLangit);
+    return {
+      anchor: "map",
+      position: [1.2, ((Math.atan2(a.x, a.y) * 180) / Math.PI + 360) % 360, (Math.acos(a.z) * 180) / Math.PI],
+      color: f < 0.05 ? "#9fb2ff" : campur("#fff6e8", "#ffb26b", faktorSenja(menitLangit)),
+      intensity: 0.3 + 0.25 * f,
+    };
+  }, [menitLangit]);
+  const senja = faktorSenja(kini);
   const ref = useRef<MapRef>(null);
   const sistemRef = useRef(sistem);
   sistemRef.current = sistem;
@@ -357,6 +562,8 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
   const gelapRef = useRef(gelap);
   gelapRef.current = gelap;
   const efekRef = useRef<HTMLDivElement>(null);
+  const terlihatRef = useRef<Aktif[]>([]);
+  const lapisRef = useRef<{ jalan: string[]; rel: string[] }>({ jalan: [], rel: [] });
   const pal = gelap ? PALET.gelap : PALET.terang;
   const [tiga, setTiga] = useState(false);
   const [ikonSiap, setIkonSiap] = useState(false);
@@ -460,9 +667,17 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
     let adaRute = false;
     let peronUntuk: unknown = null;
     let cekUrutan = 0;
-    let terakhirKlik = 0;
     let terakhirMini = 0;
     let adaIkon = true;
+    const palang: Perlintasan[] = [];
+    const pohon = new globalThis.Map<number, Pohon>();
+    let kerjaPalang: Generator | null = null;
+    let kerjaPohon: Generator | null = null;
+    let laluPalang = { lng: 0, lat: 0, t: -Infinity };
+    let laluPohon = { lng: 0, lat: 0, t: -Infinity };
+    let calon: Trip[] = [];
+    let calonMenit = -Infinity;
+    let calonSistem: GrupSistem | null = null;
     const labelKereta = (map: MaplibreMap, kereta: Aktif[], kecuali?: string) => {
       const wadah = labelRef.current;
       if (!wadah) return;
@@ -477,9 +692,9 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
       Array.from(wadah.children).forEach((el, i) => {
         const span = el as HTMLElement;
         const v = dekat[i];
-        span.style.display = v ? "block" : "none";
+        setel(span, "display", v ? "block" : "none");
         if (!v) return;
-        span.style.transform = `translate(${v.p.x}px, ${v.p.y - 30}px) translate(-50%, -100%)`;
+        setel(span, "transform", `translate(${Math.round(v.p.x)}px, ${Math.round(v.p.y - 30)}px) translate(-50%, -100%)`);
         const teks = `${v.x.no} → ${v.x.tujuan}`;
         if (span.textContent !== teks) span.textContent = teks;
       });
@@ -496,14 +711,15 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
       const trip = pilih ? d.TRIPS.find((x) => x.no === pilih.no) : undefined;
       const k = trip ? posisi(trip, d.stasiunRute(trip.rute), sekarang, d.relRute(trip.rute)) : null;
       if (efek) {
-        efek.style.setProperty("--dekat", dekat ? "1" : "0");
-        efek.style.setProperty("--angin", k && !k.berhenti ? "1" : "0");
+        setel(efek, "--dekat", dekat ? "1" : "0");
+        setel(efek, "--angin", k && !k.berhenti ? "1" : "0");
       }
       const kompas = kompasRef.current;
       if (kompas) {
         const arah = map.getBearing();
-        kompas.style.display = Math.abs(arah) > 0.5 && !kabinRef.current ? "" : "none";
-        (kompas.firstElementChild as HTMLElement | null)?.style.setProperty("transform", `rotate(${-arah}deg)`);
+        setel(kompas, "display", Math.abs(arah) > 0.5 && !kabinRef.current ? "" : "none");
+        const jarum = kompas.firstElementChild as HTMLElement | null;
+        if (jarum) setel(jarum, "transform", `rotate(${-Math.round(arah)}deg)`);
       }
       if (kabinRef.current && k) {
         const depan = kedepan(k, d.stasiunRute(k.rute), d.relRute(k.rute));
@@ -517,19 +733,25 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
         const pusat = map.project([k.lng, k.lat]);
         const ekor = map.project(jalan[jalan.length - 1]);
         const tajam = (panjangRangkaian(skalaZoom(zoom).panjang) / mpp(zoom, k.lat) / 2) * 1.5 + 40;
-        efek.style.setProperty("--r", `${tajam}px`);
-        efek.style.setProperty("--x", `${pusat.x}px`);
-        efek.style.setProperty("--y", `${pusat.y}px`);
-        efek.style.setProperty("--arah", `${(Math.atan2(pusat.y - ekor.y, pusat.x - ekor.x) * 180) / Math.PI}deg`);
-        efek.style.setProperty("--hx", `${pusat.x}px`);
-        efek.style.setProperty("--hy", `${pusat.y - JARAK_BADGE}px`);
+        const x = Math.round(pusat.x);
+        const y = Math.round(pusat.y);
+        setel(efek, "--r", `${Math.round(tajam)}px`);
+        setel(efek, "--x", `${x}px`);
+        setel(efek, "--y", `${y}px`);
+        setel(efek, "--arah", `${Math.round((Math.atan2(pusat.y - ekor.y, pusat.x - ekor.x) * 180) / Math.PI)}deg`);
+        setel(efek, "--hx", `${x}px`);
+        setel(efek, "--hy", `${y - JARAK_BADGE}px`);
       }
       if (t - terakhir < jedaUpdate(zoom)) return;
       terakhir = t;
       const sumber = (nama: string) => map.getSource(nama) as GeoJSONSource | undefined;
-      const aktif = keretaAktif(d.TRIPS, d.stasiunRute, sekarang, d.relRute).filter(
-        (k) => sistemRef.current === "semua" || d.grupRute(k.rute) === sistemRef.current,
-      );
+      // Saring perjalanan yang mungkin jalan cukup tiap ½ menit jadwal (jendelanya ±2 menit), bukan tiap frame.
+      if (Math.abs(sekarang - calonMenit) > 0.5 || calonSistem !== sistemRef.current) {
+        calonMenit = sekarang;
+        calonSistem = sistemRef.current;
+        calon = d.TRIPS.filter((x) => (calonSistem === "semua" || d.grupRute(x.rute) === calonSistem) && mungkinBerjalan(x, sekarang));
+      }
+      const aktif = keretaAktif(calon, d.stasiunRute, sekarang, d.relRute);
       if (zoom < ZOOM_IKON_HILANG) {
         const ikon = titikKereta(aktif, zoom, d);
         sumber("kereta")?.setData(ikon.titik);
@@ -567,7 +789,30 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
       if (model && peronUntuk !== model) {
         model.aturPeron(geoWilayah(d).PERON);
         model.aturKawat(geoWilayah(d).KAWAT);
+        model.aturPalang(palang);
+        model.aturPohon([...pohon.values()]);
         peronUntuk = model;
+      }
+      if (model) {
+        const m = model;
+        const c = map.getCenter();
+        const kx = Math.cos((c.lat * Math.PI) / 180);
+        const pindah = (x: { lng: number; lat: number }) => Math.hypot((c.lng - x.lng) * kx, c.lat - x.lat) * 111_320;
+        const geo = geoWilayah(d);
+        if (!kerjaPalang && zoom >= 16 && (pindah(laluPalang) > 250 || t - laluPalang.t > 8000)) {
+          laluPalang = { lng: c.lng, lat: c.lat, t };
+          kerjaPalang = cariPerlintasan(map, geo.REL_DATAR, geo.PERON, lapisRef.current, palang, () => m.aturPalang(palang));
+        }
+        if (!kerjaPohon && zoom >= ZOOM_POHON && (pindah(laluPohon) > 250 || t - laluPohon.t > 6000)) {
+          laluPohon = { lng: c.lng, lat: c.lat, t };
+          kerjaPohon = cariPohon(map, geo.SEMUA_REL, geo.PERON, pohon, () => m.aturPohon([...pohon.values()]));
+        }
+        // Cicil pencarian ±2 ms per frame.
+        const batas = performance.now() + 2;
+        while ((kerjaPalang || kerjaPohon) && performance.now() < batas) {
+          if (kerjaPalang?.next().done) kerjaPalang = null;
+          if (kerjaPohon?.next().done) kerjaPohon = null;
+        }
       }
       const mini = miniRef.current;
       if (mini && t - terakhirMini > 250) {
@@ -606,17 +851,14 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
         const terlihat = aktif.filter(
           (k) => k.lng > b.getWest() - m && k.lng < b.getEast() + m && k.lat > b.getSouth() - m && k.lat < b.getNorth() + m,
         );
-        const { pose, klik } = badanKereta(terlihat, skala, d);
-        if (t - terakhirKlik > 200) {
-          terakhirKlik = t;
-          sumber("kereta-badan")?.setData(klik);
-        }
-        model?.atur(pose, skala);
+        // Pemilihan kereta 3D lewat jarak (lihat onClick), bukan GeoJSON poligon yang di-setData tiap saat.
+        terlihatRef.current = terlihat;
+        model?.atur(badanKereta(terlihat, skala, d).pose, skala);
         labelKereta(map, terlihat, pilih?.no);
         kosong3d = false;
       } else {
         if (!kosong3d) {
-          sumber("kereta-badan")?.setData(KOSONG);
+          terlihatRef.current = [];
           model?.atur([], skalaZoom(zoom));
           labelKereta(map, []);
         }
@@ -661,10 +903,11 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
         maxPitch={batasKabin ? 85 : 55}
         maxZoom={batasKabin ? 24 : 22}
         sky={langit}
+        light={cahaya}
         attributionControl={{ compact: true }}
-        canvasContextAttributes={{ antialias: true }}
+        canvasContextAttributes={{ antialias: RASIO_PIKSEL < 2 }}
         pixelRatio={RASIO_PIKSEL}
-        interactiveLayerIds={ikonSiap ? ["kereta-ikon", "kereta-3d", "stasiun-titik"] : ["kereta-3d", "stasiun-titik"]}
+        interactiveLayerIds={ikonSiap ? ["kereta-ikon", "stasiun-titik"] : ["stasiun-titik"]}
         cursor={kursor}
         onMouseEnter={() => setKursor("pointer")}
         onMouseLeave={() => setKursor("")}
@@ -688,8 +931,21 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
         }}
         onClick={(e) => {
           const f = e.features ?? [];
-          const no = f.find((x) => x.layer.id !== "stasiun-titik")?.properties?.no;
+          let no = f.find((x) => x.layer.id !== "stasiun-titik")?.properties?.no;
           const kode = f.find((x) => x.layer.id === "stasiun-titik")?.properties?.kode;
+          // Kereta 3D tidak lagi lewat query layer: ambil yang terdekat dari titik klik (dalam setengah panjang rangkaian).
+          if (typeof no !== "string" && e.target.getZoom() >= ZOOM_3D) {
+            const kx = Math.cos((e.lngLat.lat * Math.PI) / 180);
+            const batas = panjangRangkaian(skalaZoom(e.target.getZoom()).panjang) / 2;
+            let jarak = batas;
+            for (const k of terlihatRef.current) {
+              const j = Math.hypot((k.lng - e.lngLat.lng) * kx, k.lat - e.lngLat.lat) * 111_320;
+              if (j < jarak) {
+                jarak = j;
+                no = k.no;
+              }
+            }
+          }
           if (typeof no === "string") onPilih(no);
           else if (typeof kode === "string") onPilihStasiun(kode);
         }}
@@ -705,8 +961,16 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
             ...JALUR.map((j) => ["within", { type: "Polygon", coordinates: [koridor(titikKoridor(j.rute.id), LEBAR_KORIDOR_KM)] }]),
           ];
           const siapkanStyle = () => {
+            const lapis: { jalan: string[]; rel: string[] } = { jalan: [], rel: [] };
             for (const l of map.getStyle().layers) {
-              if (l.type === "line" && /railway/.test(l.id) && !/^landuse/.test(l.id)) map.setLayerZoomRange(l.id, l.minzoom ?? 0, 15.5);
+              // Rel peta dasar memudar (bukan disembunyikan) supaya masih bisa dikueri untuk cek rel layang.
+              if (l.type === "line" && /railway/.test(l.id) && !/^landuse/.test(l.id))
+                map.setPaintProperty(l.id, "line-opacity", ["interpolate", ["linear"], ["zoom"], 15, 1, 15.5, 0]);
+              if (l.type === "line" && l["source-layer"] === "transportation") {
+                if (/rail/.test(l.id)) {
+                  if (!/hatching|dash/.test(l.id)) lapis.rel.push(l.id);
+                } else if (!/casing|tunnel|bridge|path|ferry|pier|cable/.test(l.id)) lapis.jalan.push(l.id);
+              }
               if (l.type !== "symbol" || l.source !== "openmaptiles") continue;
               if (!/place_(city|town|suburb|state)|label_(city|town)/.test(l.id)) {
                 map.setLayoutProperty(l.id, "visibility", "none");
@@ -717,6 +981,7 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
             }
             for (const warna of new Set(JALUR.map(({ rute }) => rute.warna)))
               if (!map.hasImage(ikonWarna(warna))) map.addImage(ikonWarna(warna), buatIkon(warna), { pixelRatio: 2 });
+            lapisRef.current = lapis;
           };
           siapkanStyle();
           map.on("style.load", siapkanStyle);
@@ -734,14 +999,19 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
             minzoom={14}
             beforeId="rute-tepi"
             paint={{
-              "fill-extrusion-color": pal.gedung,
+              "fill-extrusion-color": campur(campur(pal.gedung, "#232a45", 0.55 * (1 - siang)), "#f3c79c", 0.3 * senja),
+              "fill-extrusion-vertical-gradient": true,
               "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],
               "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
               "fill-extrusion-opacity": 0.85,
             }}
           />
         )}
-        <Layer id="malam" type="background" paint={{ "background-color": "#0a1233", "background-opacity": pal.malam * (1 - siang) }} />
+        <Layer
+          id="malam"
+          type="background"
+          paint={{ "background-color": campur("#0a1233", "#ff8a3d", 0.7 * senja), "background-opacity": pal.malam * (1 - siang) + 0.06 * senja }}
+        />
         <Source id="jangkauan" type="geojson" data={jangkauan}>
           <Layer id="jangkauan-isi" type="fill" filter={["==", ["geometry-type"], "Polygon"]} paint={{ "fill-color": "#d97706", "fill-opacity": 0.08 }} />
           <Layer

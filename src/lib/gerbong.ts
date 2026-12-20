@@ -86,7 +86,8 @@ export function letakIkon(jejak: [number, number][], panjang: number, geser = 0)
   };
 }
 
-export function gerbong3d(kereta: Kereta3d[], warna: (k: Kereta3d) => string, skala: Skala = { panjang: 1, lebar: 1 }) {
+// klik = false: lewati poligon area-klik (hanya perlu beberapa kali per detik).
+export function gerbong3d(kereta: Kereta3d[], warna: (k: Kereta3d) => string, skala: Skala = { panjang: 1, lebar: 1 }, klik = true) {
   const P = PANJANG * skala.panjang;
   const C = CELAH * skala.panjang;
   const setengah = 1.5 * skala.lebar;
@@ -115,6 +116,7 @@ export function gerbong3d(kereta: Kereta3d[], warna: (k: Kereta3d) => string, sk
       const miring = Math.max(-0.07, Math.min(0.07, -2.5 * belok));
       const jenis: JenisGerbong = i === 0 ? "depan" : i === n - 1 ? "belakang" : PANTO[k.gaya]?.includes(i) ? "panto" : "tengah";
       pose.push({ gaya: k.gaya, jenis, warna: w, lng, lat, arah: Math.atan2(dy, dx), pintu: k.pintu, gas: k.gas, miring, laju: k.laju });
+      if (!klik) continue;
       const nx = (-dy / l) * setengah;
       const ny = (dx / l) * setengah;
       const cincin: Xy[] = [

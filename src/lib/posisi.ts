@@ -215,7 +215,7 @@ export const kedepan = (k: Aktif, stasiun: Stasiun[], rel?: Garis[]): Garis => {
   return j;
 };
 
-const mungkinBerjalan = (t: Trip, now: number) => {
+export const mungkinBerjalan = (t: Trip, now: number) => {
   const m = menitTrip(t);
   const a = m[0] - 2;
   const b = m[m.length - 1] + 2;
