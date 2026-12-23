@@ -10,7 +10,7 @@ export function koridor(jalur: Titik[], km: number): [number, number][] {
   const arah = (a: number[], b: number[]) => {
     const dx = b[0] - a[0];
     const dy = b[1] - a[1];
-    const l = Math.hypot(dx, dy);
+    const l = Math.hypot(dx, dy) || 1; // dua titik sama: jangan jadi NaN
     return [dx / l, dy / l];
   };
   const kiri: number[][] = [];

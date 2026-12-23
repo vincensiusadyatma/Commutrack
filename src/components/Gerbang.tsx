@@ -1,8 +1,14 @@
 "use client";
-import { useEffect, useState } from "react";
+import { tx, useBahasa } from "@/lib/bahasa";
+import TombolBahasa from "./TombolBahasa";
+import { useEffect, useState, type ComponentType } from "react";
 import { ArrowRight } from "lucide-react";
-import App from "./App";
+import type App from "./App";
 import { muatWilayah, type Data, type IdWilayah } from "@/lib/data";
+import { hariLayanan } from "@/lib/hari";
+import { kirimGalat } from "@/lib/galat";
+import { ambil, taruh } from "@/lib/simpan";
+import Link from "next/link";
 import { KonteksWilayah } from "@/lib/konteks";
 
 // wilayah yang belum punya data dibuat nonaktif; pilihan disimpan di state (tidak diingat setelah reload)
@@ -38,30 +44,51 @@ const PILIHAN = [
 ];
 
 export default function Gerbang() {
-  const [data, setData] = useState<Data | null>(null);
+  // data wilayah + panel aplikasi diunduh baru setelah wilayah dipilih, jadi halaman pertama ringan
+  const [muatan, setMuatan] = useState<{ data: Data; App: ComponentType<Parameters<typeof App>[0]> } | null>(null);
+  useBahasa(); // render ulang seluruh aplikasi saat bahasa diganti
   const [memuat, setMemuat] = useState(false);
+  const [gagal, setGagal] = useState(false);
   const [idAktif, setIdAktif] = useState<IdWilayah | null>(null);
   const pilih = (id: IdWilayah) => {
     setMemuat(true);
+    setGagal(false);
     setIdAktif(id);
-    muatWilayah(id)
-      .then((d) => setData(d))
+    import("./Peta").catch(() => {}); // unduh kode peta bersamaan dengan jadwal
+    Promise.all([muatWilayah(id), import("./App")])
+      .then(([data, m]) => {
+        setMuatan({ data, App: m.default });
+        taruh("wilayah", id); // dibuka lagi: langsung ke wilayah terakhir
+      })
+      .catch((e) => {
+        setGagal(true);
+        kirimGalat(e);
+      })
       .finally(() => setMemuat(false));
   };
-  // tautan bersama: ?wilayah=... langsung membuka wilayah itu
+  // tautan bersama (?wilayah=...) atau wilayah terakhir langsung dibuka
   useEffect(() => {
-    const w = new URLSearchParams(window.location.search).get("wilayah");
+    const w = new URLSearchParams(window.location.search).get("wilayah") ?? ambil("wilayah");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- URL baru bisa dibaca setelah hydration
     if (PILIHAN.some((p) => p.id === w && p.aktif)) pilih(w as IdWilayah);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  if (data && idAktif) {
+  // aplikasi dibiarkan terbuka melewati tengah malam: jenis hari bisa berganti, jadi jadwal dimuat ulang
+  useEffect(() => {
+    if (!muatan || !idAktif) return;
+    const id = setInterval(() => {
+      if (hariLayanan().kunci !== muatan.data.hari) muatWilayah(idAktif).then((data) => setMuatan((m) => m && { ...m, data }), () => {});
+    }, 60_000);
+    return () => clearInterval(id);
+  }, [muatan, idAktif]);
+  if (muatan && idAktif) {
+    const { data, App } = muatan;
     return (
       <KonteksWilayah.Provider value={data}>
         <App
           wilayah={idAktif}
           onKembali={() => {
             window.history.replaceState(null, "", "/");
-            setData(null);
+            setMuatan(null);
           }}
         />
       </KonteksWilayah.Provider>
@@ -70,7 +97,7 @@ export default function Gerbang() {
   if (memuat) {
     return (
       <main className="flex min-h-dvh items-center justify-center bg-latar">
-        <p className="text-[15px] text-teks-redup">Memuat jadwal…</p>
+        <p className="text-[15px] text-teks-redup">{tx("Memuat jadwal…")}</p>
       </main>
     );
   }
@@ -84,9 +111,18 @@ export default function Gerbang() {
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 via-orange-400 to-rose-500" />
 
       <header className="relative mb-10 text-center">
-        <h1 className="text-3xl font-semibold tracking-tight text-teks md:text-4xl">Pilih wilayah</h1>
-        <p className="mt-2 text-[15px] text-teks-redup">Jadwal dan posisi perkiraan kereta commuter line</p>
+        <h1 className="text-3xl font-semibold tracking-tight text-teks md:text-4xl">{tx("Pilih wilayah")}</h1>
+        <p className="mt-2 text-[15px] text-teks-redup">{tx("Jadwal dan posisi perkiraan kereta commuter line")}</p>
       </header>
+
+      {gagal && idAktif && (
+        <p role="alert" className="relative mb-6 rounded-2xl bg-kartu px-4 py-3 text-center text-[14px] text-teks">
+          {tx("Jadwal gagal diunduh. Periksa koneksi internet.")}{" "}
+          <button type="button" onClick={() => pilih(idAktif)} className="min-h-11 font-semibold underline underline-offset-2">
+            {tx("Coba lagi")}
+          </button>
+        </p>
+      )}
 
       <div className="relative grid w-full max-w-3xl gap-5 md:grid-cols-2">
         {PILIHAN.map((w) => (
@@ -133,19 +169,19 @@ export default function Gerbang() {
 
             <div className="mt-auto pt-10">
               <div className="flex items-center gap-3">
-                <h2 className={`text-2xl font-semibold tracking-tight ${w.aktif ? "text-teks" : "text-teks-redup"}`}>{w.nama}</h2>
+                <h2 className={`text-2xl font-semibold tracking-tight ${w.aktif ? "text-teks" : "text-teks-redup"}`}>{tx(w.nama)}</h2>
                 {!w.aktif && (
                   <span className="rounded-full bg-kartu px-2.5 py-0.5 text-[12px] font-medium text-teks-redup ring-1 ring-garis">
-                    Segera hadir
+                    {tx("Segera hadir")}
                   </span>
                 )}
               </div>
-              <p className="mt-2 text-[15px] leading-relaxed text-teks-redup">{w.ket}</p>
+              <p className="mt-2 text-[15px] leading-relaxed text-teks-redup">{tx(w.ket)}</p>
               {/* baris ajakan selalu ada supaya judul kedua card sejajar */}
               <span
                 className={`mt-6 inline-flex items-center gap-2 text-[15px] font-semibold ${w.aktif ? "text-aksen-teks" : "text-teks-redup"}`}
               >
-                {w.aktif ? "Buka jadwal" : "Belum tersedia"}
+                {w.aktif ? tx("Buka jadwal") : tx("Belum tersedia")}
                 {w.aktif && (
                   <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
                 )}
@@ -154,6 +190,11 @@ export default function Gerbang() {
           </button>
         ))}
       </div>
+
+      <Link href="/tentang" className="relative mt-8 inline-flex min-h-11 items-center text-[14px] text-teks-redup underline underline-offset-4 hover:text-teks">
+        {tx("Tentang aplikasi")}
+      </Link>
+      <TombolBahasa className="relative min-h-11 text-[14px] text-teks-redup" />
     </main>
   );
 }

@@ -1,5 +1,5 @@
 {
-  "catatan": "Yogyakarta→Palur: ambon.tribunnews.com (berlaku 1 Des 2026). Palur→Yogyakarta: detikjateng (berlaku 1 Des 2026). Yogyakarta→Bandara YIA (R = Reguler, X = Xpress): jogja.tribunnews.com (1 Des 2026). Prameks Yogyakarta–Kutoarjo: metrotvnews.com (20 Agu 2026), satu perjalanan ke Kutoarjo tanpa jam di Yogyakarta tidak dimasukkan. Prameks Yogyakarta–Kebumen: diberikan pengguna (12 Des 2026). Nomor = urutan jam berangkat, bukan nomor resmi. Koordinat stasiun: titik stasiun OpenStreetMap yang ditempel ke rel.",
+  "catatan": "Yogyakarta→Palur: ambon.tribunnews.com (berlaku 1 Des 2026). Palur→Yogyakarta: detikjateng (berlaku 1 Des 2026). Yogyakarta→Bandara YIA (R = Reguler, X = Xpress): jogja.tribunnews.com (1 Des 2026). Prameks Yogyakarta–Kutoarjo dan Kebumen: GAPEKA 2026 (KP-DJKA 116/2026, berlaku 1 Des 2026) dari 168railway.com, dicocokkan dengan detik.com; nomor PMK = nomor kereta resmi. Nomor KRL dan YIA = urutan jam berangkat, bukan nomor resmi. Koordinat stasiun: titik stasiun OpenStreetMap yang ditempel ke rel.",
   "stasiun": {
     "palur": [
       {
@@ -135,24 +135,6 @@
         "lng": 110.363475
       },
       {
-        "kode": "PTN",
-        "nama": "Patukan",
-        "lat": -7.790702,
-        "lng": 110.325327
-      },
-      {
-        "kode": "RWL",
-        "nama": "Rewulu",
-        "lat": -7.796103,
-        "lng": 110.28426
-      },
-      {
-        "kode": "STL",
-        "nama": "Sentolo",
-        "lat": -7.833227,
-        "lng": 110.22025
-      },
-      {
         "kode": "WT",
         "nama": "Wates",
         "lat": -7.859504,
@@ -177,6 +159,12 @@
         "lng": 109.907176
       },
       {
+        "kode": "KWN",
+        "nama": "Kutowinangun",
+        "lat": -7.71607,
+        "lng": 109.732637
+      },
+      {
         "kode": "KM",
         "nama": "Kebumen",
         "lat": -7.681975,
@@ -192,22 +180,6 @@
       "jam": [
         "04:20",
         "04:59"
-      ]
-    },
-    {
-      "no": "PMK-KM 01",
-      "rute": "kebumen",
-      "tujuan": "Yogyakarta",
-      "jam": [
-        "04:55",
-        "05:28",
-        "05:41",
-        "05:50",
-        "06:03",
-        "06:13",
-        "06:20",
-        "06:23",
-        "06:28"
       ]
     },
     {
@@ -820,18 +792,6 @@
       ]
     },
     {
-      "no": "PMK 01",
-      "rute": "kutoarjo",
-      "tujuan": "Yogyakarta",
-      "jam": [
-        "05:10",
-        "05:23",
-        "05:32",
-        "05:45",
-        "06:10"
-      ]
-    },
-    {
       "no": "YIA-X 01",
       "rute": "yia",
       "tujuan": "Bandara YIA",
@@ -847,18 +807,6 @@
       "jam": [
         "06:30",
         "07:09"
-      ]
-    },
-    {
-      "no": "PMK 02",
-      "rute": "kutoarjo",
-      "tujuan": "Kutoarjo",
-      "jam": [
-        "06:40",
-        "07:07",
-        "07:20",
-        "07:29",
-        "07:42"
       ]
     },
     {
@@ -898,18 +846,6 @@
       ]
     },
     {
-      "no": "PMK 03",
-      "rute": "kutoarjo",
-      "tujuan": "Yogyakarta",
-      "jam": [
-        "09:05",
-        "09:19",
-        "09:28",
-        "09:41",
-        "10:05"
-      ]
-    },
-    {
       "no": "YIA-X 04",
       "rute": "yia",
       "tujuan": "Bandara YIA",
@@ -937,18 +873,6 @@
       ]
     },
     {
-      "no": "PMK 04",
-      "rute": "kutoarjo",
-      "tujuan": "Kutoarjo",
-      "jam": [
-        "11:50",
-        "12:15",
-        "12:28",
-        "12:37",
-        "12:49"
-      ]
-    },
-    {
       "no": "YIA-R 06",
       "rute": "yia",
       "tujuan": "Bandara YIA",
@@ -964,18 +888,6 @@
       "jam": [
         "12:35",
         "13:14"
-      ]
-    },
-    {
-      "no": "PMK 05",
-      "rute": "kutoarjo",
-      "tujuan": "Yogyakarta",
-      "jam": [
-        "13:19",
-        "13:32",
-        "13:41",
-        "13:54",
-        "14:19"
       ]
     },
     {
@@ -1006,18 +918,6 @@
       ]
     },
     {
-      "no": "PMK 06",
-      "rute": "kutoarjo",
-      "tujuan": "Kutoarjo",
-      "jam": [
-        "15:15",
-        "15:42",
-        "15:55",
-        "16:04",
-        "16:16"
-      ]
-    },
-    {
       "no": "YIA-X 09",
       "rute": "yia",
       "tujuan": "Bandara YIA",
@@ -1045,36 +945,12 @@
       ]
     },
     {
-      "no": "PMK 07",
-      "rute": "kutoarjo",
-      "tujuan": "Kutoarjo",
-      "jam": [
-        "16:20",
-        "16:45",
-        "16:58",
-        "17:07",
-        "17:20"
-      ]
-    },
-    {
       "no": "YIA-X 10",
       "rute": "yia",
       "tujuan": "Bandara YIA",
       "jam": [
         "16:48",
         "17:23"
-      ]
-    },
-    {
-      "no": "PMK 08",
-      "rute": "kutoarjo",
-      "tujuan": "Yogyakarta",
-      "jam": [
-        "16:50",
-        "17:03",
-        "17:13",
-        "17:28",
-        "17:52"
       ]
     },
     {
@@ -1096,18 +972,6 @@
       ]
     },
     {
-      "no": "PMK 09",
-      "rute": "kutoarjo",
-      "tujuan": "Yogyakarta",
-      "jam": [
-        "18:45",
-        "18:58",
-        "19:07",
-        "19:20",
-        "19:45"
-      ]
-    },
-    {
       "no": "YIA-X 12",
       "rute": "yia",
       "tujuan": "Bandara YIA",
@@ -1126,28 +990,136 @@
       ]
     },
     {
-      "no": "PMK-KM 02",
-      "rute": "kebumen",
-      "tujuan": "Kebumen",
-      "jam": [
-        "19:23",
-        "19:28",
-        "19:31",
-        "19:38",
-        "19:50",
-        "20:03",
-        "20:13",
-        "20:32",
-        "21:00"
-      ]
-    },
-    {
       "no": "YIA-X 13",
       "rute": "yia",
       "tujuan": "Bandara YIA",
       "jam": [
         "20:12",
         "20:47"
+      ]
+    },
+    {
+      "no": "PMK 515",
+      "rute": "kutoarjo",
+      "tujuan": "Kutoarjo",
+      "jam": [
+        "06:40",
+        "07:07",
+        "07:20",
+        "07:30",
+        "07:42"
+      ]
+    },
+    {
+      "no": "PMK 516",
+      "rute": "kutoarjo",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "08:30",
+        "08:43",
+        "08:52",
+        "09:05",
+        "09:30"
+      ]
+    },
+    {
+      "no": "PMK 517",
+      "rute": "kutoarjo",
+      "tujuan": "Kutoarjo",
+      "jam": [
+        "10:16",
+        "10:42",
+        "11:09",
+        "11:19",
+        "11:31"
+      ]
+    },
+    {
+      "no": "PMK 518",
+      "rute": "kutoarjo",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "13:15",
+        "13:28",
+        "13:37",
+        "13:50",
+        "14:15"
+      ]
+    },
+    {
+      "no": "PMK 519",
+      "rute": "kutoarjo",
+      "tujuan": "Kutoarjo",
+      "jam": [
+        "15:00",
+        "15:25",
+        "15:38",
+        "15:48",
+        "16:00"
+      ]
+    },
+    {
+      "no": "PMK 523",
+      "rute": "kutoarjo",
+      "tujuan": "Kutoarjo",
+      "jam": [
+        "16:55",
+        "17:23",
+        "17:36",
+        "17:46",
+        "17:58"
+      ]
+    },
+    {
+      "no": "PMK 520",
+      "rute": "kutoarjo",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "17:04",
+        "17:17",
+        "17:26",
+        "17:40",
+        "18:05"
+      ]
+    },
+    {
+      "no": "PMK 524",
+      "rute": "kutoarjo",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "18:56",
+        "19:09",
+        "19:18",
+        "19:31",
+        "19:56"
+      ]
+    },
+    {
+      "no": "PMK 522",
+      "rute": "kebumen",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "04:55",
+        "05:07",
+        "05:28",
+        "05:41",
+        "05:50",
+        "06:03",
+        "06:28"
+      ]
+    },
+    {
+      "no": "PMK 521",
+      "rute": "kebumen",
+      "tujuan": "Kebumen",
+      "jam": [
+        "19:23",
+        "19:50",
+        "20:03",
+        "20:13",
+        "20:32",
+        "20:51",
+        "21:00"
       ]
     }
   ]

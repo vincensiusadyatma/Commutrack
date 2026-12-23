@@ -1,6 +1,10 @@
-# Commuter Jogja Live
+# Commuter Live: Jogja & Jabodetabek
 
-Peta posisi perkiraan kereta Commuter Line Yogyakarta–Palur, Yogyakarta–YIA, Yogyakarta–Kutoarjo, dan Yogyakarta–Kebumen.
+Peta posisi perkiraan, jadwal, dan pencarian perjalanan kereta commuter:
+
+- Jawa Tengah & DIY: KRL Yogyakarta–Palur, Prameks Yogyakarta–Kutoarjo/Kebumen, dan KA bandara YIA.
+- Jabodetabek: KRL, MRT, LRT Jabodebek, dan LRT Jakarta.
+
 Posisi dihitung dari jadwal (bukan GPS). Tampilan 3D menampilkan rangkaian kereta dengan warna sesuai tipe kereta di foto.
 
 ## Menjalankan
@@ -14,6 +18,12 @@ npm run dev
 
 Buka [http://localhost:3000](http://localhost:3000).
 
+## Pengaturan
+
+- `NEXT_PUBLIC_LAPOR` — email atau tautan formulir untuk tombol "Lapor jadwal salah" di halaman Tentang. Tanpa nilai ini tombolnya tidak tampil. Isi di `.env.local` (lokal) atau di pengaturan hosting, lalu build ulang.
+- Catatan error: kesalahan di perangkat pengguna dikirim ke `/api/galat` (hanya di build produksi). Cari `[galat-klien]` di log server.
+- Bahasa: kunci terjemahan adalah kalimat Indonesia di kode; terjemahan Inggris ada di `src/lib/en.ts`.
+
 ## Perintah
 
 | Perintah        | Fungsi                                      |
@@ -22,22 +32,31 @@ Buka [http://localhost:3000](http://localhost:3000).
 | `npm run build` | Build produksi                              |
 | `npm run start` | Menjalankan hasil build                     |
 | `npm run lint`  | ESLint                                      |
-| `npm test`      | Test logika posisi, gerbong 3D, dan data    |
+| `npm run cek-data` | Periksa konsistensi jadwal dan rel       |
 
 ## Struktur
 
 - `src/app/` — layout dan halaman utama (Next.js App Router)
-- `src/components/` — `App` (panel), `Peta` (MapLibre), `Detail`
+- `src/components/` — `Gerbang` (pilih wilayah), `App` (panel), `Peta` (MapLibre), detail kereta, stasiun, dan CCTV
+- `src/components/panel/` — isi panel samping (daftar kereta, rute, cari perjalanan, stasiun, Stasiunku)
+- `src/components/kontrol/` — lapisan peta dan kontrol di atasnya (kartu kereta, tombol, penggeser jam, peta mini)
+- `src/lib/peta/` — loop animasi, data GeoJSON, ikon kereta, pindai perlintasan dan pohon
+- `src/lib/model3d/` — model three.js (kereta, stasiun, properti, cahaya); diunduh hanya saat zoom dekat
 - `src/lib/posisi.ts` — hitung posisi kereta dan keberangkatan dari jadwal
-- `src/lib/gerbong.ts` — geometri 3D rangkaian dan warna per tipe kereta
-- `src/lib/data.ts`, `src/lib/koridor.ts` — akses data jadwal dan rel, pita koridor label
-- `src/data/` — `jadwal.json` (jadwal & stasiun), `rel.json` (geometri rel OSM), `foto.json` (foto & lisensi), `rute.ts` (daftar rute)
+- `src/lib/perjalanan.ts` — cari perjalanan antar-stasiun (ganti kereta dan pindah moda)
+- `src/lib/hari.ts` — hari libur nasional (perbarui setiap tahun)
+- `src/lib/tarif.ts` — perkiraan tarif Jabodetabek
+- `src/lib/gerbong.ts` — susunan gerbong di atas jejak rel
+- `src/lib/data.ts` — muat data jadwal dan rel per wilayah
+- `src/data/` — jadwal, geometri rel OSM, `foto.json` (foto & lisensi), `rute.ts` (rute Jogja)
 - `public/foto/` — foto kereta dan stasiun dari Wikimedia Commons (lisensi tercantum di aplikasi)
-- `docs/referensi/` — tangkapan layar referensi desain (tidak dipakai aplikasi)
 
 ## Sumber data
 
-- Jadwal: tiptip.id, Kompas, Tribun Jogja, Metro TV (lihat `catatan` di `src/data/jadwal.json`).
-- Peta dasar: OpenFreeMap (style Positron); data peta © kontributor OpenStreetMap.
+- Jadwal Jawa Tengah & DIY: Tribun Jogja, detikJateng, 168Railway (lihat `catatan` di `src/data/jadwal.json`).
+- Jadwal Jabodetabek: GAPEKA 2026; lihat `catatan` di `src/data/jadwal-jabodetabek.json`.
+- Hari libur: SKB 3 Menteri (setneg.go.id).
+- CCTV: kamera stasiun dari kanal YouTube [JITV Pemda DIY](https://www.youtube.com/channel/UCrWSGmkE4HciRa7VmSdnxZQ/streams) (pemutar resmi YouTube); kamera jalan dari [Pemerintah Kota Yogyakarta](https://cctv.jogjakota.go.id); halaman kamera stasiun [DJKA Kemenhub](https://cctv-stasiun.kemenhub.go.id) dibuka di tab baru. Daftar di `src/data/cctv.ts`. Minta izin kamera Pemkot sebelum dipublikasikan.
+- Peta dasar: OpenFreeMap (style Bright dan Dark); data peta © kontributor OpenStreetMap.
 
 Aplikasi ini tidak berafiliasi dengan KAI Commuter.

@@ -86,17 +86,10 @@ export function letakIkon(jejak: [number, number][], panjang: number, geser = 0)
   };
 }
 
-// klik = false: lewati poligon area-klik (hanya perlu beberapa kali per detik).
-export function gerbong3d(kereta: Kereta3d[], warna: (k: Kereta3d) => string, skala: Skala = { panjang: 1, lebar: 1 }, klik = true) {
+export function gerbong3d(kereta: Kereta3d[], warna: (k: Kereta3d) => string, skala: Skala = { panjang: 1, lebar: 1 }) {
   const P = PANJANG * skala.panjang;
   const C = CELAH * skala.panjang;
-  const setengah = 1.5 * skala.lebar;
   const pose: Pose[] = [];
-  const features: {
-    type: "Feature";
-    properties: { no?: string; puncak: number };
-    geometry: { type: "Polygon"; coordinates: Xy[][] };
-  }[] = [];
 
   for (const k of kereta) {
     const { p, balik } = keMeter(k.jejak);
@@ -107,7 +100,6 @@ export function gerbong3d(kereta: Kereta3d[], warna: (k: Kereta3d) => string, sk
       const B = titikJejak(p, i * (P + C) + P);
       const dx = F[0] - B[0];
       const dy = F[1] - B[1];
-      const l = Math.hypot(dx, dy) || 1;
       const M = titikJejak(p, i * (P + C) + P / 2);
       const [lng, lat] = balik(M);
       let belok = Math.atan2(F[1] - M[1], F[0] - M[0]) - Math.atan2(M[1] - B[1], M[0] - B[0]);
@@ -116,21 +108,7 @@ export function gerbong3d(kereta: Kereta3d[], warna: (k: Kereta3d) => string, sk
       const miring = Math.max(-0.07, Math.min(0.07, -2.5 * belok));
       const jenis: JenisGerbong = i === 0 ? "depan" : i === n - 1 ? "belakang" : PANTO[k.gaya]?.includes(i) ? "panto" : "tengah";
       pose.push({ gaya: k.gaya, jenis, warna: w, lng, lat, arah: Math.atan2(dy, dx), pintu: k.pintu, gas: k.gas, miring, laju: k.laju });
-      if (!klik) continue;
-      const nx = (-dy / l) * setengah;
-      const ny = (dx / l) * setengah;
-      const cincin: Xy[] = [
-        [B[0] + nx, B[1] + ny],
-        [F[0] + nx, F[1] + ny],
-        [F[0] - nx, F[1] - ny],
-        [B[0] - nx, B[1] - ny],
-      ];
-      features.push({
-        type: "Feature",
-        properties: { no: k.no, puncak: 3.7 * skala.lebar },
-        geometry: { type: "Polygon", coordinates: [[...cincin, cincin[0]].map(balik)] },
-      });
     }
   }
-  return { pose, klik: { type: "FeatureCollection" as const, features } };
+  return pose;
 }

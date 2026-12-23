@@ -1,3 +1,4 @@
+import { tx } from "./bahasa";
 export type Stasiun = { kode: string; nama: string; lat: number; lng: number };
 export type Trip = { no: string; rute: string; tujuan: string; jam: string[]; hari?: string };
 export type Aktif = {
@@ -33,9 +34,16 @@ export const menitDari = (d: Date) => {
   return w.getUTCHours() * 60 + w.getUTCMinutes() + w.getUTCSeconds() / 60 + w.getUTCMilliseconds() / 60_000;
 };
 
+// hitung mundur: "Sekarang", "12 mnt", "2 j 5 mnt"
+export const formatLagi = (m: number) => {
+  if (m < 1) return tx("Sekarang");
+  if (m < 60) return tx("{0} mnt", { 0: Math.floor(m) });
+  const sisa = Math.floor(m % 60);
+  return tx("{0} j{1}", { 0: Math.floor(m / 60), 1: sisa ? ` ${tx("{0} mnt", { 0: sisa })}` : "" });
+};
+
 export const jamDari = (m: number) =>
   `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(Math.floor(m % 60)).padStart(2, "0")}`;
-
 
 const stasiunTerbalik = new WeakMap<Stasiun[], Stasiun[]>();
 export const urutan = (t: { tujuan: string }, stasiun: Stasiun[]) => {

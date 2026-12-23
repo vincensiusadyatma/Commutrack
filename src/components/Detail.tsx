@@ -1,20 +1,14 @@
+import { tx } from "@/lib/bahasa";
 import { useState } from "react";
 import Image from "next/image";
 import dataFoto from "@/data/foto.json";
 import type { Rute } from "@/data/rute";
-import { menitTrip, sisaMenit, status, urutan, type Aktif, type Keberangkatan, type Stasiun, type Trip } from "@/lib/posisi";
-import { X } from "lucide-react";
+import { formatLagi, menitDari, menitTrip, sisaMenit, status, urutan, type Aktif, type Stasiun, type Trip } from "@/lib/posisi";
+import { BellRing, X } from "lucide-react";
+import { msHariIni, unduhPengingat } from "@/lib/pengingat";
 
 type InfoFoto = { src: string; pembuat: string; lisensi: string; sumber: string };
-const FOTO: Record<string, InfoFoto | undefined> = dataFoto;
-
-// hitung mundur: "Sekarang", "12 mnt", "2 j 5 mnt"
-export const formatLagi = (m: number) => {
-  if (m < 1) return "Sekarang";
-  if (m < 60) return `${Math.floor(m)} mnt`;
-  const sisa = Math.floor(m % 60);
-  return `${Math.floor(m / 60)} j${sisa ? ` ${sisa} mnt` : ""}`;
-};
+export const FOTO: Record<string, InfoFoto | undefined> = dataFoto;
 
 // kotak-kotak ringkasan: [label, nilai]
 export function Ringkas({ isi }: { isi: [string, string][] }) {
@@ -22,8 +16,8 @@ export function Ringkas({ isi }: { isi: [string, string][] }) {
     <dl className="mt-3 grid grid-cols-2 gap-2">
       {isi.map(([label, nilai]) => (
         <div key={label} className="rounded-xl bg-kartu px-3 py-2">
-          <dt className="text-[12px] text-teks-redup">{label}</dt>
-          <dd className="text-[15px] font-semibold tabular-nums text-teks">{nilai}</dd>
+          <dt className="text-[12px] text-teks-redup">{tx(label)}</dt>
+          <dd className="text-[15px] font-semibold tabular-nums text-teks">{tx(nilai)}</dd>
         </div>
       ))}
     </dl>
@@ -31,7 +25,7 @@ export function Ringkas({ isi }: { isi: [string, string][] }) {
 }
 
 // Foto Wikimedia Commons; lisensi CC BY/BY-SA mewajibkan nama pembuat dan lisensi ditampilkan
-function Foto({ info, alt, judul }: { info: InfoFoto | undefined; alt: string; judul?: string }) {
+export function Foto({ info, alt, judul }: { info: InfoFoto | undefined; alt: string; judul?: string }) {
   if (!info) return null;
   return (
     <figure className="overflow-hidden rounded-2xl bg-kartu">
@@ -43,8 +37,8 @@ function Foto({ info, alt, judul }: { info: InfoFoto | undefined; alt: string; j
           </span>
         )}
       </div>
-      <figcaption className="px-3 py-1.5 text-[11.5px] leading-snug text-teks-redup">
-        Foto:{" "}
+      <figcaption className="px-3 py-1.5 text-[12px] leading-snug text-teks-redup">
+        {tx("Foto:")}{" "}
         <a href={info.sumber} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-teks">
           {info.pembuat}
         </a>{" "}
@@ -65,82 +59,16 @@ export function FotoThumb({ kunci }: { kunci: string }) {
   );
 }
 
-function TombolTutup({ onClick }: { onClick: () => void }) {
+export function TombolTutup({ onClick }: { onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label="Tutup detail"
-      className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-latar/70 text-teks shadow-sm ring-1 ring-garis backdrop-blur transition-all hover:scale-105 hover:bg-garis focus-visible:outline-2 focus-visible:outline-teks"
+      aria-label={tx("Tutup detail")}
+      className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-latar/70 md:h-9 md:w-9 text-teks shadow-sm ring-1 ring-garis backdrop-blur transition-all hover:scale-105 hover:bg-garis focus-visible:outline-2 focus-visible:outline-teks"
     >
       <X className="h-4 w-4" />
     </button>
-  );
-}
-
-export function DetailStasiun({
-  stasiun,
-  layanan,
-  berangkat,
-  onKereta,
-  onTutup,
-}: {
-  stasiun: Stasiun;
-  layanan: string;
-  berangkat: (Keberangkatan & { rute: Rute })[];
-  onKereta: (no: string) => void;
-  onTutup: () => void;
-}) {
-  return (
-    <section aria-label={`Stasiun ${stasiun.nama}`}>
-      <header className="flex items-start gap-3">
-        <span
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-[3px] border-teks bg-latar text-[12px] font-bold text-teks"
-          aria-hidden="true"
-        >
-          {stasiun.kode}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[20px] font-semibold leading-tight text-teks">Stasiun {stasiun.nama}</h2>
-          <p className="text-[14px] text-teks-redup">{layanan}</p>
-        </div>
-        <TombolTutup onClick={onTutup} />
-      </header>
-
-      <h3 className="mb-2 mt-4 text-[15px] font-semibold text-teks">Keberangkatan berikutnya</h3>
-      {berangkat.length === 0 ? (
-        <p className="rounded-2xl bg-kartu px-4 py-4 text-[14px] text-teks-redup">Tidak ada keberangkatan dari stasiun ini.</p>
-      ) : (
-        <ul className="divide-y divide-garis overflow-hidden rounded-2xl bg-kartu">
-          {berangkat.map((b) => (
-            <li key={b.trip.no}>
-              <button
-                type="button"
-                onClick={() => onKereta(b.trip.no)}
-                className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teks"
-              >
-                <IkonRute rute={b.rute} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-medium text-teks">
-                    <span className="tabular-nums">{b.jam}</span> → {b.trip.tujuan}
-                  </span>
-                  <span className="block truncate text-[13px] text-teks-redup">
-                    {b.trip.no} · {b.rute.layanan}
-                  </span>
-                </span>
-                <span className={`shrink-0 text-[14px] font-semibold tabular-nums ${b.lagi < 10 ? "text-aksen-teks" : "text-teks"}`}>
-                  {formatLagi(b.lagi)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="mt-4">
-        <Foto info={FOTO[stasiun.kode]} alt={`Stasiun ${stasiun.nama}`} />
-      </div>
-    </section>
   );
 }
 
@@ -178,7 +106,7 @@ export function DetailRute({
   onJadwal: () => void;
 }) {
   return (
-    <section aria-label={`Rute ${rute.dari} – ${rute.ke}`}>
+    <section aria-label={tx("Rute {0} – {1}", { 0: rute.dari, 1: rute.ke })} className="flex flex-col">
       <header className="flex items-start gap-3 rounded-2xl p-3" style={{ background: `${rute.warna}1f` }}>
         <IkonRute rute={rute} />
         <div className="min-w-0 flex-1">
@@ -191,8 +119,8 @@ export function DetailRute({
         </div>
         <TombolTutup onClick={onTutup} />
       </header>
-      <div className="mt-4">
-        <Foto info={FOTO[rute.foto]} alt={`Kereta ${rute.layanan}`} />
+      <div className="mt-4 max-md:order-last">
+        <Foto info={FOTO[rute.foto]} alt={tx("Kereta {0}", { 0: rute.layanan })} />
       </div>
       <p className="mt-3 rounded-xl bg-kartu px-3 py-2.5 text-[14px] text-teks">{info}</p>
       {ringkas.length > 0 && <Ringkas isi={ringkas} />}
@@ -202,7 +130,7 @@ export function DetailRute({
         className="mt-3 w-full rounded-xl py-2.5 text-[15px] font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teks"
         style={{ background: rute.warna }}
       >
-        Lihat jadwal & posisi kereta
+        {tx("Lihat jadwal & posisi kereta")}
       </button>
     </section>
   );
@@ -216,9 +144,11 @@ type Props = {
   onTutup: () => void;
   onStasiun: (s: Stasiun) => void;
   rute: Rute;
+  tarif: [string, string] | null; // [label, nilai]
+  stasiunku: string;
 };
 
-export default function Detail({ trip, rute, stasiun, now, aktif, onTutup, onStasiun }: Props) {
+export default function Detail({ trip, rute, stasiun, now, aktif, tarif, stasiunku, onTutup, onStasiun }: Props) {
   const s = urutan(trip, stasiun);
   const st = now === null ? "belum" : status(trip, stasiun, now);
   const [lihat, setLihat] = useState<Stasiun | null>(null); // stasiun yang diklik di timeline
@@ -231,11 +161,11 @@ export default function Detail({ trip, rute, stasiun, now, aktif, onTutup, onSta
   const keterangan =
     st === "berjalan" && aktif
       ? aktif.berhenti
-        ? `Berhenti di ${aktif.berikutnya} · berangkat ${aktif.tiba}`
-        : `Menuju ${aktif.berikutnya} · tiba ${aktif.tiba}`
+        ? tx("Berhenti di {0} · berangkat {1}", { 0: aktif.berikutnya, 1: aktif.tiba })
+        : tx("Menuju {0} · tiba {1}", { 0: aktif.berikutnya, 1: aktif.tiba })
       : st === "belum"
-        ? `Berangkat ${trip.jam[0]} dari ${s[0].nama}`
-        : `Sudah tiba di ${trip.tujuan} ${akhirJam}`;
+        ? tx("Berangkat {0} dari {1}", { 0: trip.jam[0], 1: s[0].nama })
+        : tx("Sudah tiba di {0} {1}", { 0: trip.tujuan, 1: akhirJam });
 
   const m = menitTrip(trip);
   const sisa = now === null ? null : sisaMenit(trip, now);
@@ -243,18 +173,26 @@ export default function Detail({ trip, rute, stasiun, now, aktif, onTutup, onSta
   // progres perjalanan 0–1: selesai = 1, belum berangkat / tidak diketahui = 0
   const progres = st === "selesai" ? 1 : sisa !== null && total > 0 ? Math.min(1, Math.max(0, 1 - sisa / total)) : 0;
   const ringkas: [string, string][] = [
-    [`Tiba di ${trip.tujuan}`, akhirJam],
+    [tx("Tiba di {0}", { 0: trip.tujuan }), akhirJam],
     ...(sisa !== null
       ? [["Tiba dalam", formatLagi(sisa)] as [string, string]]
       : st === "belum" && now !== null
         ? [["Berangkat dalam", formatLagi(m[0] - now)] as [string, string]]
         : []),
-    ["Lama perjalanan", `${total} mnt`],
-    ...(rute.tarif ? [["Tarif", rute.tarif] as [string, string]] : []),
+    ["Lama perjalanan", tx("{0} mnt", { 0: total })],
+    ...(tarif ? [tarif] : []),
   ];
+  // pengingat dipasang di Stasiunku bila kereta ini berangkat dari sana, selain itu di stasiun awal
+  const iKu = s.findIndex((x) => x.kode === stasiunku);
+  const iIngat = iKu >= 0 && iKu < s.length - 1 ? iKu : 0;
+  // kalender memakai jam asli, bukan jam simulasi dari penggeser waktu
+  const nyata = menitDari(new Date());
+  // dini hari (sebelum 03.00), jam lewat tengah malam berarti hari ini, bukan besok
+  const menitIngat = m[iIngat] >= 1440 && nyata < 180 ? m[iIngat] - 1440 : m[iIngat];
+  const bisaIngat = now !== null && menitIngat - nyata > 10;
 
   return (
-    <section aria-label={`Detail ${trip.no}`}>
+    <section aria-label={tx("Detail {0}", { 0: trip.no })} className="flex flex-col">
       <header className="flex items-start gap-3 rounded-2xl p-3" style={{ background: `${warna}1f` }}>
         <span
           className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-[3px] bg-latar text-[15px] font-bold"
@@ -265,13 +203,13 @@ export default function Detail({ trip, rute, stasiun, now, aktif, onTutup, onSta
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-[20px] font-semibold leading-tight text-teks">{trip.no}</h2>
-          <p className="text-[14px] text-teks-redup">{rute.layanan} · ke {trip.tujuan}</p>
+          <p className="text-[14px] text-teks-redup">{rute.layanan} {tx("· ke")} {trip.tujuan}</p>
         </div>
         <TombolTutup onClick={onTutup} />
       </header>
 
-      <div className="mt-4">
-        <Foto info={FOTO[rute.foto]} alt={`Kereta ${rute.layanan}`} />
+      <div className="mt-4 max-md:order-last">
+        <Foto info={FOTO[rute.foto]} alt={tx("Kereta {0}", { 0: rute.layanan })} />
       </div>
 
       <p className="mt-3 flex items-center gap-2 rounded-xl bg-kartu px-3 py-2.5 text-[14px] text-teks">
@@ -282,7 +220,7 @@ export default function Detail({ trip, rute, stasiun, now, aktif, onTutup, onSta
         />
         <span>
           <b className="font-semibold">{keterangan}</b>
-          <span className="text-teks-redup"> · menurut jadwal</span>
+          <span className="text-teks-redup"> {tx("· menurut jadwal")}</span>
         </span>
       </p>
 
@@ -290,7 +228,7 @@ export default function Detail({ trip, rute, stasiun, now, aktif, onTutup, onSta
         <div
           className="mt-3"
           role="progressbar"
-          aria-label="Progres perjalanan"
+          aria-label={tx("Progres perjalanan")}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(progres * 100)}
@@ -311,28 +249,41 @@ export default function Detail({ trip, rute, stasiun, now, aktif, onTutup, onSta
 
       <Ringkas isi={ringkas} />
 
+      {bisaIngat && (
+        <button
+          type="button"
+          onClick={() =>
+            unduhPengingat(tx("Kereta {0}", { 0: trip.no }), tx("Kereta {0} ke {1} berangkat {2} dari {3}", { 0: trip.no, 1: trip.tujuan, 2: trip.jam[iIngat], 3: s[iIngat].nama }), msHariIni(menitIngat))
+          }
+          className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-kartu px-3 py-2 text-[14px] font-semibold text-teks hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks"
+        >
+          <BellRing className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {tx("Ingatkan 10 mnt sebelum")} {trip.jam[iIngat]} {tx("di")} {s[iIngat].nama}
+        </button>
+      )}
+
       {/* foto stasiun hanya setelah stasiun di timeline diklik */}
       {lihat && (
         <div className="mt-3">
-          <Foto info={FOTO[lihat.kode]} alt={`Stasiun ${lihat.nama}`} judul={lihat.nama} />
+          <Foto info={FOTO[lihat.kode]} alt={tx("Stasiun {0}", { 0: lihat.nama })} judul={lihat.nama} />
         </div>
       )}
 
       <div className="mt-3 rounded-2xl bg-kartu px-4 py-3">
         <p className="mb-2 text-[13px] text-teks-redup">
-          Dari {s[0].nama} {trip.jam[0]} · {s.length} stasiun
+          {tx("Dari")} {s[0].nama} {trip.jam[0]} · {s.length} {tx("stasiun")}
         </p>
         <ol>
-          {s.map((_, i) => {
+          {s.map((x, i) => {
             const lewat = i < idx;
             const berikut = i === idx && st === "berjalan";
             return (
-              <li key={s[i].kode}>
+              <li key={x.kode}>
                 <button
                   type="button"
                   onClick={() => {
-                    setLihat(s[i]);
-                    onStasiun(s[i]);
+                    setLihat(x);
+                    onStasiun(x);
                   }}
                   className="relative flex w-full items-center gap-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-teks"
                 >
@@ -353,8 +304,8 @@ export default function Detail({ trip, rute, stasiun, now, aktif, onTutup, onSta
                   <span
                     className={`flex-1 text-[15px] ${lewat ? "text-teks-redup" : "text-teks"} ${berikut ? "font-semibold" : "font-medium"}`}
                   >
-                    {s[i].nama}
-                    {berikut && <span className="sr-only"> (stasiun berikutnya)</span>}
+                    {x.nama}
+                    {berikut && <span className="sr-only"> {tx("(stasiun berikutnya)")}</span>}
                   </span>
                   <span className={`text-[14px] tabular-nums ${lewat ? "text-teks-redup" : "text-teks"} ${berikut ? "font-semibold" : ""}`}>
                     {trip.jam[i]}
@@ -367,7 +318,7 @@ export default function Detail({ trip, rute, stasiun, now, aktif, onTutup, onSta
       </div>
 
       <p className="mt-3 text-[12px] leading-snug text-teks-redup">
-        Posisi diperkirakan dari jadwal, bukan GPS. Kereta dianggap berhenti 1 menit sebelum jam berangkat.
+        {tx("Posisi diperkirakan dari jadwal, bukan GPS. Kereta dianggap berhenti 1 menit sebelum jam berangkat.")}
       </p>
     </section>
   );
