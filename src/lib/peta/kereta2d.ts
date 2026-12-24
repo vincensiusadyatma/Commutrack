@@ -47,8 +47,10 @@ const ukuranIkon = (zoom: number) => {
 };
 
 const PANJANG_EKOR = 2.4;
-// Ikon 2D bergerak sub-piksel per detik di zoom ini; sering di-setData hanya memicu re-tiling dan placement ulang.
-export const jedaUpdate = (zoom: number) => (zoom >= ZOOM_3D ? 16 : zoom >= 13 ? 100 : 400);
+// Tiap setData ikon memicu re-tiling dan penataan ulang label, jadi cukup sesering kereta bergeser ±1 piksel.
+export const jedaIkon = (zoom: number, laju: number) => (laju > 1 || zoom >= ZOOM_3D ? 100 : zoom >= 14 ? 200 : zoom >= 12 ? 400 : 1000);
+// 3D dari jauh cukup 30×/detik (kereta bergeser < 1 piksel per frame), kecuali kamera sedang menempel di kereta.
+export const jedaUpdate = (zoom: number, diikuti: boolean) => (diikuti || zoom >= 16.5 ? 12 : 30);
 
 export const titikKereta = (kereta: Aktif[], zoom: number, d: Data) => {
   const ekor: { type: "Feature"; properties: { geser: number }; geometry: { type: "LineString"; coordinates: [number, number][] } }[] = [];

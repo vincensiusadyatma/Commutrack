@@ -1,15 +1,16 @@
 "use client";
 import { tx, useBahasa } from "@/lib/bahasa";
-import { LEBAR_KORIDOR_KM, ZOOM_IKON_STASIUN, ZOOM_CCTV, KOSONG, ZOOM_3D, LABEL_LAIN, PALET } from "@/lib/peta/konstanta";
+import { ZOOM_IKON_STASIUN, ZOOM_CCTV, KOSONG, ZOOM_3D, LABEL_LAIN, PALET } from "@/lib/peta/konstanta";
 import { geoWilayah } from "@/lib/peta/geo";
 import { ikonWarna, buatIkon } from "@/lib/peta/kereta2d";
-import { mulaiAnimasi } from "@/lib/peta/animasi";
+import { mulaiAnimasi, type ModeKamera } from "@/lib/peta/animasi";
 import { useKeretaPilihan } from "@/components/kontrol/keretaPilihan";
 import KartuKereta from "@/components/kontrol/KartuKereta";
 import JalurAtas from "@/components/kontrol/JalurAtas";
 import TombolPeta from "@/components/kontrol/TombolPeta";
 import Legenda from "@/components/kontrol/Legenda";
 import PanelWaktu from "@/components/kontrol/PanelWaktu";
+import BadgeCuaca from "@/components/kontrol/BadgeCuaca";
 import PetaMini from "@/components/kontrol/PetaMini";
 import LapisanPeta from "@/components/kontrol/LapisanPeta";
 import PenandaPeta from "@/components/kontrol/PenandaPeta";
@@ -18,17 +19,19 @@ import Map, { type MapRef } from "react-map-gl/maplibre";
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useData } from "@/lib/konteks";
 import type { GrupSistem } from "@/lib/data";
-import { koridor } from "@/lib/koridor";
 import { kirimGalat } from "@/lib/galat";
 import { jamDigeser, langgananJam, versiJam, waktu } from "@/lib/jam";
-import { jejak, menitDari, menitTrip, posisi, type Aktif, type Stasiun } from "@/lib/posisi";
+import { jejak, keberangkatan, menitDari, menitTrip, posisi, type Aktif, type Keberangkatan, type Stasiun } from "@/lib/posisi";
 import { panjangRangkaian, skalaZoom } from "@/lib/gerbong";
-import { faktorSenja, faktorSiang, langitPada, cahayaPada } from "@/lib/langit";
+import { faktorSenja, faktorSiang, langitPada, cahayaPada, redup } from "@/lib/langit";
+import { cuacaPada, suasanaDari, useCuaca } from "@/lib/cuaca";
+import { ambil, taruh } from "@/lib/simpan";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href);
 const RASIO_PIKSEL = typeof window === "undefined" ? 1 : Math.min(window.devicePixelRatio, 1.5);
 const RADIUS_JALAN = 500;
+const TUNGGU_MODEL_MS = 4000;
 
 export type Pilihan = { no: string; rute: string; tujuan: string };
 
@@ -41,22 +44,25 @@ type Props = {
   onPilihKamera: (id: string) => void;
   sistem: GrupSistem;
   stasiun: string | null;
+  onSiap: () => void; // peta tampil, atau gagal dimuat
   tertutup: boolean; // HP: panel bawah sedang setengah atau penuh
+  tersembunyi: boolean; // HP: panel penuh, peta tidak terlihat sama sekali
 };
 
-export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasiun, onPilihKamera, sistem, stasiun, tertutup }: Props) {
+export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasiun, onPilihKamera, sistem, stasiun, onSiap, tertutup, tersembunyi }: Props) {
   const bahasa = useBahasa(); // Peta di-memo, jadi berlangganan sendiri
   const d = useData();
   const { JALUR, SEMUA_STASIUN } = d;
-  const { GARIS_RUTE, titikKoridor, TITIK_STASIUN, BATAS, WARNA_STASIUN, JALUR_MINI } = geoWilayah(d);
+  const { GARIS_RUTE, RUTE_GRUP, GARIS_REL, KORIDOR, TITIK_STASIUN, BATAS, WARNA_STASIUN, JALUR_MINI } = geoWilayah(d);
   useSyncExternalStore(langgananJam, versiJam, versiJam);
   const [geserBuka, setGeserBuka] = useState(false);
   const digeser = jamDigeser();
   const [, setDetik] = useState(0);
+  const [kameraTampak, setKameraTampak] = useState(false);
   useEffect(() => {
-    const id = setInterval(() => setDetik((x) => x + 1), pilihan || geserBuka || digeser ? 1000 : 60_000);
+    const id = setInterval(() => setDetik((x) => x + 1), pilihan || geserBuka || digeser ? 1000 : kameraTampak ? 10_000 : 60_000);
     return () => clearInterval(id);
-  }, [pilihan, geserBuka, digeser]);
+  }, [pilihan, geserBuka, digeser, kameraTampak]);
   const kini = menitDari(waktu());
   const stasiunPilih = stasiun ? SEMUA_STASIUN.find((s) => s.kode === stasiun) : undefined;
   const jangkauan = useMemo(() => {
@@ -77,31 +83,38 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- label diterjemahkan lewat tx()
   }, [stasiunPilih, bahasa]);
-  const siang = faktorSiang(kini);
   const menitLangit = Math.floor(kini);
-  // ketebalan garis rute = padatnya keberangkatan satu jam terakhir
+  // Ketebalan garis = padatnya keberangkatan satu jam terakhir di ruas itu. Per 10 menit: tiap perubahan membuat
+  // seluruh petak garis dihitung ulang.
+  const menitFrek = Math.floor(menitLangit / 10) * 10;
   const lebarFrek = useMemo((): ExpressionSpecification | number => {
-    const berangkatJamIni: Record<string, number> = {};
-    for (const t of d.TRIPS) if ((menitLangit - (menitTrip(t)[0] % 1440) + 1440) % 1440 < 60) berangkatJamIni[t.rute] = (berangkatJamIni[t.rute] ?? 0) + 1;
-    const terpadat = Math.max(1, ...Object.values(berangkatJamIni));
-    return JALUR.length
-      ? ([
-          "match",
-          ["get", "rute"],
-          ...JALUR.flatMap(({ rute }) => [rute.id, 3 + (3.5 * (berangkatJamIni[rute.id] ?? 0)) / terpadat]),
-          3,
-        ] as unknown as ExpressionSpecification)
-      : 4.5;
-  }, [d, JALUR, menitLangit]);
+    const jamIni = (id: string) => d.tripRute(id).filter((t) => (menitFrek - (menitTrip(t)[0] % 1440) + 1440) % 1440 < 60).length;
+    const perRute = new globalThis.Map(JALUR.map(({ rute }) => [rute.id, jamIni(rute.id)]));
+    const padat = RUTE_GRUP.map((semua) => semua.reduce((n, id) => n + (perRute.get(id) ?? 0), 0));
+    const terpadat = Math.max(1, ...padat);
+    return padat.length ? (["match", ["get", "grup"], ...padat.flatMap((n, i) => [i, 3 + (3.5 * n) / terpadat]), 3] as unknown as ExpressionSpecification) : 4.5;
+  }, [d, JALUR, RUTE_GRUP, menitFrek]);
   const labelRef = useRef<HTMLDivElement>(null);
   const kompasRef = useRef<HTMLButtonElement>(null);
   const miniRef = useRef<HTMLDivElement>(null);
   const miniPandangRef = useRef<SVGPolygonElement>(null);
   const miniKeretaRef = useRef<SVGPathElement>(null);
   const miniPilihRef = useRef<SVGCircleElement>(null);
-  const langit = useMemo(() => langitPada(menitLangit, gelap), [menitLangit, gelap]);
-  const cahaya = useMemo(() => cahayaPada(menitLangit), [menitLangit]);
-  const senja = faktorSenja(kini);
+  const info = useKeretaPilihan(d, pilihan, fokus, kini);
+  // cuaca di stasiun berikutnya kereta terpilih, stasiun yang dibuka, atau stasiun terdekat dari tengah peta
+  const dataCuaca = useCuaca(SEMUA_STASIUN);
+  const [stasiunTengah, setStasiunTengah] = useState<Stasiun | null>(null);
+  const [efekCuaca, setEfekCuaca] = useState(() => ambil("efek-cuaca") !== "0");
+  const stasiunCuaca = info.stasiunBerikut[0] ?? stasiunPilih ?? stasiunTengah;
+  const cuaca = dataCuaca && stasiunCuaca ? cuacaPada(dataCuaca, stasiunCuaca, waktu().getTime()) : null;
+  const { mendung, kabut } = efekCuaca && cuaca ? suasanaDari(cuaca) : { mendung: 0, kabut: 0 };
+  const mendungRef = useRef(mendung);
+  mendungRef.current = mendung;
+  const langit = useMemo(() => langitPada(menitLangit, gelap, mendung, kabut), [menitLangit, gelap, mendung, kabut]);
+  const cahaya = useMemo(() => cahayaPada(menitLangit, mendung), [menitLangit, mendung]);
+  // per menit, bukan per detik: tiap perubahan menggambar ulang warna gedung dan lapisan malam
+  const siang = faktorSiang(menitLangit) * redup(mendung);
+  const senja = faktorSenja(menitLangit) * (1 - mendung);
   const ref = useRef<MapRef>(null);
   const sistemRef = useRef(sistem);
   sistemRef.current = sistem;
@@ -116,12 +129,28 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
   const [tiga, setTiga] = useState(false);
   const [ikonSiap, setIkonSiap] = useState(false);
   const [gagal, setGagal] = useState(false);
+  // Layar muat menunggu model 3D juga, supaya zoom pertama tidak tersendat; bila 3D lambat, peta dibuka dulu.
+  const [modelSiap, setModelSiap] = useState(false);
+  useEffect(() => {
+    if (gagal || (ikonSiap && (modelSiap || tersembunyi))) onSiap();
+    else if (ikonSiap) {
+      const id = setTimeout(onSiap, TUNGGU_MODEL_MS);
+      return () => clearTimeout(id);
+    }
+  }, [ikonSiap, modelSiap, gagal, tersembunyi, onSiap]);
+  const tersembunyiRef = useRef(tersembunyi);
+  tersembunyiRef.current = tersembunyi;
+  const kameraJalan = useMemo(() => (kameraTampak ? d.CCTV.filter((k) => !k.stasiun) : []), [d, kameraTampak]);
   const [zoomDekat, setZoomDekat] = useState(false);
-  const [kameraTampak, setKameraTampak] = useState(false);
   const [terlihat, setTerlihat] = useState<Stasiun[]>([]);
   const stasiunDiLayar = (map: MaplibreMap) => {
     const b = map.getBounds();
     return SEMUA_STASIUN.filter((s) => b.contains([s.lng, s.lat]));
+  };
+  const cariTengah = (map: MaplibreMap) => {
+    const { lng, lat } = map.getCenter();
+    const jarak = (s: Stasiun) => Math.hypot((s.lng - lng) * Math.cos((lat * Math.PI) / 180), s.lat - lat);
+    setStasiunTengah(SEMUA_STASIUN.reduce((a, b) => (jarak(b) < jarak(a) ? b : a)));
   };
   const [kursor, setKursor] = useState("");
   const [saya, setSaya] = useState<{ lng: number; lat: number } | null>(null);
@@ -131,6 +160,16 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
   const jalurRute = dipilih && (!pilihan || dipilih.includes(pilihan.rute)) ? dipilih : null;
   const jalurRef = useRef(jalurRute);
   jalurRef.current = jalurRute;
+  // papan kecil di atas ikon stasiun: kereta berikutnya, mengikuti saringan sistem dan jalur
+  const tripSaring = useMemo(
+    () => (sistem === "semua" && !jalurRute ? d.TRIPS : d.TRIPS.filter((t) => (sistem === "semua" || d.grupRute(t.rute) === sistem) && (!jalurRute || jalurRute.includes(t.rute)))),
+    [d, sistem, jalurRute],
+  );
+  const berangkat = useMemo(() => {
+    const hasil: Record<string, Keberangkatan | undefined> = {};
+    if (kameraTampak) for (const s of terlihat) hasil[s.kode] = keberangkatan(tripSaring, d.stasiunRute, s.kode, menitLangit, 1)[0];
+    return hasil;
+  }, [d, kameraTampak, terlihat, tripSaring, menitLangit]);
   const [pesanLokasi, setPesanLokasi] = useState("");
   const [terbang, setTerbang] = useState(false);
   const menunggu = useRef(false);
@@ -138,33 +177,34 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
   const ikutSesudah = useRef(false); // ikuti kereta setelah penerbangan selesai
   const fokusDituju = useRef<Props["fokus"]>(null);
   const terlihatWaktu = useRef(0);
-  const [kabin, setKabin] = useState(false);
-  const [batasKabin, setBatasKabin] = useState(false);
-  const kabinRef = useRef(false);
-  const masukKabin = () => {
-    kabinRef.current = true;
+  const [mode, setMode] = useState<ModeKamera>(null);
+  const [batasLepas, setBatasLepas] = useState(false); // kamera khusus boleh lebih miring dan lebih dekat
+  const modeRef = useRef<ModeKamera>(null);
+  const masukMode = (m: "kabin" | "sinema") => {
+    modeRef.current = m;
     ikut.current = false;
-    setKabin(true);
-    setBatasKabin(true);
+    setMode(m);
+    setBatasLepas(true);
+    if (m === "sinema") setTiga(true);
   };
-  const keluarKabin = () => {
-    kabinRef.current = false;
-    setKabin(false);
+  const keluarMode = () => {
+    modeRef.current = null;
+    setMode(null);
     const map = ref.current?.getMap();
-    if (!map) return setBatasKabin(false);
+    if (!map) return setBatasLepas(false);
     map.once("moveend", () => {
-      setBatasKabin(false);
+      if (modeRef.current) return; // sudah masuk mode lain sebelum kamera selesai kembali
+      setBatasLepas(false);
       ikut.current = Boolean(pilihRef.current);
     });
     map.flyTo({ zoom: 16.5, pitch: 55, duration: 1200 });
   };
   useEffect(() => {
-    if (pilihan || !kabinRef.current) return;
-    kabinRef.current = false;
-    setKabin(false);
-    setBatasKabin(false);
+    if (pilihan || !modeRef.current) return;
+    modeRef.current = null;
+    setMode(null);
+    setBatasLepas(false);
   }, [pilihan]);
-  const info = useKeretaPilihan(d, pilihan, fokus, kini);
 
   // HP: panel menutupi bagian bawah peta, jadi titik tengah kamera digeser ke bagian yang masih terlihat.
   // Harus di atas efek fokus, supaya terbang ke kereta memakai padding yang baru.
@@ -202,9 +242,14 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
 
   useEffect(
     () =>
-      mulaiAnimasi(d, { ref, sistemRef, jalurRef, pilihRef, gelapRef, kabinRef, ikut, terlihatRef, lapisRef, efekRef, labelRef, kompasRef, miniRef, miniPandangRef, miniKeretaRef, miniPilihRef }),
+      mulaiAnimasi(d, { ref, sistemRef, jalurRef, pilihRef, gelapRef, mendungRef, tersembunyiRef, onModelSiap: () => setModelSiap(true), modeRef, ikut, terlihatRef, lapisRef, efekRef, labelRef, kompasRef, miniRef, miniPandangRef, miniKeretaRef, miniPilihRef }),
     [d],
   );
+
+  // menyentuh peta mengakhiri kamera sinematik
+  const sentuhPeta = () => {
+    if (modeRef.current === "sinema") keluarMode();
+  };
 
   const toggle3d = () => {
     ikut.current = false;
@@ -243,10 +288,12 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
         ref={ref}
         initialViewState={{ bounds: BATAS.rute, fitBoundsOptions: { padding: 60 }, pitch: 50, bearing: -15 }}
         styleDiffing={false}
+        fadeDuration={0}
+        refreshExpiredTiles={false}
         maxBounds={BATAS.maks}
         minZoom={10}
-        maxPitch={batasKabin ? 85 : 55}
-        maxZoom={batasKabin ? 24 : 22}
+        maxPitch={batasLepas ? 85 : 55}
+        maxZoom={batasLepas ? 24 : 22}
         sky={langit}
         light={cahaya}
         attributionControl={{ compact: true }}
@@ -262,6 +309,7 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
             setTerbang(true);
             ikut.current = ikutSesudah.current && Boolean(pilihRef.current);
           }
+          cariTengah(e.target);
           const v = e.viewState;
           const kini = performance.now();
           if (v.zoom >= ZOOM_IKON_STASIUN && kini - terlihatWaktu.current > 300) {
@@ -274,6 +322,9 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
           setZoomDekat(e.viewState.zoom >= ZOOM_IKON_STASIUN);
           setKameraTampak(e.viewState.zoom >= ZOOM_CCTV);
         }}
+        onMouseDown={sentuhPeta}
+        onTouchStart={sentuhPeta}
+        onWheel={sentuhPeta}
         onDragStart={() => {
           ikut.current = false;
         }}
@@ -307,7 +358,7 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
           const map = e.target;
           const dalam = [
             "any",
-            ...JALUR.map((j) => ["within", { type: "Polygon", coordinates: [koridor(titikKoridor(j.rute.id), LEBAR_KORIDOR_KM)] }]),
+            ...KORIDOR.map((cincin) => ["within", { type: "Polygon", coordinates: [cincin] }]),
           ];
           const siapkanStyle = () => {
             const lapis: { jalan: string[]; rel: string[] } = { jalan: [], rel: [] };
@@ -320,6 +371,8 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
                   if (!/hatching|dash/.test(l.id)) lapis.rel.push(l.id);
                 } else if (!/casing|tunnel|bridge|path|ferry|pier|cable/.test(l.id)) lapis.jalan.push(l.id);
               }
+              // atap semu 2D menggambar semua gedung dua kali
+              if (l.id === "building-top") map.setLayoutProperty(l.id, "visibility", "none");
               if (l.type !== "symbol" || l.source !== "openmaptiles") continue;
               if (!/place_(city|town|suburb|state)|label_(city|town)/.test(l.id)) {
                 map.setLayoutProperty(l.id, "visibility", "none");
@@ -338,6 +391,7 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
           setZoomDekat(e.target.getZoom() >= ZOOM_IKON_STASIUN);
           setKameraTampak(e.target.getZoom() >= ZOOM_CCTV);
           setTerlihat(stasiunDiLayar(e.target));
+          cariTengah(e.target);
         }}
       >
         <LapisanPeta
@@ -347,29 +401,43 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
           senja={senja}
           jangkauan={jangkauan}
           garisRute={GARIS_RUTE}
+          garisRel={GARIS_REL}
           titikStasiun={TITIK_STASIUN}
           rutePilih={pilihan?.rute}
           lebarFrek={lebarFrek}
-          jalurRute={jalurRute}
+          jalur={jalurRute && jalur}
           ikonSiap={ikonSiap}
         />
-        <PenandaPeta berikut={info.stasiunBerikut} warna={info.warnaKepala} zoomDekat={zoomDekat} terlihat={terlihat} warnaStasiun={WARNA_STASIUN} onPilihStasiun={onPilihStasiun} kamera={kameraTampak ? d.CCTV.filter((k) => !k.stasiun) : []} onPilihKamera={onPilihKamera} saya={saya} />
+        <PenandaPeta berikut={info.stasiunBerikut} warna={info.warnaKepala} zoomDekat={zoomDekat} terlihat={terlihat} berangkat={berangkat} warnaRute={d.warnaRute} warnaStasiun={WARNA_STASIUN} onPilihStasiun={onPilihStasiun} kamera={kameraJalan} onPilihKamera={onPilihKamera} saya={saya} />
       </Map>
 
       <div ref={labelRef} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         {Array.from({ length: LABEL_LAIN }, (_, i) => (
           <span
             key={i}
-            className="absolute left-0 top-0 whitespace-nowrap rounded-full bg-latar/95 px-2 py-0.5 text-[12px] font-medium text-teks shadow-md ring-1 ring-garis"
+            className="absolute left-0 top-0 whitespace-nowrap will-change-transform rounded-full bg-latar/95 px-2 py-0.5 text-[12px] font-medium text-teks shadow-md ring-1 ring-garis"
             style={{ display: "none" }}
           />
         ))}
       </div>
 
-      {pilihan && !kabin && <KartuKereta efekRef={efekRef} pilihan={pilihan} terbang={terbang} info={info} />}
-      {kabin && <JalurAtas info={info} />}
+      {pilihan && !mode && <KartuKereta efekRef={efekRef} pilihan={pilihan} terbang={terbang} info={info} />}
+      {mode && <JalurAtas info={info} />}
+      {!mode && ikonSiap && dataCuaca && cuaca && stasiunCuaca && (
+        <BadgeCuaca
+          data={dataCuaca}
+          cuaca={cuaca}
+          stasiun={stasiunCuaca}
+          efek={efekCuaca}
+          onEfek={(nyala) => {
+            taruh("efek-cuaca", nyala ? "1" : "0");
+            setEfekCuaca(nyala);
+          }}
+          turun={geserBuka}
+        />
+      )}
       {pesanLokasi && (
-        <p role="alert" className="absolute left-3 top-3 max-w-[12rem] md:bottom-4 md:left-auto md:right-4 md:top-auto rounded-xl bg-latar px-3 py-2 text-[12px] text-teks shadow-md">
+        <p role="alert" className="absolute left-3 top-20 max-w-[12rem] md:bottom-4 md:left-auto md:right-4 md:top-auto rounded-xl bg-latar px-3 py-2 text-[12px] text-teks shadow-md">
           {pesanLokasi}
         </p>
       )}
@@ -387,9 +455,9 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
         toggle3d={toggle3d}
         lokasiku={lokasiku}
         adaPilihan={Boolean(pilihan)}
-        kabin={kabin}
-        masukKabin={masukKabin}
-        keluarKabin={keluarKabin}
+        mode={mode}
+        masukMode={masukMode}
+        keluarMode={keluarMode}
         geserBuka={geserBuka}
         setGeserBuka={setGeserBuka}
         digeser={digeser}

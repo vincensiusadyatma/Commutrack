@@ -1,14 +1,15 @@
 import type { Perlintasan, Pohon, lapisanKereta3d } from "@/lib/model3d";
 import { KOSONG, ZOOM_3D, mpp, LABEL_LAIN, ZOOM_IKON_HILANG } from "./konstanta";
 import { ruteDipilih, geoWilayah } from "./geo";
-import { jedaUpdate, titikKereta, badanKereta } from "./kereta2d";
+import { jedaIkon, jedaUpdate, titikKereta, badanKereta } from "./kereta2d";
+import { penjagaMutu } from "./mutu";
 import { type Lapis, cariPerlintasan, cariPohon } from "./pindai";
 import type { Pilihan } from "@/components/Peta";
 import { LngLat, type GeoJSONSource, type Map as MaplibreMap } from "maplibre-gl";
 import type { MapRef } from "react-map-gl/maplibre";
 import type { RefObject } from "react";
 import type { Data, GrupSistem } from "@/lib/data";
-import { waktu } from "@/lib/jam";
+import { lajuJam, versiJam, waktu } from "@/lib/jam";
 import { jejak, kedepan, keretaAktif, menitDari, mungkinBerjalan, posisi, type Aktif, type Trip } from "@/lib/posisi";
 import { gerbong3d, panjangRangkaian, skalaZoom, titikSepanjang } from "@/lib/gerbong";
 import { ZOOM_POHON } from "@/lib/langit";
@@ -39,13 +40,27 @@ const setel = (el: HTMLElement, k: string, v: string) => {
   el.style.setProperty(k, v);
 };
 
+export type ModeKamera = "kabin" | "sinema" | null;
+// Potongan kamera sinematik, bergantian. arah: derajat dari arah kereta (0 = dari belakang, 180 = dari depan);
+// putar: derajat/detik; dekati: zoom/detik.
+const DETIK_ADEGAN = 10;
+const ADEGAN = [
+  { arah: -60, putar: 6, pitch: 64, zoom: 17.2, dekati: 0.04 },
+  { arah: 205, putar: -3, pitch: 74, zoom: 18.2, dekati: -0.04 },
+  { arah: 90, putar: 0, pitch: 68, zoom: 17.8, dekati: 0.02 },
+  { arah: 20, putar: 3, pitch: 42, zoom: 16.4, dekati: 0.05 },
+];
+
 export type RefPeta = {
   ref: RefObject<MapRef | null>;
   sistemRef: RefObject<GrupSistem>;
   jalurRef: RefObject<string[] | null>;
   pilihRef: RefObject<Pilihan | null>;
   gelapRef: RefObject<boolean>;
-  kabinRef: RefObject<boolean>;
+  mendungRef: RefObject<number>;
+  tersembunyiRef: RefObject<boolean>;
+  onModelSiap: () => void;
+  modeRef: RefObject<ModeKamera>;
   ikut: RefObject<boolean>;
   terlihatRef: RefObject<Aktif[]>;
   lapisRef: RefObject<Lapis>;
@@ -60,28 +75,37 @@ export type RefPeta = {
 
 // Loop per frame di luar React: kamera, efek, ikon/model kereta, dan peta mini. Mengembalikan fungsi berhenti.
 export function mulaiAnimasi(d: Data, r: RefPeta) {
-  const { ref, sistemRef, jalurRef, pilihRef, gelapRef, kabinRef, ikut, terlihatRef, lapisRef, efekRef, labelRef, kompasRef, miniRef, miniPandangRef, miniKeretaRef, miniPilihRef } = r;
+  const { ref, sistemRef, jalurRef, pilihRef, gelapRef, mendungRef, tersembunyiRef, onModelSiap, modeRef, ikut, terlihatRef, lapisRef, efekRef, labelRef, kompasRef, miniRef, miniPandangRef, miniKeretaRef, miniPilihRef } = r;
   let id = 0;
   let adaKereta = -Infinity;
   let zoomModel = NaN;
   let terakhir = 0;
   let kosong3d = false;
   let terakhirRute = 0;
-  let adaRute = false;
+  let adaRute: string | undefined; // nomor kereta yang jalurnya sedang digambar
   let peronUntuk: unknown = null;
   let cekUrutan = 0;
   let terakhirMini = 0;
   let adaIkon = true;
   let terakhirIkon = 0;
   let porosTengah: boolean | undefined; // undefined: disamakan di frame pertama
-  // three.js diunduh sesudah peta awal tampil, bukan di tengah gerakan zoom pertama.
-  const pramuat = setTimeout(muat3d, 2000);
+  let mulaiSinema = 0; // 0: sedang tidak sinematik
+  let arahSinema = 0;
+  const tenang = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const sempit = window.matchMedia("(max-width: 767px)");
+  let versi = -1;
+  let tripPilih: Trip | undefined;
   const palang: Perlintasan[] = [];
   const pohon = new globalThis.Map<number, Pohon>();
   let kerjaPalang: Generator | null = null;
   let kerjaPohon: Generator | null = null;
-  let laluPalang = { lng: 0, lat: 0, t: -Infinity };
-  let laluPohon = { lng: 0, lat: 0, t: -Infinity };
+  // lengkap: petak peta sudah termuat saat dipindai, jadi tidak perlu diulang di tempat yang sama
+  let laluPalang = { lng: 0, lat: 0, t: -Infinity, arah: 0, zoom: 0, lengkap: false };
+  let laluPohon = laluPalang;
+  let ringan = false;
+  const jagaMutu = penjagaMutu((x) => (ringan = x));
+  let tripDekat: Trip[] = [];
+  let terakhirPenuh = -Infinity;
   let calon: Trip[] = [];
   let calonMenit = -Infinity;
   let calonSistem: GrupSistem | null = null;
@@ -111,13 +135,17 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
     id = requestAnimationFrame(loop);
     const map = ref.current?.getMap();
     if (!map) return;
+    // HP: panel menutupi seluruh peta, jadi tidak ada yang perlu digambar.
+    if (tersembunyiRef.current && sempit.matches) return;
     const efek = efekRef.current;
     const pilih = pilihRef.current;
     const sekarang = menitDari(waktu());
     const zoom = map.getZoom();
     const zum = map.isZooming();
     const dekat = zoom >= ZOOM_3D;
-    const trip = pilih ? d.TRIPS.find((x) => x.no === pilih.no) : undefined;
+    jagaMutu(map, t, dekat || map.isMoving());
+    if (tripPilih?.no !== pilih?.no) tripPilih = pilih ? d.TRIPS.find((x) => x.no === pilih.no) : undefined;
+    const trip = tripPilih;
     const k = trip ? posisi(trip, d.stasiunRute(trip.rute), sekarang, d.relRute(trip.rute)) : null;
     if (efek) {
       setel(efek, "--dekat", dekat ? "1" : "0");
@@ -126,15 +154,30 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
     const kompas = kompasRef.current;
     if (kompas) {
       const arah = map.getBearing();
-      setel(kompas, "display", Math.abs(arah) > 0.5 && !kabinRef.current ? "" : "none");
+      setel(kompas, "display", Math.abs(arah) > 0.5 && !modeRef.current ? "" : "none");
       const jarum = kompas.firstElementChild as HTMLElement | null;
       if (jarum) setel(jarum, "transform", `rotate(${-Math.round(arah)}deg)`);
     }
-    if (kabinRef.current && k) {
+    if (modeRef.current === "kabin" && k) {
       const depan = kedepan(k, d.stasiunRute(k.rute), d.relRute(k.rute));
       const dari = titikSepanjang(depan, 3);
       const ke = titikSepanjang(depan, 90);
       map.jumpTo(map.calculateCameraOptionsFromTo(new LngLat(dari[0], dari[1]), 4.2, new LngLat(ke[0], ke[1]), 0));
+    }
+    if (modeRef.current !== "sinema") mulaiSinema = 0;
+    else if (k) {
+      const ekor = titikSepanjang(jejak(k, d.stasiunRute(k.rute), d.relRute(k.rute), 80), 40);
+      const arah = (Math.atan2((k.lng - ekor[0]) * Math.cos((k.lat * Math.PI) / 180), k.lat - ekor[1]) * 180) / Math.PI;
+      if (!mulaiSinema) {
+        mulaiSinema = t;
+        arahSinema = arah;
+      }
+      // Arah rel dihaluskan supaya kamera tidak tersentak di tikungan.
+      arahSinema = (arahSinema + (((arah - arahSinema + 540) % 360) - 180) * 0.04) % 360;
+      const detik = (t - mulaiSinema) / 1000;
+      const a = ADEGAN[Math.floor(detik / DETIK_ADEGAN) % ADEGAN.length];
+      const s = tenang ? 0 : detik % DETIK_ADEGAN;
+      map.jumpTo({ center: [k.lng, k.lat], bearing: arahSinema + a.arah + a.putar * s, pitch: a.pitch, zoom: a.zoom + a.dekati * s });
     }
     // Saat mengikuti kereta, zoom roda/cubit berporos di tengah: kalau di kursor, tiap frame tergeser lalu ditarik balik (bergetar).
     if (ikut.current !== porosTengah) {
@@ -147,7 +190,7 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
     if (efek && k) {
       const jalan = jejak(k, d.stasiunRute(k.rute), d.relRute(k.rute), 300);
       // jumpTo memutus animasi kamera (tombol +/-, klik dua kali, kompas), jadi tunggu animasinya selesai; gestur tidak terputus.
-      if (ikut.current && !kabinRef.current && (map.scrollZoom.isActive() || map.touchZoomRotate.isActive() || !map.isMoving()))
+      if (ikut.current && !modeRef.current && (map.scrollZoom.isActive() || map.touchZoomRotate.isActive() || !map.isMoving()))
         map.jumpTo({ center: [k.lng, k.lat] });
       const pusat = map.project([k.lng, k.lat]);
       const ekor = map.project(jalan[jalan.length - 1]);
@@ -162,8 +205,12 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
       setel(efek, "--hx", `${x}px`);
       setel(efek, "--hy", `${y - JARAK_BADGE}px`);
     }
-    if (t - terakhir < jedaUpdate(zoom)) return;
+    // Pilihan, saringan, atau jam diubah pengguna: langsung diperbarui tanpa menunggu jeda.
+    const paksa = versi !== versiJam() || calonSistem !== sistemRef.current || calonJalur !== jalurRef.current || k?.no !== adaRute;
+    const jeda = dekat ? jedaUpdate(zoom, Boolean(k)) : Math.min(jedaIkon(zoom, lajuJam()), map.isMoving() ? 250 : Infinity);
+    if (!paksa && t - terakhir < jeda) return;
     terakhir = t;
+    versi = versiJam();
     const sumber = (nama: string) => map.getSource(nama) as GeoJSONSource | undefined;
     // Saring perjalanan yang mungkin jalan cukup tiap ½ menit jadwal (jendelanya ±2 menit), bukan tiap frame.
     if (Math.abs(sekarang - calonMenit) > 0.5 || calonSistem !== sistemRef.current || calonJalur !== jalurRef.current) {
@@ -172,10 +219,12 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
       calonJalur = jalurRef.current;
       calon = d.TRIPS.filter((x) => (calonSistem === "semua" || d.grupRute(x.rute) === calonSistem) && (!calonJalur || calonJalur.includes(x.rute)) && mungkinBerjalan(x, sekarang));
     }
-    const aktif = keretaAktif(calon, d.stasiunRute, sekarang, d.relRute);
+    // Zoom dekat: seluruh kereta dihitung 4×/detik, di antaranya hanya yang ada di sekitar layar.
+    const penuh = paksa || zoom < ZOOM_IKON_HILANG || lajuJam() > 1 || t - terakhirPenuh >= 250;
+    if (penuh) terakhirPenuh = t;
+    const aktif = keretaAktif(penuh ? calon : tripDekat, d.stasiunRute, sekarang, d.relRute);
     if (zoom < ZOOM_IKON_HILANG) {
-      // Ikon 2D cukup 10×/detik; setData tiap frame menjelang 3D memicu re-tiling terus-menerus.
-      if (!adaIkon || t - terakhirIkon >= 100) {
+      if (!adaIkon || paksa || t - terakhirIkon >= jedaIkon(zoom, lajuJam())) {
         terakhirIkon = t;
         const ikon = titikKereta(aktif, zoom, d);
         sumber("kereta")?.setData(ikon.titik);
@@ -187,24 +236,28 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
       sumber("kereta-ekor")?.setData(KOSONG);
       adaIkon = false;
     }
-    if (k ? !zum && t - terakhirRute > 250 : adaRute) {
+    // Tiap setData mengirim ulang seluruh jalur ke worker; zoom dekat cukup 1×/detik (batasnya tertutup badan kereta).
+    if (k ? k.no !== adaRute || (!zum && t - terakhirRute > (dekat && lajuJam() === 1 ? 1000 : 250)) : adaRute) {
       terakhirRute = t;
-      adaRute = Boolean(k);
+      adaRute = k?.no;
       sumber("rute-pilihan")?.setData(k ? ruteDipilih(k, d) : KOSONG);
     }
     let model = modelPeta.get(map);
-    if (!model && zoom >= ZOOM_MUAT_MODEL) muat3d();
-    if (!model && modul3d && zoom >= ZOOM_MUAT_MODEL && map.getLayer("rute-garis")) {
+    if (!model) muat3d();
+    // Dibuat selagi peta diam (biasanya di balik layar muat), bukan di tengah zoom pertama.
+    if (!model && modul3d && (zoom >= ZOOM_MUAT_MODEL || !map.isMoving()) && map.getLayer("rute-garis")) {
       if (map.getLayer(ID_MODEL)) map.removeLayer(ID_MODEL);
       model = modul3d.lapisanKereta3d(ID_MODEL, gelapRef.current);
       modelPeta.set(map, model);
       // Satu rangkaian contoh per rute → semua tipe gerbong dibangun dicicil sebelum dibutuhkan.
       const contoh = d.RUTE.map((x) => ({ tujuan: "", rute: x.id, gaya: d.gayaRute(x.id), pintu: 0, gas: 0, laju: 0, jejak: [[0, 0], [0.01, 0]] as [number, number][] }));
-      model.siapkan(gerbong3d(contoh, (x) => d.warnaRute(x.rute ?? "")));
+      model.siapkan(gerbong3d(contoh, (x) => d.warnaRute(x.rute ?? "")), onModelSiap);
     }
     if (model && !map.getLayer(ID_MODEL) && map.getLayer("rute-garis"))
       map.addLayer(model.layer, map.getLayer("stasiun-titik") ? "stasiun-titik" : undefined);
     model?.aturTema(gelapRef.current);
+    model?.aturMendung(mendungRef.current);
+    model?.aturRingan(ringan);
     if (model && t - cekUrutan > 1000) {
       cekUrutan = t;
       const semua = map.getLayersOrder();
@@ -231,12 +284,17 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
       const kx = Math.cos((c.lat * Math.PI) / 180);
       const pindah = (x: { lng: number; lat: number }) => Math.hypot((c.lng - x.lng) * kx, c.lat - x.lat) * 111_320;
       const geo = geoWilayah(d);
-      if (!kerjaPalang && zoom >= 16 && (pindah(laluPalang) > 250 || t - laluPalang.t > 8000)) {
-        laluPalang = { lng: c.lng, lat: c.lat, t };
+      const arah = map.getBearing();
+      const perlu = (x: typeof laluPalang) => pindah(x) > 400 || (!x.lengkap && t - x.t > 4000);
+      const catat = () => ({ lng: c.lng, lat: c.lat, t, arah, zoom, lengkap: map.isSourceLoaded("openmaptiles") });
+      // Palang hanya bisa dicari di bagian yang tampak, jadi putaran dan zoom kamera ikut dihitung.
+      const pandangBeda = t - laluPalang.t > 8000 && (Math.cos(((arah - laluPalang.arah) * Math.PI) / 180) < 0.75 || Math.abs(zoom - laluPalang.zoom) > 0.7);
+      if (!kerjaPalang && zoom >= 16 && (perlu(laluPalang) || pandangBeda)) {
+        laluPalang = catat();
         kerjaPalang = cariPerlintasan(map, geo.REL_DATAR, geo.PERON, lapisRef.current, palang, () => m.aturPalang(palang));
       }
-      if (!kerjaPohon && zoom >= ZOOM_POHON && (pindah(laluPohon) > 250 || t - laluPohon.t > 6000)) {
-        laluPohon = { lng: c.lng, lat: c.lat, t };
+      if (!kerjaPohon && !ringan && zoom >= ZOOM_POHON && perlu(laluPohon)) {
+        laluPohon = catat();
         kerjaPohon = cariPohon(map, geo.SEMUA_REL, geo.PERON, pohon, () => m.aturPohon([...pohon.values()]));
       }
       // Cicil pencarian ±2 ms per frame.
@@ -247,7 +305,7 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
       }
     }
     const mini = miniRef.current;
-    if (mini && t - terakhirMini > 250) {
+    if (mini && penuh && t - terakhirMini >= 250) {
       terakhirMini = t;
       const tampil = zoom >= 12.5;
       mini.style.display = tampil ? "" : "none";
@@ -285,6 +343,10 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
       );
       // Pemilihan kereta 3D lewat jarak (lihat onClick), bukan GeoJSON poligon yang di-setData tiap saat.
       terlihatRef.current = terlihat;
+      if (penuh) {
+        const nomor = new Set(terlihat.map((x) => x.no));
+        tripDekat = calon.filter((x) => nomor.has(x.no));
+      }
       // Tanpa kereta di layar model tidak digambar ulang (GPU diam); jeda 4 dtk untuk palang terbuka dan asap hilang.
       if (terlihat.length) adaKereta = t;
       if (model && (t - adaKereta < 4000 || zoom !== zoomModel)) {
@@ -304,8 +366,5 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
     }
   };
   id = requestAnimationFrame(loop);
-  return () => {
-    clearTimeout(pramuat);
-    cancelAnimationFrame(id);
-  };
+  return () => cancelAnimationFrame(id);
 }

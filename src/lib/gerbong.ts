@@ -32,6 +32,7 @@ export type Pose = {
   gas: number;
   miring: number;
   laju: number;
+  urut: number;
 };
 
 function titikJejak(p: Xy[], d: number): Xy {
@@ -107,7 +108,7 @@ export function gerbong3d(kereta: Kereta3d[], warna: (k: Kereta3d) => string, sk
       if (belok < -Math.PI) belok += 2 * Math.PI;
       const miring = Math.max(-0.07, Math.min(0.07, -2.5 * belok));
       const jenis: JenisGerbong = i === 0 ? "depan" : i === n - 1 ? "belakang" : PANTO[k.gaya]?.includes(i) ? "panto" : "tengah";
-      pose.push({ gaya: k.gaya, jenis, warna: w, lng, lat, arah: Math.atan2(dy, dx), pintu: k.pintu, gas: k.gas, miring, laju: k.laju });
+      pose.push({ gaya: k.gaya, jenis, warna: w, lng, lat, arah: Math.atan2(dy, dx), pintu: k.pintu, gas: k.gas, miring, laju: k.laju, urut: i });
     }
   }
   return pose;

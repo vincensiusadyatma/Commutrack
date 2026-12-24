@@ -20,6 +20,7 @@ const BAGIAN: [string, string[]][] = [
       "Peta dan posisi rel: OpenFreeMap dan kontributor OpenStreetMap (ODbL).",
       "Foto: Wikimedia Commons; pembuat dan lisensi tertulis di bawah tiap foto.",
       "CCTV: Pemerintah Kota Yogyakarta, JITV Pemda DIY, dan situs CCTV stasiun DJKA Kemenhub.",
+      "Cuaca: ramalan Open-Meteo.com (CC-BY 4.0).",
       "Hari libur: SKB 3 Menteri.",
     ],
   ],
@@ -27,6 +28,7 @@ const BAGIAN: [string, string[]][] = [
     "Yang perlu diketahui",
     [
       "Posisi kereta adalah perkiraan menurut jadwal, bukan lokasi GPS.",
+      "Cuaca di peta adalah ramalan per jam untuk area sekitar 11 km, bukan pengukuran di stasiun.",
       "Tarif Jabodetabek dan lama jalan kaki adalah perkiraan.",
       "Aplikasi ini tidak berafiliasi dengan KAI Commuter, MRT Jakarta, atau LRT.",
     ],

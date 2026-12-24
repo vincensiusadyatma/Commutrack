@@ -4,14 +4,15 @@ import type { Pilihan } from "@/components/Peta";
 import type { CSSProperties, RefObject } from "react";
 
 // Kartu yang menempel di atas kereta terpilih, plus efek fokus dan garis angin.
-const ANGIN = Array.from({ length: 18 }, (_, i) => ({
+const ANGIN = Array.from({ length: 10 }, (_, i) => ({
   x: ((i * 71) % 220) - 150,
   y: (i % 2 ? 1 : -1) * (34 + ((i * 53) % 90)),
   lebar: 36 + ((i * 29) % 70),
   tunda: `-${((i * 37) % 10) * 0.09}s`,
   durasi: `${0.8 + ((i * 13) % 5) * 0.12}s`,
 }));
-const MASKA_DOF = "radial-gradient(circle calc(var(--r) + 170px) at var(--x) var(--y), transparent var(--r), #000 calc(var(--r) + 170px))";
+// Gradien biasa, bukan mask: mask selayar penuh memaksa satu lapisan gambar tambahan tiap frame.
+const REDUP_TEPI = "radial-gradient(circle calc(var(--r) + 170px) at var(--x) var(--y), transparent var(--r), color-mix(in srgb, var(--latar) 30%, transparent) calc(var(--r) + 170px))";
 const formatJarak = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`);
 const hitungMundur = (menit: number) => {
   const s = Math.max(0, Math.round(menit * 60));
@@ -31,8 +32,8 @@ export default function KartuKereta({ efekRef, pilihan, terbang, info }: Props) 
       >
         {terbang && (
           <div
-            className="absolute inset-0 bg-latar/30 transition-opacity duration-300 motion-reduce:transition-none"
-            style={{ maskImage: MASKA_DOF, WebkitMaskImage: MASKA_DOF, opacity: "var(--dekat)" }}
+            className="absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none"
+            style={{ background: REDUP_TEPI, opacity: "var(--dekat)" }}
           />
         )}
         {terbang && (

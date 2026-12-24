@@ -237,17 +237,31 @@ export const keretaAktif = (
   relRute?: (rute: string) => Garis[] | undefined,
 ) => trips.filter((t) => mungkinBerjalan(t, now)).map((t) => posisi(t, stasiunRute(t.rute), now, relRute?.(t.rute))).filter((k): k is Aktif => k !== null);
 
-const menuju = (m: number, now: number) => Math.min(...[m - 1440, m, m + 1440].filter((x) => x >= now)) - now;
+const menuju = (m: number, now: number) => (((m - now) % 1440) + 1440) % 1440;
+
+// Keberangkatan per stasiun, dibangun sekali per daftar perjalanan (ribuan perjalanan × puluhan stasiun).
+const indeksCache = new WeakMap<Trip[], Map<string, [Trip, number][]>>();
+function indeksStasiun(trips: Trip[], stasiunRute: (rute: string) => Stasiun[]) {
+  let x = indeksCache.get(trips);
+  if (!x) {
+    x = new Map();
+    for (const t of trips) {
+      const s = urutan(t, stasiunRute(t.rute));
+      for (let i = 0; i < t.jam.length - 1; i++) {
+        const daftar = x.get(s[i].kode);
+        if (daftar) daftar.push([t, i]);
+        else x.set(s[i].kode, [[t, i]]);
+      }
+    }
+    indeksCache.set(trips, x);
+  }
+  return x;
+}
 
 export type Keberangkatan = { trip: Trip; jam: string; lagi: number };
 
 export function keberangkatan(trips: Trip[], stasiunRute: (rute: string) => Stasiun[], kode: string, now: number, batas = 6) {
-  const hasil: Keberangkatan[] = [];
-  for (const t of trips) {
-    const i = urutan(t, stasiunRute(t.rute)).findIndex((s) => s.kode === kode);
-    if (i < 0 || i === t.jam.length - 1) continue;
-    hasil.push({ trip: t, jam: t.jam[i], lagi: menuju(menitTrip(t)[i], now) });
-  }
+  const hasil = (indeksStasiun(trips, stasiunRute).get(kode) ?? []).map(([t, i]): Keberangkatan => ({ trip: t, jam: t.jam[i], lagi: menuju(menitTrip(t)[i], now) }));
   return hasil.sort((a, b) => a.lagi - b.lagi).slice(0, batas);
 }
 

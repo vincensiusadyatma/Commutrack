@@ -1,7 +1,8 @@
 import { tx } from "@/lib/bahasa";
 import type { MapRef } from "react-map-gl/maplibre";
 import type { RefObject, Dispatch, SetStateAction } from "react";
-import { Clock, Navigation2 } from "lucide-react";
+import type { ModeKamera } from "@/lib/peta/animasi";
+import { Clapperboard, Clock, Navigation2 } from "lucide-react";
 import { IkonKabin, IkonKurang, IkonLokasi, IkonTambah } from "@/components/Ikon";
 
 // Tombol di kanan atas peta.
@@ -15,15 +16,15 @@ type Props = {
   toggle3d: () => void;
   lokasiku: () => void;
   adaPilihan: boolean;
-  kabin: boolean;
-  masukKabin: () => void;
-  keluarKabin: () => void;
+  mode: ModeKamera;
+  masukMode: (m: "kabin" | "sinema") => void;
+  keluarMode: () => void;
   geserBuka: boolean;
   setGeserBuka: Dispatch<SetStateAction<boolean>>;
   digeser: boolean;
 };
 
-export default function TombolPeta({ petaRef, kompasRef, tiga, toggle3d, lokasiku, adaPilihan, kabin, masukKabin, keluarKabin, geserBuka, setGeserBuka, digeser }: Props) {
+export default function TombolPeta({ petaRef, kompasRef, tiga, toggle3d, lokasiku, adaPilihan, mode, masukMode, keluarMode, geserBuka, setGeserBuka, digeser }: Props) {
   return (
     <div className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] flex flex-col gap-1.5 md:right-4 md:top-4 md:gap-2">
       <div className="flex flex-col overflow-hidden rounded-2xl bg-latar/95 shadow-md">
@@ -36,12 +37,24 @@ export default function TombolPeta({ petaRef, kompasRef, tiga, toggle3d, lokasik
         {adaPilihan && (
           <button
             type="button"
-            className={`${tombol} ${kabin ? "bg-teks text-latar hover:bg-teks" : ""}`}
-            onClick={kabin ? keluarKabin : masukKabin}
-            aria-pressed={kabin}
+            className={`${tombol} ${mode === "kabin" ? "bg-teks text-latar hover:bg-teks" : ""}`}
+            onClick={() => (mode === "kabin" ? keluarMode() : masukMode("kabin"))}
+            aria-pressed={mode === "kabin"}
             aria-label={tx("Pandangan kabin masinis")}
           >
             <IkonKabin />
+          </button>
+        )}
+        {adaPilihan && (
+          <button
+            type="button"
+            className={`${tombol} ${mode === "sinema" ? "bg-teks text-latar hover:bg-teks" : ""}`}
+            onClick={() => (mode === "sinema" ? keluarMode() : masukMode("sinema"))}
+            aria-pressed={mode === "sinema"}
+            aria-label={tx("Kamera sinematik")}
+            title={tx("Kamera sinematik")}
+          >
+            <Clapperboard className="h-5 w-5" aria-hidden="true" />
           </button>
         )}
         <button

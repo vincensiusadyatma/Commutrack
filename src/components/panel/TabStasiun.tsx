@@ -10,7 +10,7 @@ export default function TabStasiun({ q, onStasiun }: { q: string; onStasiun: (ko
     <>
       <ul className="divide-y divide-garis overflow-hidden rounded-2xl bg-kartu">
         {daftarStasiun.map((s) => (
-          <li key={s.kode}>
+          <li key={s.kode} className="[contain-intrinsic-size:auto_3rem] [content-visibility:auto]">
             <button type="button" className={BARIS} onClick={() => onStasiun(s.kode)}>
               <span className="w-10 shrink-0 text-[13px] font-semibold text-teks-redup">{s.kode}</span>
               <span className="text-[16px] font-medium text-teks">{s.nama}</span>

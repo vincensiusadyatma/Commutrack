@@ -1,20 +1,30 @@
 import type { Pilihan } from "@/components/Peta";
+import { useMemo } from "react";
 import type { Data } from "@/lib/data";
-import { keberangkatan, posisi, sisaMenit, urutan } from "@/lib/posisi";
+import { keberangkatan, posisi, sisaMenit, urutan, type Stasiun } from "@/lib/posisi";
+
+const TANPA_STASIUN: Stasiun[] = [];
 
 // Semua angka tentang kereta yang sedang dipilih, untuk kartu, garis jalur atas, dan penanda.
 export function useKeretaPilihan(d: Data, pilihan: Pilihan | null, fokus: unknown, kini: number) {
   const tripKepala = d.TRIPS.find((x) => x.no === pilihan?.no);
   const kepala = fokus && tripKepala ? posisi(tripKepala, d.stasiunRute(tripKepala.rute), kini, d.relRute(tripKepala.rute)) : null;
   const stasiunKepala = tripKepala ? d.stasiunRute(tripKepala.rute) : [];
-  const urutKepala = tripKepala && stasiunKepala.length ? urutan(tripKepala, stasiunKepala) : [];
+  const urutKepala = tripKepala && stasiunKepala.length ? urutan(tripKepala, stasiunKepala) : TANPA_STASIUN;
   const asal = urutKepala[0]?.nama ?? "";
   const sisaKepala = tripKepala ? sisaMenit(tripKepala, kini) : null;
   const warnaKepala = pilihan ? d.warnaRute(pilihan.rute) : "";
   const layananKepala = pilihan ? d.RUTE.find((r) => r.id === pilihan.rute)?.layanan : undefined;
   const mulaiBerikut = kepala ? (kepala.berhenti ? kepala.ke + 1 : kepala.ke) : 0;
-  const stasiunBerikut =
-    kepala && tripKepala ? urutKepala.slice(mulaiBerikut, mulaiBerikut + 3).map((s, i) => ({ ...s, jam: tripKepala.jam[mulaiBerikut + i] })) : [];
+  const berjalan = Boolean(kepala);
+  const stasiunBerikut = useMemo(
+    () => (berjalan && tripKepala ? urutKepala.slice(mulaiBerikut, mulaiBerikut + 3).map((s, i) => ({ ...s, jam: tripKepala.jam[mulaiBerikut + i] })) : []),
+    [berjalan, tripKepala, urutKepala, mulaiBerikut],
+  );
+  const searah = useMemo(
+    () => (tripKepala ? d.tripRute(tripKepala.rute).filter((t) => t.tujuan === tripKepala.tujuan && t.no !== tripKepala.no) : []),
+    [d, tripKepala],
+  );
   const sisaStasiun = kepala ? urutKepala.length - mulaiBerikut : 0;
   const tigaStasiun =
     kepala && tripKepala
@@ -26,7 +36,7 @@ export function useKeretaPilihan(d: Data, pilihan: Pilihan | null, fokus: unknow
   const susulan =
     tripKepala && stasiunBerikut[0]
       ? keberangkatan(
-          d.TRIPS.filter((t) => t.rute === tripKepala.rute && t.tujuan === tripKepala.tujuan && t.no !== tripKepala.no),
+          searah,
           d.stasiunRute,
           stasiunBerikut[0].kode,
           kini,

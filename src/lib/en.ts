@@ -94,6 +94,8 @@ export const EN: Record<string, string> = {
   "KRL Solo–Yogyakarta–Kutoarjo, Prameks, dan bandara YIA": "Solo–Yogyakarta commuter line, Prameks, and YIA airport train",
   Jabodetabek: "Greater Jakarta",
   "KRL, MRT, dan LRT Jabodetabek": "Jakarta area commuter line, MRT, and LRT",
+  "Memuat halaman…": "Loading page…",
+  "Memuat peta…": "Loading map…",
   "Memuat jadwal…": "Loading timetable…",
   "Pilih wilayah": "Choose a region",
   "Jadwal dan posisi perkiraan kereta commuter line": "Timetables and estimated commuter train positions",
@@ -133,6 +135,7 @@ export const EN: Record<string, string> = {
   "Tampilan 3D": "3D view",
   Lokasiku: "My location",
   "Pandangan kabin masinis": "Driver's cab view",
+  "Kamera sinematik": "Cinematic camera",
   "Geser waktu": "Time slider",
   "Perbesar peta": "Zoom in",
   "Perkecil peta": "Zoom out",
@@ -143,6 +146,24 @@ export const EN: Record<string, string> = {
   "Lokasi tidak bisa dibaca. Izinkan akses lokasi di browser.": "Could not read your location. Allow location access in the browser.",
   "Peta dasar tidak bisa dimuat. Periksa koneksi internet, lalu muat ulang halaman.":
     "The base map could not be loaded. Check your connection, then reload the page.",
+
+  // cuaca
+  Cerah: "Clear",
+  "Cerah berawan": "Partly cloudy",
+  Mendung: "Overcast",
+  Berkabut: "Foggy",
+  Gerimis: "Drizzle",
+  "Hujan ringan": "Light rain",
+  "Hujan sedang": "Moderate rain",
+  "Hujan lebat": "Heavy rain",
+  "Hujan petir": "Thunderstorm",
+  "Hujan sekitar {0}": "Rain around {0}",
+  "Cuaca sekitar {0}": "Weather near {0}",
+  Terasa: "Feels like",
+  "Peluang hujan": "Rain chance",
+  Angin: "Wind",
+  "Efek cuaca di peta": "Weather effects on map",
+  "Ramalan: Open-Meteo (CC-BY 4.0)": "Forecast: Open-Meteo (CC-BY 4.0)",
 
   // cari perjalanan dan daftar
   "Cari perjalanan": "Plan a trip",
@@ -211,6 +232,9 @@ export const EN: Record<string, string> = {
   "Peta dan posisi rel: OpenFreeMap dan kontributor OpenStreetMap (ODbL).": "Map and track geometry: OpenFreeMap and OpenStreetMap contributors (ODbL).",
   "Foto: Wikimedia Commons; pembuat dan lisensi tertulis di bawah tiap foto.": "Photos: Wikimedia Commons; author and licence are shown under each photo.",
   "CCTV: Pemerintah Kota Yogyakarta, JITV Pemda DIY, dan situs CCTV stasiun DJKA Kemenhub.": "CCTV: Yogyakarta City Government, JITV (DIY Government), and the DJKA (Ministry of Transportation) station CCTV site.",
+  "Cuaca: ramalan Open-Meteo.com (CC-BY 4.0).": "Weather: Open-Meteo.com forecast (CC-BY 4.0).",
+  "Cuaca di peta adalah ramalan per jam untuk area sekitar 11 km, bukan pengukuran di stasiun.":
+    "Weather on the map is an hourly forecast for an area of about 11 km, not a measurement at the station.",
   "Hari libur: SKB 3 Menteri.": "Public holidays: joint ministerial decree (SKB 3 Menteri).",
   "Yang perlu diketahui": "Good to know",
   "Posisi kereta adalah perkiraan menurut jadwal, bukan lokasi GPS.": "Train positions are estimates from the timetable, not GPS.",

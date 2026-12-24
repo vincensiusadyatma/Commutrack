@@ -33,7 +33,7 @@ export default function TabRute({ q, sistem, setSistem, infoRute, onRute, perenc
       <ChipSistem sistem={sistem} setSistem={setSistem} />
       <ul className="divide-y divide-garis overflow-hidden rounded-2xl bg-kartu">
         {daftarRute.map((r) => (
-          <li key={r.id}>
+          <li key={r.id} className="[contain-intrinsic-size:auto_6rem] [content-visibility:auto]">
             <button type="button" className={BARIS} onClick={() => onRute(r.id)}>
               <IkonRute rute={r} />
               <span className="min-w-0 flex-1">

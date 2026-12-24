@@ -1,7 +1,8 @@
 "use client";
 import { tx, useBahasa } from "@/lib/bahasa";
+import LayarMuat from "./LayarMuat";
 import TombolBahasa from "./TombolBahasa";
-import { useEffect, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { ArrowRight } from "lucide-react";
 import type App from "./App";
 import { muatWilayah, type Data, type IdWilayah } from "@/lib/data";
@@ -43,6 +44,10 @@ const PILIHAN = [
   },
 ];
 
+const LAYAR_MENU_MS = 4500;
+// Peta yang tidak kunjung siap (sinyal buruk) tidak boleh menahan jadwal selamanya.
+const TUNGGU_PETA_MS = 12_000;
+
 export default function Gerbang() {
   // data wilayah + panel aplikasi diunduh baru setelah wilayah dipilih, jadi halaman pertama ringan
   const [muatan, setMuatan] = useState<{ data: Data; App: ComponentType<Parameters<typeof App>[0]> } | null>(null);
@@ -50,7 +55,26 @@ export default function Gerbang() {
   const [memuat, setMemuat] = useState(false);
   const [gagal, setGagal] = useState(false);
   const [idAktif, setIdAktif] = useState<IdWilayah | null>(null);
+  // layar muat: di menu depan selama LAYAR_MENU_MS, saat membuka wilayah hanya sampai jadwal dan peta siap
+  const [sesi, setSesi] = useState(0);
+  const [cukup, setCukup] = useState(false);
+  const [petaSiap, setPetaSiap] = useState(false);
+  const mulaiMuat = (keMenu: boolean) => {
+    setCukup(!keMenu);
+    setPetaSiap(false);
+    setSesi((n) => n + 1);
+  };
+  const onSiap = useCallback(() => setPetaSiap(true), []);
+  useEffect(() => {
+    const a = setTimeout(() => setCukup(true), LAYAR_MENU_MS);
+    const b = setTimeout(() => setPetaSiap(true), TUNGGU_PETA_MS);
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
+  }, [sesi]);
   const pilih = (id: IdWilayah) => {
+    mulaiMuat(false);
     setMemuat(true);
     setGagal(false);
     setIdAktif(id);
@@ -71,6 +95,7 @@ export default function Gerbang() {
     const w = new URLSearchParams(window.location.search).get("wilayah") ?? ambil("wilayah");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- URL baru bisa dibaca setelah hydration
     if (PILIHAN.some((p) => p.id === w && p.aktif)) pilih(w as IdWilayah);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hanya sekali saat halaman dibuka
   }, []);
   // aplikasi dibiarkan terbuka melewati tengah malam: jenis hari bisa berganti, jadi jadwal dimuat ulang
   useEffect(() => {
@@ -80,30 +105,34 @@ export default function Gerbang() {
     }, 60_000);
     return () => clearInterval(id);
   }, [muatan, idAktif]);
+  const tampil = !cukup || memuat || Boolean(muatan && !petaSiap);
+  const layar = <LayarMuat tampil={tampil} teks={memuat ? "Memuat jadwal…" : muatan ? "Memuat peta…" : "Memuat halaman…"} />;
   if (muatan && idAktif) {
     const { data, App } = muatan;
     return (
-      <KonteksWilayah.Provider value={data}>
-        <App
-          wilayah={idAktif}
-          onKembali={() => {
-            window.history.replaceState(null, "", "/");
-            setMuatan(null);
-          }}
-        />
-      </KonteksWilayah.Provider>
-    );
-  }
-  if (memuat) {
-    return (
-      <main className="flex min-h-dvh items-center justify-center bg-latar">
-        <p className="text-[15px] text-teks-redup">{tx("Memuat jadwal…")}</p>
-      </main>
+      <>
+        {layar}
+        <div className="contents" inert={tampil}>
+          <KonteksWilayah.Provider value={data}>
+            <App
+              wilayah={idAktif}
+              onSiap={onSiap}
+              onKembali={() => {
+                window.history.replaceState(null, "", "/");
+                setMuatan(null);
+                mulaiMuat(true);
+              }}
+            />
+          </KonteksWilayah.Provider>
+        </div>
+      </>
     );
   }
 
   return (
-    <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-latar px-5 py-12">
+    <>
+    {layar}
+    <main inert={tampil} className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-latar px-5 py-12">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_45%_at_50%_0%,color-mix(in_oklab,var(--aksen)_18%,transparent),transparent)]"
@@ -196,5 +225,6 @@ export default function Gerbang() {
       </Link>
       <TombolBahasa className="relative min-h-11 text-[14px] text-teks-redup" />
     </main>
+    </>
   );
 }

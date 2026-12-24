@@ -2,7 +2,7 @@
 import { tx, useBahasa } from "@/lib/bahasa";
 import TombolBahasa from "./TombolBahasa";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, Check, ChevronUp, Moon, Search, Share2, Sun, X } from "lucide-react";
 import { jamDari, keberangkatan, keretaAktif, menitDari, menitTrip, posisi, urutan } from "@/lib/posisi";
 import type { GrupSistem, IdWilayah } from "@/lib/data";
@@ -43,8 +43,8 @@ const TINGGI_PANEL: Record<Panel, string> = {
   penuh: "h-dvh pt-[env(safe-area-inset-top)]",
 };
 
-export default function App({ onKembali, wilayah }: { onKembali: () => void; wilayah: IdWilayah }) {
-  const { judul, atribusi, RUTE, TRIPS: trips, SEMUA_STASIUN, stasiunRute, relRute, intervalRute, layananDi, CCTV, cctvDekat, tarifRute, berlaku } = useData();
+export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => void; onSiap: () => void; wilayah: IdWilayah }) {
+  const { judul, atribusi, RUTE, TRIPS: trips, SEMUA_STASIUN, stasiunRute, relRute, intervalRute, tripRute, layananDi, CCTV, cctvDekat, tarifRute, berlaku } = useData();
   const ruteDari = (id: string) => RUTE.find((r) => r.id === id)!;
   const bahasa = useBahasa();
   const [now, setNow] = useState<number | null>(null);
@@ -88,7 +88,7 @@ export default function App({ onKembali, wilayah }: { onKembali: () => void; wil
     return () => clearInterval(id);
   }, []);
 
-  const kereta = now === null ? [] : keretaAktif(trips, stasiunRute, now, relRute);
+  const kereta = useMemo(() => (now === null ? [] : keretaAktif(trips, stasiunRute, now, relRute)), [now, trips, stasiunRute, relRute]);
   const ke = (lat: number, lng: number) => setFokus({ lat, lng });
   const tripPilih = trips.find((t) => t.no === pilih);
   // Callback stabil (tanpa dependensi yang berubah tiap detik) supaya Peta yang di-memo tidak ikut render ulang
@@ -156,13 +156,13 @@ export default function App({ onKembali, wilayah }: { onKembali: () => void; wil
   const rutePilih = RUTE.find((r) => r.id === pilihRute);
   const infoRute = (r: Rute) => {
     const iv = intervalRute(r.id);
-    return tx("{0} perjalanan · {1} stasiun{2}", { 0: trips.filter((t) => t.rute === r.id).length, 1: stasiunRute(r.id).length, 2: iv ? ` ${tx("· tiap ±{0} mnt", { 0: iv })}` : "" });
+    return tx("{0} perjalanan · {1} stasiun{2}", { 0: tripRute(r.id).length, 1: stasiunRute(r.id).length, 2: iv ? ` ${tx("· tiap ±{0} mnt", { 0: iv })}` : "" });
   };
   // kereta pertama/terakhir (kedua arah), lama perjalanan tipikal (median), tarif bila diketahui
   const ringkasRute = (r: Rute): [string, string][] => {
     const t = tarifRute(r);
     const tarif = t ? [t] : [];
-    const ts = trips.filter((t) => t.rute === r.id).map(menitTrip);
+    const ts = tripRute(r.id).map(menitTrip);
     if (!ts.length) return tarif;
     const awal = ts.map((m) => m[0]).sort((a, b) => a - b);
     const durasi = ts.map((m) => m[m.length - 1] - m[0]).sort((a, b) => a - b);
@@ -177,7 +177,7 @@ export default function App({ onKembali, wilayah }: { onKembali: () => void; wil
   };
   const adaDetail = Boolean(tripPilih || stasiunTerpilih || rutePilih || kameraPilih);
   // keberangkatan berikutnya dari Stasiunku, untuk baris ringkas di panel mini (HP)
-  const berikut = now === null ? null : keberangkatan(trips, stasiunRute, stasiunku, now, 1)[0];
+  const berikut = useMemo(() => (now === null ? null : keberangkatan(trips, stasiunRute, stasiunku, now, 1)[0]), [now, trips, stasiunRute, stasiunku]);
   // ganti tab atau buka detail = konten masuk ulang dengan animasi
   const kunciKonten = `${tab}-${pilih ?? ""}-${pilihStasiun ?? ""}-${pilihRute ?? ""}-${pilihKamera ?? ""}`;
 
@@ -429,7 +429,9 @@ export default function App({ onKembali, wilayah }: { onKembali: () => void; wil
           onPilihKamera={bukaKamera}
           sistem={sistem}
           stasiun={pilihStasiun}
+          onSiap={onSiap}
           tertutup={panel !== "mini"}
+          tersembunyi={panel === "penuh"}
         />
       </main>
     </div>

@@ -1,9 +1,10 @@
-import { tx } from "@/lib/bahasa";
+import { tx, useBahasa } from "@/lib/bahasa";
+import { memo } from "react";
 import type { InfoKereta } from "./keretaPilihan";
 import { Marker } from "react-map-gl/maplibre";
 import { Cctv } from "lucide-react";
 import type { Kamera } from "@/data/cctv";
-import type { Stasiun } from "@/lib/posisi";
+import { formatLagi, type Keberangkatan, type Stasiun } from "@/lib/posisi";
 
 // Penanda DOM: jam tiba di stasiun berikutnya, ikon stasiun, dan kamera CCTV saat zoom dekat.
 type Props = {
@@ -11,6 +12,8 @@ type Props = {
   warna: string;
   zoomDekat: boolean;
   terlihat: Stasiun[];
+  berangkat: Record<string, Keberangkatan | undefined>; // kereta berikutnya per stasiun; kosong saat zoom jauh
+  warnaRute: (rute: string) => string;
   warnaStasiun: Record<string, string[]>;
   onPilihStasiun: (kode: string) => void;
   kamera: Kamera[];
@@ -18,7 +21,8 @@ type Props = {
   saya: { lng: number; lat: number } | null;
 };
 
-export default function PenandaPeta({ berikut, warna, zoomDekat, terlihat, warnaStasiun, onPilihStasiun, kamera, onPilihKamera, saya }: Props) {
+export default memo(function PenandaPeta({ berikut, warna, zoomDekat, terlihat, berangkat, warnaRute, warnaStasiun, onPilihStasiun, kamera, onPilihKamera, saya }: Props) {
+  useBahasa(); // di-memo, jadi berlangganan sendiri
   return (
     <>
       {berikut[0] && (
@@ -44,11 +48,15 @@ export default function PenandaPeta({ berikut, warna, zoomDekat, terlihat, warna
         </Marker>
       ))}
       {zoomDekat &&
-        terlihat.map((s) => (
+        terlihat.map((s) => {
+          const b = berangkat[s.kode];
+          // stasiun di depan kereta terpilih sudah memakai tempat ini untuk jam tiba
+          const papan = b && b.lagi < 60 && !berikut.some((x) => x.kode === s.kode) ? b : undefined;
+          return (
           <Marker key={s.kode} longitude={s.lng} latitude={s.lat} anchor="bottom" offset={[0, -8]} onClick={() => onPilihStasiun(s.kode)}>
             <button
               type="button"
-              aria-label={tx("Stasiun {0}", { 0: s.nama })}
+              aria-label={tx("Stasiun {0}", { 0: s.nama }) + (papan ? `, ${papan.trip.tujuan} ${formatLagi(papan.lagi)}` : "")}
               className="group relative grid h-7 w-7 cursor-pointer place-items-center rounded-xl border-2 border-teks bg-latar text-teks shadow-md focus-visible:outline-2 focus-visible:outline-teks"
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -62,10 +70,22 @@ export default function PenandaPeta({ berikut, warna, zoomDekat, terlihat, warna
                   <span key={w} className="h-2.5 w-2.5 rounded-full ring-2 ring-latar" style={{ background: w }} />
                 ))}
               </span>
+              {papan && (
+                <span
+                  className="pointer-events-none absolute bottom-full left-1/2 mb-1.5 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-latar/95 py-0.5 pl-2 pr-1 text-[12px] shadow-md ring-1 ring-garis transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0"
+                  aria-hidden="true"
+                >
+                  <span className="max-w-24 truncate">{papan.trip.tujuan}</span>
+                  <span className="rounded-full px-1.5 font-semibold tabular-nums text-white" style={{ background: warnaRute(papan.trip.rute) }}>
+                    {formatLagi(papan.lagi)}
+                  </span>
+                </span>
+              )}
               <span className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-xl bg-teks px-2 py-1 text-[12px] font-medium text-latar opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">{s.nama}</span>
             </button>
           </Marker>
-        ))}
+          );
+        })}
       {saya && (
         <Marker longitude={saya.lng} latitude={saya.lat} anchor="center" style={{ pointerEvents: "none" }}>
           <span role="img" aria-label={tx("Lokasi Anda")} className="block h-4 w-4 rounded-full border-2 border-white bg-blue-600 ring-4 ring-blue-600/25" />
@@ -97,4 +117,4 @@ export default function PenandaPeta({ berikut, warna, zoomDekat, terlihat, warna
       ))}
     </>
   );
-}
+});

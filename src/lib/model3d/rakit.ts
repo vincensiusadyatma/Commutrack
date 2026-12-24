@@ -4,24 +4,24 @@ import { PANJANG } from "@/lib/gerbong";
 
 // Alat rakit geometri: kumpulkan segitiga/kotak per bahan, lalu gabung jadi sedikit mesh.
 export type V3 = [number, number, number];
-type Mat = "baja" | "cat" | "kaca" | "nyala";
+// ruang = lubang pintu terbuka, kabin = kaca kabin masinis; isinya digambar di interior.ts
+type Mat = "baja" | "cat" | "kaca" | "ruang" | "kabin" | "nyala";
 export type Cat = readonly [Mat, string];
 
-const MATS: Mat[] = ["baja", "cat", "kaca", "nyala"];
+const MATS: Mat[] = ["baja", "cat", "kaca", "ruang", "kabin", "nyala"];
+const kosong = <T>() => Object.fromEntries(MATS.map((m) => [m, []])) as unknown as Record<Mat, T[]>;
 export const XE = PANJANG / 2;
 
-let bahan: Record<Mat, THREE.Material> | null = null;
+const kaca = () =>
+  new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.06, envMapIntensity: 1.8, emissive: "#0b1e36" });
+let bahan: Record<Mat, THREE.MeshStandardMaterial | THREE.MeshBasicMaterial> | null = null;
 export const BAHAN = () =>
   (bahan ??= {
     baja: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.3 }),
-    cat: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.1, roughness: 0.42 }),
-    kaca: new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      metalness: 0.35,
-      roughness: 0.06,
-      envMapIntensity: 1.8,
-      emissive: new THREE.Color("#0b1e36"),
-    }),
+    cat: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.1, roughness: 0.34 }),
+    kaca: kaca(),
+    ruang: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 1, envMapIntensity: 0, emissive: "#ffffff" }),
+    kabin: kaca(),
     nyala: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
   });
 
@@ -38,9 +38,9 @@ export const urut = (xs: number[]) => {
 };
 
 export class Rakit {
-  pos: Record<Mat, number[]> = { baja: [], cat: [], kaca: [], nyala: [] };
-  col: Record<Mat, number[]> = { baja: [], cat: [], kaca: [], nyala: [] };
-  ekstra: Record<Mat, THREE.BufferGeometry[]> = { baja: [], cat: [], kaca: [], nyala: [] };
+  pos = kosong<number>();
+  col = kosong<number>();
+  ekstra = kosong<THREE.BufferGeometry>();
 
   tri(w: Cat, a: V3, b: V3, c: V3) {
     const k = keWarna(w[1]);
@@ -49,7 +49,7 @@ export class Rakit {
   }
 
   geo(w: Cat, g: THREE.BufferGeometry, m: THREE.Matrix4) {
-    const x = g.index ? g.toNonIndexed() : g;
+    const x = g.index ? g : mergeVertices(g);
     x.deleteAttribute("uv");
     x.applyMatrix4(m);
     const k = keWarna(w[1]);
@@ -67,7 +67,25 @@ export class Rakit {
   silinder(w: Cat, r: number, h: number, x: number, y: number, z: number, tegak = false) {
     const m = new THREE.Matrix4().makeTranslation(x, y, z);
     if (tegak) m.multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
-    this.geo(w, new THREE.CylinderGeometry(r, r, h, 12), m);
+    this.geo(w, new THREE.CylinderGeometry(r, r, h, r > 0.35 ? 20 : 12), m);
+  }
+
+  // Penampang [y, z] (berlawanan jarum jam dilihat dari depan) ditarik sepanjang x; sisi datar.
+  prisma(w: Cat, x0: number, x1: number, p: [number, number][]) {
+    const pos: number[] = [];
+    const segi = (...t: V3[]) => {
+      for (let i = 1; i + 1 < t.length; i++) pos.push(...t[0], ...t[i], ...t[i + 1]);
+    };
+    segi(...p.map(([y, z]): V3 => [x1, y, z]));
+    segi(...p.map(([y, z]): V3 => [x0, y, z]).reverse());
+    p.forEach(([y, z], i) => {
+      const [v, u] = p[(i + 1) % p.length];
+      segi([x1, y, z], [x0, y, z], [x0, v, u], [x1, v, u]);
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    this.geo(w, g, new THREE.Matrix4());
   }
 
   batang(w: Cat, a: V3, b: V3, t: number) {
@@ -90,7 +108,7 @@ export class Rakit {
         h0.setAttribute("color", new THREE.Float32BufferAttribute(this.col[m], 3));
         const h = mergeVertices(h0);
         h.computeVertexNormals();
-        geos.push(h.toNonIndexed());
+        geos.push(h);
       }
       geos.push(...this.ekstra[m]);
       if (!geos.length) continue;
@@ -103,8 +121,7 @@ export class Rakit {
           c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
         }
       }
-      // Diindeks: titik bersama diproses GPU sekali, bukan sekali per segitiga.
-      hasil.push({ geo: mergeVertices(geo), mat: BAHAN()[m] });
+      hasil.push({ geo, mat: BAHAN()[m] });
     }
     return hasil;
   }
@@ -117,15 +134,17 @@ export const AO_KERETA = (z: number) => {
   return 0.7 + 0.3 * t * t * (3 - 2 * t);
 };
 
-export const KACA: Cat = ["kaca", "#2d5a8c"];
+export const KACA: Cat = ["kaca", "#1f3a52"];
+export const KACA_KABIN: Cat = ["kabin", "#141d26"];
 export const BINGKAI: Cat = ["cat", "#24272b"];
 export const HITAM: Cat = ["cat", "#121417"];
 export const KOLONG: Cat = ["cat", "#25272b"];
-export const RUANG: Cat = ["cat", "#1b1e22"];
+export const RUANG: Cat = ["ruang", "#000000"];
 
 export const instans = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number) => {
   const im = new THREE.InstancedMesh(geo, mat, n);
   im.frustumCulled = false;
+  im.matrixAutoUpdate = false;
   im.count = 0;
   im.visible = false;
   return im;
@@ -134,6 +153,9 @@ export const instans = (geo: THREE.BufferGeometry, mat: THREE.Material, n: numbe
 export const selesai = (im: THREE.InstancedMesh, n: number) => {
   im.count = n;
   im.visible = n > 0;
+  // hanya bagian yang dipakai yang dikirim ke GPU, bukan seluruh kapasitas
+  im.instanceMatrix.clearUpdateRanges();
+  im.instanceMatrix.addUpdateRange(0, n * 16);
   im.instanceMatrix.needsUpdate = true;
   if (im.instanceColor) im.instanceColor.needsUpdate = true;
 };

@@ -1,5 +1,5 @@
 import { tx } from "@/lib/bahasa";
-import { useMemo } from "react";
+import { useDeferredValue, useMemo } from "react";
 import { Skeleton } from "./Skeleton";
 import { IkonRute } from "../Detail";
 import { BARIS, KosongCari } from "./Umum";
@@ -23,7 +23,7 @@ type Props = {
 export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan, batas, onTambah, onKereta }: Props) {
   const { RUTE, TRIPS: trips, stasiunRute, relRute, grupRute } = useData();
   const ruteDari = (id: string) => RUTE.find((r) => r.id === id)!;
-  const cari = q.trim().toLowerCase();
+  const cari = useDeferredValue(q).trim().toLowerCase(); // mengetik tidak menunggu ribuan baris disaring
   // pilihan arah mengikuti sistem yang dipilih; bila arah lama tidak ada lagi, kembali ke "semua"
   const tujuanList = useMemo(
     () => [...new Set(trips.filter((t) => sistem === "semua" || grupRute(t.rute) === sistem).map((t) => t.tujuan))].sort((a, b) => a.localeCompare(b)),
@@ -86,7 +86,7 @@ export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan
             const st = status(t, stasiunRute(t.rute), now);
             const asal = urutan(t, stasiunRute(t.rute))[0];
             return (
-              <li key={t.no} className="masuk" style={{ animationDelay: `${Math.min(i, 12) * 25}ms` }}>
+              <li key={t.no} className={`${i < 12 ? "masuk" : ""} [contain-intrinsic-size:auto_4.5rem] [content-visibility:auto]`} style={{ animationDelay: `${i * 25}ms` }}>
                 <button
                   type="button"
                   className={`${BARIS} ${st === "berjalan" ? "bg-gradient-to-r from-aksen/20 to-transparent shadow-[inset_3px_0_0_var(--aksen)]" : ""}`}

@@ -140,6 +140,63 @@ body {
   animation: denyut-kecil 1.4s ease-in-out infinite;
 }
 
+/* layar muat; jeda awal supaya pindah halaman yang cepat tidak berkedip */
+@keyframes muat-tampil {
+  from {
+    opacity: 0;
+  }
+}
+.muat-tampil {
+  animation: muat-tampil 0.25s ease-out 0.12s both;
+}
+
+@keyframes muat-geser {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.muat-geser {
+  animation: muat-geser 9s linear infinite;
+}
+
+@keyframes muat-bantalan {
+  to {
+    transform: translateX(-24px);
+  }
+}
+.muat-bantalan {
+  animation: muat-bantalan 0.16s linear infinite;
+}
+
+@keyframes muat-goyang {
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+.muat-goyang {
+  animation: muat-goyang 0.45s ease-in-out infinite;
+}
+
+@keyframes muat-titik {
+  50% {
+    opacity: 0.25;
+    transform: translateY(-3px);
+  }
+}
+.muat-titik {
+  animation: muat-titik 0.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .muat-tampil,
+  .muat-geser,
+  .muat-bantalan,
+  .muat-goyang,
+  .muat-titik {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .masuk,
   .garis-angin,

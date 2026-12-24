@@ -1,7 +1,9 @@
 import type { Peron } from "@/lib/model3d";
-import { GESER, MINI } from "./konstanta";
-import type { Data } from "@/lib/data";
-import { jejak, kedepan, type Aktif } from "@/lib/posisi";
+import { GESER, LEBAR_KORIDOR_KM, MINI } from "./konstanta";
+import { koridor } from "@/lib/koridor";
+import { kunciLegenda, type Data } from "@/lib/data";
+import type { Rute } from "@/data/rute";
+import { jejak, kedepan, type Aktif, type Garis } from "@/lib/posisi";
 
 // Data GeoJSON turunan dari jadwal satu wilayah.
 export const ruteDipilih = (k: Aktif, d: Data) => {
@@ -16,18 +18,57 @@ export const ruteDipilih = (k: Aktif, d: Data) => {
   return { type: "FeatureCollection" as const, features: [f("lewat", jejak(k, s, rel, Infinity)), f("depan", kedepan(k, s, rel))] };
 };
 
+type Rantai = { rute: Rute; semua: string[]; garis: Garis };
+// Puluhan variasi rute menumpang rel yang sama. Tiap ruas diambil sekali per kelompok, lalu disambung jadi garis
+// sepanjang mungkin. pisah: garis diputus saat daftar rute yang lewat berubah (tebal garis bergantung padanya).
+export function rantai(d: Data, daftar: Rute[], kelompok: (r: Rute) => string, pisah = false): Rantai[] {
+  const lewat = new Map<string, string[]>();
+  const kunci = (r: Rute, g: Garis) => `${kelompok(r)}#${d.nomorRuas(g)}`;
+  for (const r of daftar)
+    for (const g of d.relRute(r.id) ?? []) {
+      const k = kunci(r, g);
+      const x = lewat.get(k);
+      if (!x) lewat.set(k, [r.id]);
+      else if (!x.includes(r.id)) x.push(r.id);
+    }
+  const hasil: Rantai[] = [];
+  const sudah = new Set<string>();
+  for (const r of daftar) {
+    let kini: Rantai | null = null;
+    for (const g of d.relRute(r.id) ?? []) {
+      const k = kunci(r, g);
+      if (sudah.has(k)) {
+        kini = null;
+        continue;
+      }
+      sudah.add(k);
+      const semua = lewat.get(k)!;
+      if (kini && (!pisah || String(kini.semua) === String(semua))) for (let i = 1; i < g.length; i++) kini.garis.push(g[i]);
+      else hasil.push((kini = { rute: r, semua, garis: [...g] }));
+    }
+  }
+  return hasil;
+}
+
 function bangunGeo(d: Data) {
+  const semuaRute = d.JALUR.map((j) => j.rute);
+  const jalurWarna = rantai(d, semuaRute, (r) => `${kunciLegenda(r)}|${GESER[r.id] ?? 0}`, true);
   const GARIS_RUTE = {
     type: "FeatureCollection" as const,
-    features: d.JALUR.map(({ rute }) => ({
+    features: jalurWarna.map(({ rute, semua, garis }, grup) => ({
       type: "Feature" as const,
-      properties: { rute: rute.id, warna: rute.warna, geser: GESER[rute.id] ?? 0 },
-      geometry: { type: "LineString" as const, coordinates: d.garisRute(rute.id) },
+      properties: { grup, kunci: kunciLegenda(rute), rute: `|${semua.join("|")}|`, warna: rute.warna, geser: GESER[rute.id] ?? 0 },
+      geometry: { type: "LineString" as const, coordinates: garis },
     })),
   };
+  const RUTE_GRUP = jalurWarna.map((x) => x.semua);
+  const relUnik = (gaya?: string[]) => rantai(d, gaya ? semuaRute.filter((r) => gaya.includes(d.gayaRute(r.id))) : semuaRute, () => "").map((x) => x.garis);
+  const SEMUA_REL = relUnik();
+  const KAWAT = relUnik(["krl", "mrt"]);
+  const REL_DATAR = relUnik(["krl", "prameks", "yia"]);
+  const GARIS_REL = { type: "Feature" as const, properties: {}, geometry: { type: "MultiLineString" as const, coordinates: SEMUA_REL } };
 
-  const titikKoridor = (rute: string) => {
-    const g = d.garisRute(rute);
+  const titikKoridor = (g: Garis) => {
     const hasil = [g[0]];
     for (const x of g) {
       const a = hasil[hasil.length - 1];
@@ -36,6 +77,8 @@ function bangunGeo(d: Data) {
     hasil.push(g[g.length - 1]);
     return hasil.map(([lng, lat]) => ({ lng, lat }));
   };
+
+  const KORIDOR = SEMUA_REL.map((g) => koridor(titikKoridor(g), LEBAR_KORIDOR_KM));
 
   const ruteDiStasiun: Record<string, Set<string>> = {};
   for (const r of d.RUTE) for (const s of d.stasiunRute(r.id)) (ruteDiStasiun[s.kode] ??= new Set<string>()).add(r.id);
@@ -75,10 +118,6 @@ function bangunGeo(d: Data) {
   const WARNA_STASIUN: Record<string, string[]> = {};
   for (const [kode, rute] of Object.entries(ruteDiStasiun)) WARNA_STASIUN[kode] = [...new Set([...rute].map(d.warnaRute))];
 
-  const KAWAT = d.JALUR.filter(({ rute }) => ["krl", "mrt"].includes(d.gayaRute(rute.id))).map(({ rute }) => d.garisRute(rute.id));
-  const REL_DATAR = d.JALUR.filter(({ rute }) => ["krl", "prameks", "yia"].includes(d.gayaRute(rute.id))).map(({ rute }) => d.garisRute(rute.id));
-  const SEMUA_REL = d.JALUR.map(({ rute }) => d.garisRute(rute.id));
-
   const kx = Math.cos((((rute[1] + rute[3]) / 2) * Math.PI) / 180);
   const lebarMini = (rute[2] - rute[0]) * kx;
   const tinggiMini = rute[3] - rute[1];
@@ -87,16 +126,15 @@ function bangunGeo(d: Data) {
     MINI.w / 2 + (x - (rute[0] + rute[2]) / 2) * kx * skalaMini,
     MINI.h / 2 - (y - (rute[1] + rute[3]) / 2) * skalaMini,
   ];
-  const JALUR_MINI = d.JALUR.map(({ rute: r }) => ({
-    warna: r.warna,
-    d: d
-      .garisRute(r.id)
+  const JALUR_MINI = rantai(d, semuaRute, (r) => r.warna).map(({ rute, garis }) => ({
+    warna: rute.warna,
+    d: garis
       .filter((_, i, g) => i % 8 === 0 || i === g.length - 1)
       .map((t, i) => `${i ? "L" : "M"}${keMini(t).map((n) => n.toFixed(1)).join(" ")}`)
       .join(""),
   }));
 
-  return { GARIS_RUTE, titikKoridor, TITIK_STASIUN, BATAS, PERON, WARNA_STASIUN, KAWAT, REL_DATAR, SEMUA_REL, keMini, JALUR_MINI };
+  return { GARIS_RUTE, RUTE_GRUP, GARIS_REL, KORIDOR, TITIK_STASIUN, BATAS, PERON, WARNA_STASIUN, KAWAT, REL_DATAR, SEMUA_REL, keMini, JALUR_MINI };
 }
 
 const geoCache = new WeakMap<Data, ReturnType<typeof bangunGeo>>();

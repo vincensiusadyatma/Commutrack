@@ -32,9 +32,24 @@ const PINDAH_M = 400; // stasiun lain sedekat ini bisa dicapai jalan kaki (pinda
 type Titik = { lat: number; lng: number };
 const meter = (a: Titik, b: Titik) => Math.hypot((a.lng - b.lng) * Math.cos((a.lat * Math.PI) / 180), a.lat - b.lat) * 111_320;
 
+export const kunciLegenda = (r: Rute) => r.layanan + r.warna;
+
 function buatData(s: Sumber) {
   const STASIUN = s.stasiun;
-  const REL = Object.fromEntries(Object.entries(s.rel).map(([id, gs]) => [id, gs.map(haluskan)]));
+  // Banyak variasi rute menumpang rel yang sama: tiap ruas dihaluskan sekali dan dipakai bersama, juga untuk arah sebaliknya.
+  const ruasDi = new Map<string, Garis>();
+  const nomorRuas = new Map<Garis, number>();
+  const ruas = (g: Garis): Garis => {
+    let x = ruasDi.get(String(g));
+    if (!x) {
+      x = haluskan(g);
+      const balik = [...x].reverse();
+      ruasDi.set(String([...g].reverse()), balik).set(String(g), x);
+      nomorRuas.set(x, ruasDi.size).set(balik, ruasDi.size);
+    }
+    return x;
+  };
+  const REL = Object.fromEntries(Object.entries(s.rel).map(([id, gs]) => [id, gs.map(ruas)]));
   const RUTE = s.rute;
   const hari = hariLayanan();
   // jam "HH:MM" bisa dibandingkan sebagai teks: tiba lebih kecil dari berangkat = melewati tengah malam
@@ -43,12 +58,17 @@ function buatData(s: Sumber) {
   );
   const FREKUENSI = frekuensiJam(TRIPS);
 
-  const intervalRute = (rute: string) => intervalMenit(TRIPS, rute);
+  const tripDi = new Map<string, Trip[]>();
+  for (const t of TRIPS) {
+    const daftar = tripDi.get(t.rute);
+    if (daftar) daftar.push(t);
+    else tripDi.set(t.rute, [t]);
+  }
+  const tripRute = (rute: string): Trip[] => tripDi.get(rute) ?? [];
+  const interval = new Map(s.rute.map((r) => [r.id, intervalMenit(tripRute(r.id), r.id)]));
+  const intervalRute = (rute: string) => interval.get(rute) ?? null;
   const stasiunRute = (rute: string): Stasiun[] => STASIUN[rute] ?? [];
   const relRute = (rute: string): Garis[] | undefined => REL[rute];
-
-  const garisRute = (rute: string): Garis =>
-    REL[rute]?.flatMap((g, i) => (i === 0 ? g : g.slice(1))) ?? stasiunRute(rute).map((x) => [x.lng, x.lat] as [number, number]);
 
   const SEMUA_STASIUN: Stasiun[] = [...new Map(Object.values(STASIUN).flat().map((x) => [x.kode, x])).values()];
 
@@ -70,7 +90,7 @@ function buatData(s: Sumber) {
   // satu baris legenda bisa mewakili beberapa rute (arah/potongan) dengan warna yang sama
   const barisLegenda = new Map<string, { kunci: string; warna: string; label: string; rute: string[] }>();
   for (const { rute: r } of JALUR) {
-    const kunci = r.layanan + r.warna;
+    const kunci = kunciLegenda(r);
     const b = barisLegenda.get(kunci) ?? { kunci, warna: r.warna, label: s.legenda === "layanan" ? r.layanan : r.ke, rute: [] };
     b.rute.push(r.id);
     barisLegenda.set(kunci, b);
@@ -168,7 +188,8 @@ function buatData(s: Sumber) {
     intervalRute,
     stasiunRute,
     relRute,
-    garisRute,
+    nomorRuas: (g: Garis) => nomorRuas.get(g),
+    tripRute,
     warnaRute,
     gayaRute,
     grupRute,

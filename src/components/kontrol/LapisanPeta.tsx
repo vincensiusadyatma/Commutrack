@@ -1,6 +1,7 @@
 import { ZOOM_LABEL_DETAIL, KOSONG, GESER_ZOOM, ZOOM_3D, mpp, ZOOM_IKON_HILANG, PALET } from "@/lib/peta/konstanta";
 import { UKURAN_IKON_ZOOM } from "@/lib/peta/kereta2d";
 import type { ExpressionSpecification, FilterSpecification, GeoJSONSourceSpecification } from "maplibre-gl";
+import { memo } from "react";
 import { Layer, Source } from "react-map-gl/maplibre";
 import { skalaZoom } from "@/lib/gerbong";
 import { campur } from "@/lib/langit";
@@ -23,15 +24,18 @@ type Props = {
   senja: number;
   jangkauan: GeoJSONSourceSpecification["data"];
   garisRute: GeoJSONSourceSpecification["data"];
+  garisRel: GeoJSONSourceSpecification["data"];
   titikStasiun: GeoJSONSourceSpecification["data"];
   rutePilih: string | undefined;
   lebarFrek: ExpressionSpecification | number;
-  jalurRute: string[] | null; // jalur yang dipilih dari legenda
+  jalur: string | null; // kunci legenda yang dipilih
   ikonSiap: boolean;
 };
 
-export default function LapisanPeta({ pal, tiga, siang, senja, jangkauan, garisRute, titikStasiun, rutePilih, lebarFrek, jalurRute, ikonSiap }: Props) {
-  const saring: FilterSpecification = jalurRute ? ["in", ["get", "rute"], ["literal", jalurRute]] : ["has", "rute"];
+// memo: Peta dirender ulang tiap detik saat kereta dipilih, sedangkan lapisan hampir tidak pernah berubah.
+export default memo(function LapisanPeta({ pal, tiga, siang, senja, jangkauan, garisRute, garisRel, titikStasiun, rutePilih, lebarFrek, jalur, ikonSiap }: Props) {
+  const saring: FilterSpecification = jalur ? ["==", ["get", "kunci"], jalur] : ["has", "kunci"];
+  const dipilih: ExpressionSpecification = ["in", `|${rutePilih}|`, ["get", "rute"]];
   return (
     <>
       {tiga && (
@@ -47,7 +51,7 @@ export default function LapisanPeta({ pal, tiga, siang, senja, jangkauan, garisR
             "fill-extrusion-vertical-gradient": true,
             "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],
             "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-            "fill-extrusion-opacity": 0.85,
+            "fill-extrusion-opacity": 1, // tembus pandang memaksa gedung digambar dua kali
           }}
         />
       )}
@@ -86,10 +90,12 @@ export default function LapisanPeta({ pal, tiga, siang, senja, jangkauan, garisR
           paint={{
             "line-color": ["get", "warna"],
             "line-offset": GESER_ZOOM,
-            "line-width": rutePilih ? ["case", ["==", ["get", "rute"], rutePilih], 6, 4] : lebarFrek,
-            "line-opacity": rutePilih ? ["case", ["==", ["get", "rute"], rutePilih], 0, 0.35] : 0.85,
+            "line-width": rutePilih ? ["case", dipilih, 6, 4] : lebarFrek,
+            "line-opacity": rutePilih ? ["case", dipilih, 0, 0.35] : 0.85,
           }}
         />
+      </Source>
+      <Source id="rel" type="geojson" data={garisRel}>
         <Layer
           id="rel-kerikil"
           type="line"
@@ -224,4 +230,4 @@ export default function LapisanPeta({ pal, tiga, siang, senja, jangkauan, garisR
       </Source>
     </>
   );
-}
+});

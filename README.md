@@ -58,5 +58,6 @@ Buka [http://localhost:3000](http://localhost:3000).
 - Hari libur: SKB 3 Menteri (setneg.go.id).
 - CCTV: kamera stasiun dari kanal YouTube [JITV Pemda DIY](https://www.youtube.com/channel/UCrWSGmkE4HciRa7VmSdnxZQ/streams) (pemutar resmi YouTube); kamera jalan dari [Pemerintah Kota Yogyakarta](https://cctv.jogjakota.go.id); halaman kamera stasiun [DJKA Kemenhub](https://cctv-stasiun.kemenhub.go.id) dibuka di tab baru. Daftar di `src/data/cctv.ts`. Minta izin kamera Pemkot sebelum dipublikasikan.
 - Peta dasar: OpenFreeMap (style Bright dan Dark); data peta © kontributor OpenStreetMap.
+- Cuaca: ramalan Open-Meteo (CC-BY 4.0), gratis tanpa kunci untuk pemakaian non-komersial.
 
 Aplikasi ini tidak berafiliasi dengan KAI Commuter.

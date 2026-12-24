@@ -1,5 +1,5 @@
 import { MINI } from "@/lib/peta/konstanta";
-import type { RefObject } from "react";
+import { memo, type RefObject } from "react";
 
 // Peta kecil seluruh jalur; isinya diperbarui oleh loop animasi.
 type Props = {
@@ -11,7 +11,7 @@ type Props = {
   warnaPilih: string;
 };
 
-export default function PetaMini({ miniRef, miniPandangRef, miniKeretaRef, miniPilihRef, jalur, warnaPilih }: Props) {
+export default memo(function PetaMini({ miniRef, miniPandangRef, miniKeretaRef, miniPilihRef, jalur, warnaPilih }: Props) {
   return (
     <div
       ref={miniRef}
@@ -29,4 +29,4 @@ export default function PetaMini({ miniRef, miniPandangRef, miniKeretaRef, miniP
       </svg>
     </div>
   );
-}
+});

@@ -5,13 +5,14 @@ import type { NextConfig } from "next";
 // 'unsafe-eval' hanya untuk server pengembangan.
 const PETA = "https://tiles.openfreemap.org";
 const CCTV = "https://cctvjss.jogjakota.go.id";
+const CUACA = "https://api.open-meteo.com";
 const CSP = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${PETA}`,
   "font-src 'self'",
-  `connect-src 'self' data: blob: ${PETA} ${CCTV}`,
+  `connect-src 'self' data: blob: ${PETA} ${CCTV} ${CUACA}`,
   `media-src 'self' blob: ${CCTV}`,
   "worker-src 'self' blob:",
   "frame-src https://www.youtube-nocookie.com",
