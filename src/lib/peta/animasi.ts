@@ -147,10 +147,7 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
     if (tripPilih?.no !== pilih?.no) tripPilih = pilih ? d.TRIPS.find((x) => x.no === pilih.no) : undefined;
     const trip = tripPilih;
     const k = trip ? posisi(trip, d.stasiunRute(trip.rute), sekarang, d.relRute(trip.rute)) : null;
-    if (efek) {
-      setel(efek, "--dekat", dekat ? "1" : "0");
-      setel(efek, "--angin", k && !k.berhenti ? "1" : "0");
-    }
+    if (efek) setel(efek, "--dekat", dekat ? "1" : "0");
     const kompas = kompasRef.current;
     if (kompas) {
       const arah = map.getBearing();
@@ -188,12 +185,10 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
       map.touchZoomRotate.enable(opsi);
     }
     if (efek && k) {
-      const jalan = jejak(k, d.stasiunRute(k.rute), d.relRute(k.rute), 300);
       // jumpTo memutus animasi kamera (tombol +/-, klik dua kali, kompas), jadi tunggu animasinya selesai; gestur tidak terputus.
       if (ikut.current && !modeRef.current && (map.scrollZoom.isActive() || map.touchZoomRotate.isActive() || !map.isMoving()))
         map.jumpTo({ center: [k.lng, k.lat] });
       const pusat = map.project([k.lng, k.lat]);
-      const ekor = map.project(jalan[jalan.length - 1]);
       const tajam = (panjangRangkaian(skalaZoom(zoom).panjang) / mpp(zoom, k.lat) / 2) * 1.5 + 40;
       const x = Math.round(pusat.x);
       const y = Math.round(pusat.y);
@@ -201,7 +196,6 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
       setel(efek, "--r", `${Math.ceil(tajam / 32) * 32}px`);
       setel(efek, "--x", `${x}px`);
       setel(efek, "--y", `${y}px`);
-      setel(efek, "--arah", `${Math.round((Math.atan2(pusat.y - ekor.y, pusat.x - ekor.x) * 180) / Math.PI)}deg`);
       setel(efek, "--hx", `${x}px`);
       setel(efek, "--hy", `${y - JARAK_BADGE}px`);
     }

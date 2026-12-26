@@ -3,14 +3,7 @@ import type { InfoKereta } from "./keretaPilihan";
 import type { Pilihan } from "@/components/Peta";
 import type { CSSProperties, RefObject } from "react";
 
-// Kartu yang menempel di atas kereta terpilih, plus efek fokus dan garis angin.
-const ANGIN = Array.from({ length: 10 }, (_, i) => ({
-  x: ((i * 71) % 220) - 150,
-  y: (i % 2 ? 1 : -1) * (34 + ((i * 53) % 90)),
-  lebar: 36 + ((i * 29) % 70),
-  tunda: `-${((i * 37) % 10) * 0.09}s`,
-  durasi: `${0.8 + ((i * 13) % 5) * 0.12}s`,
-}));
+// Kartu yang menempel di atas kereta terpilih, plus efek fokus.
 // Gradien biasa, bukan mask: mask selayar penuh memaksa satu lapisan gambar tambahan tiap frame.
 const REDUP_TEPI = "radial-gradient(circle calc(var(--r) + 170px) at var(--x) var(--y), transparent var(--r), color-mix(in srgb, var(--latar) 30%, transparent) calc(var(--r) + 170px))";
 const formatJarak = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`);
@@ -28,23 +21,13 @@ export default function KartuKereta({ efekRef, pilihan, terbang, info }: Props) 
         ref={efekRef}
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
-        style={{ "--x": "50%", "--y": "50%", "--r": "90px", "--dekat": "1", "--angin": "1", "--arah": "0deg", "--hx": "50%", "--hy": "50%" } as CSSProperties}
+        style={{ "--x": "50%", "--y": "50%", "--r": "90px", "--dekat": "1", "--hx": "50%", "--hy": "50%" } as CSSProperties}
       >
         {terbang && (
           <div
             className="absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none"
             style={{ background: REDUP_TEPI, opacity: "var(--dekat)" }}
           />
-        )}
-        {terbang && (
-          <div
-            className="absolute left-0 top-0 h-0 w-0 transition-opacity duration-300 motion-reduce:transition-none"
-            style={{ transform: "translate(var(--x), var(--y)) rotate(var(--arah))", opacity: "calc(var(--dekat) * var(--angin))" }}
-          >
-            {ANGIN.map((a, i) => (
-              <span key={i} className="garis-angin" style={{ left: a.x, top: a.y, width: a.lebar, animationDelay: a.tunda, animationDuration: a.durasi }} />
-            ))}
-          </div>
         )}
         <div
           className="absolute w-px bg-teks/60 max-md:group-data-[lembar=separuh]/app:hidden max-md:group-data-[lembar=penuh]/app:hidden transition-opacity duration-300 motion-reduce:transition-none"

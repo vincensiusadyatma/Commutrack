@@ -3,8 +3,8 @@ import type { Map as MaplibreMap } from "maplibre-gl";
 const BINGKAI = 60;
 const LAMBAT_MS = 21; // di bawah ±48 fps
 
-// Bila lebih dari separuh frame lambat, mutu diturunkan bertahap: (1) resolusi peta, (2) mode ringan (tanpa pohon dan
-// isi gerbong). Kalau keduanya tidak menolong (layar memang 30 Hz, atau bebannya bukan gambar), semuanya dikembalikan.
+// Bila lebih dari separuh frame lambat, mutu diturunkan bertahap: (1) resolusi peta, (2) mode ringan (tanpa pohon,
+// peta bayangan, isi gerbong, dan isi stasiun). Kalau keduanya tidak menolong (layar memang 30 Hz, atau bebannya bukan gambar), semuanya dikembalikan.
 export function penjagaMutu(aturRingan: (ringan: boolean) => void) {
   let lalu = 0;
   let n = 0;

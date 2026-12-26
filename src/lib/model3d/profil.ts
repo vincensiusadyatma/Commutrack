@@ -45,7 +45,7 @@ const KARET: Cat = ["cat", "#111316"];
 const pantograf = (r: Rakit, x: number, z: number) => {
   const B: Cat = ["baja", "#8f959b"];
   r.kotak(["cat", "#2f3236"], x - 0.85, x + 0.85, -0.6, 0.6, z - 0.05, z + 0.1);
-  for (const y of [-0.45, 0.45]) for (const dx of [-0.65, 0.65]) r.silinder(["cat", "#7b4a2e"], 0.07, 0.16, x + dx, y, z + 0.12, true);
+  for (const y of [-0.45, 0.45]) for (const dx of [-0.65, 0.65]) r.silinder(["cat", "#7b4a2e"], 0.07, 0.16, x + dx, y, z + 0.12, "z");
   const lutut: V3 = [x + 0.95, 0, z + 0.8];
   const kepala: V3 = [x - 0.15, 0, z + 1.4];
   for (const y of [-0.32, 0.32]) r.batang(B, [x - 0.55, y, z + 0.2], [lutut[0], y * 0.3, lutut[2]], 0.05);
@@ -73,8 +73,8 @@ const ac = (r: Rakit, x0: number, x1: number, y: number, z: number, tinggi: numb
   r.kotak(["baja", "#8d939a"], (x0 + x1) / 2 - 0.02, (x0 + x1) / 2 + 0.02, -y + 0.2, y - 0.2, z + tinggi, z + tinggi + 0.012);
   for (let i = 0; i < kipas; i++) {
     const x = x0 + ((x1 - x0) * (i + 0.5)) / kipas;
-    r.silinder(["baja", "#868c93"], Math.min(0.46, y - 0.22), 0.03, x, 0, z + tinggi + 0.012, true);
-    r.silinder(["cat", "#22252a"], Math.min(0.4, y - 0.28), 0.03, x, 0, z + tinggi + 0.02, true);
+    r.silinder(["baja", "#868c93"], Math.min(0.46, y - 0.22), 0.03, x, 0, z + tinggi + 0.012, "z");
+    r.silinder(["cat", "#22252a"], Math.min(0.4, y - 0.28), 0.03, x, 0, z + tinggi + 0.02, "z");
     for (const [dx, dy] of [[0.4, 0], [0, 0.4]]) r.kotak(["baja", "#9aa0a7"], x - dx - 0.012, x + dx + 0.012, -dy - 0.012, dy + 0.012, z + tinggi + 0.035, z + tinggi + 0.045);
   }
 };
@@ -128,7 +128,7 @@ const spion = (r: Rakit, p: Profil) => {
   }
 };
 
-const knalpot = (r: Rakit, x: number, z: number) => r.silinder(["cat", "#2c2e31"], 0.14, 0.4, x, 0.35, z + 0.12, true);
+const knalpot = (r: Rakit, x: number, z: number) => r.silinder(["cat", "#2c2e31"], 0.14, 0.4, x, 0.35, z + 0.12, "z");
 
 const KRL: Profil = {
   warnaJalur: true,

@@ -88,33 +88,6 @@ body {
   animation: masuk 0.3s ease-out both;
 }
 
-@keyframes angin {
-  0% {
-    transform: translateX(170px);
-    opacity: 0;
-  }
-  35% {
-    opacity: 0.3;
-  }
-  65% {
-    opacity: 0.3;
-  }
-  100% {
-    transform: translateX(-170px);
-    opacity: 0;
-  }
-}
-
-.garis-angin {
-  position: absolute;
-  height: 1.5px;
-  border-radius: 2px;
-  background: linear-gradient(to left, transparent, var(--teks) 50%, transparent);
-  will-change: transform, opacity;
-  opacity: 0;
-  animation: angin 0.9s ease-in-out infinite;
-}
-
 @keyframes denyut {
   0% {
     transform: scale(0.6);
@@ -199,12 +172,8 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .masuk,
-  .garis-angin,
   .denyut,
   .denyut-kecil {
     animation: none;
-  }
-  .garis-angin {
-    display: none;
   }
 }

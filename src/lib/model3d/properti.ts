@@ -59,9 +59,14 @@ let tiangGeo: THREE.BufferGeometry | null = null;
 export const TIANG = () =>
   (tiangGeo ??= mergeGeometries(
     [
-      new THREE.BoxGeometry(0.28, 0.28, 7).translate(0, 2.75, 3.5),
-      new THREE.BoxGeometry(0.12, 2.9, 0.12).translate(0, 1.4, 6.2),
-      new THREE.BoxGeometry(0.08, 2.9, 0.08).translate(0, 1.4, 5.2),
+      new THREE.BoxGeometry(0.7, 0.7, 0.4).translate(0, 2.75, 0.2),
+      new THREE.BoxGeometry(0.26, 0.05, 7.2).translate(0, 2.64, 3.6), // profil H
+      new THREE.BoxGeometry(0.26, 0.05, 7.2).translate(0, 2.86, 3.6),
+      new THREE.BoxGeometry(0.05, 0.2, 7.2).translate(0, 2.75, 3.6),
+      new THREE.BoxGeometry(0.1, 2.9, 0.1).translate(0, 1.4, 6.2),
+      new THREE.BoxGeometry(0.07, 2.9, 0.07).translate(0, 1.4, 5.2),
+      new THREE.BoxGeometry(0.06, 2.5, 0.06).rotateX(-0.42).translate(0, 1.5, 5.7),
+      ...[1.9, 2.1, 2.3].flatMap((y) => [5.2, 6.2].map((z) => new THREE.BoxGeometry(0.22, 0.08, 0.22).translate(0, y, z))), // isolator
     ].map((g) => {
       g.deleteAttribute("uv");
       return g;
@@ -114,24 +119,6 @@ export const KILAU = () => {
   return (kilau = {
     geo: new THREE.PlaneGeometry(1, 1),
     mat: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
-  });
-};
-
-let bayangBulat: { geo: THREE.PlaneGeometry; mat: THREE.MeshBasicMaterial } | null = null;
-export const BAYANG_BULAT = () => {
-  if (bayangBulat) return bayangBulat;
-  const c = document.createElement("canvas");
-  c.width = c.height = 64;
-  const g = c.getContext("2d")!;
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, "rgba(0,0,0,0.85)");
-  grad.addColorStop(0.55, "rgba(0,0,0,0.55)");
-  grad.addColorStop(1, "rgba(0,0,0,0)");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return (bayangBulat = {
-    geo: new THREE.PlaneGeometry(1, 1),
-    mat: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.3, depthWrite: false }),
   });
 };
 

@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { XE, urut } from "./rakit";
+import { XE, kilap, Rakit, urut } from "./rakit";
+import { OKLUSI_KERETA } from "./interior";
 import type { Profil } from "./profil";
 
 // Muka kabin, sisi badan, logo, dan papan LED dilukis di kanvas lalu ditempel di atas badan kereta.
@@ -112,6 +113,11 @@ function kuas(p: Profil, g: Kanvas, n: Kanvas, ekor: boolean) {
 export type Kuas = ReturnType<typeof kuas>;
 
 const cache = new Map<string, THREE.MeshStandardMaterial>();
+const poles = (m: THREE.MeshStandardMaterial) => {
+  m.onBeforeCompile = (sh) => kilap(sh, OKLUSI_KERETA);
+  m.customProgramCacheKey = () => "stiker";
+  return m;
+};
 export function bahanStiker(p: Profil, ekor: boolean, warna: string, kunci: string) {
   let mat = cache.get(kunci);
   if (mat) return mat;
@@ -148,7 +154,7 @@ export function bahanStiker(p: Profil, ekor: boolean, warna: string, kunci: stri
     t.anisotropy = 4;
     return t;
   });
-  mat = new THREE.MeshStandardMaterial({
+  mat = poles(new THREE.MeshStandardMaterial({
     map,
     emissiveMap,
     emissive: "#ffffff",
@@ -161,18 +167,71 @@ export function bahanStiker(p: Profil, ekor: boolean, warna: string, kunci: stri
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
-  });
+  }));
   cache.set(kunci, mat);
   return mat;
 }
 
-// ---- sisi badan: baris 0 = gerbong tengah, baris 1 = gerbong berkabin
+// ---- sisi badan: baris 0 = gerbong tengah, baris 1 = gerbong berkabin; di bawahnya atap tanpa dan dengan pantograf
 const L_SISI = 1024;
 const T_SISI = 128;
+const T_ATAP = 64;
+const T_SEMUA = 2 * T_SISI + 2 * T_ATAP;
 export const uvSisi = (p: Profil, kabin: boolean, x: number, z: number): [number, number] => [
   (x + XE) / (2 * XE),
-  1 - (+kabin + 0.004 + 0.992 * ((p.sisiAtas - z) / (p.sisiAtas - p.bawah))) / 2,
+  1 - ((+kabin + 0.004 + 0.992 * ((p.sisiAtas - z) / (p.sisiAtas - p.bawah))) * T_SISI) / T_SEMUA,
 ];
+export const uvAtap = (p: Profil, panto: boolean, x: number, y: number): [number, number] => [
+  (x + XE) / (2 * XE),
+  1 - (2 * T_SISI + (+panto + 0.5 - (0.96 * y) / p.lebar) * T_ATAP) / T_SEMUA,
+];
+
+// Atap: sambungan pelat, alur, jelaga pantograf, dan teduh di sekeliling alat atap (letaknya dari geometri alat itu).
+function lukisAtap(g: Kanvas, p: Profil, panto: boolean, warna: string) {
+  const sx = L_SISI / (2 * XE);
+  const sy = (T_ATAP * 0.96) / p.lebar;
+  const y0 = 2 * T_SISI + (+panto + 0.5) * T_ATAP;
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.beginPath();
+  g.rect(0, y0 - T_ATAP / 2, L_SISI, T_ATAP);
+  g.clip();
+  g.setTransform(sx, 0, 0, -sy, L_SISI / 2, y0);
+  const kotak = (w: string, x: number, y: number, l: number, t: number) => {
+    g.fillStyle = w;
+    g.fillRect(x, y, l, t);
+  };
+  const hw = p.lebar / 2;
+  kotak(p.sisi(0, p.puncak - 0.01, Infinity, warna)[1], -XE, -hw - 0.1, 2 * XE, 2 * hw + 0.2);
+  const debu = g.createLinearGradient(0, -hw, 0, hw);
+  debu.addColorStop(0, "rgba(255,255,255,0.16)");
+  debu.addColorStop(0.5, "rgba(38,34,30,0.3)");
+  debu.addColorStop(1, "rgba(255,255,255,0.16)");
+  g.fillStyle = debu;
+  g.fillRect(-XE, -hw - 0.1, 2 * XE, 2 * hw + 0.2);
+  for (let x = -XE + 1.25; x < XE; x += 1.25) {
+    kotak("rgba(12,14,18,0.4)", x, -hw, 0.03, 2 * hw);
+    kotak("rgba(255,255,255,0.25)", x + 0.03, -hw, 0.03, 2 * hw);
+  }
+  for (const y of [-0.82, -0.58, -0.3, 0.3, 0.58, 0.82]) {
+    kotak("rgba(12,14,18,0.3)", -XE, y * hw, 2 * XE, 0.045);
+    kotak("rgba(255,255,255,0.2)", -XE, y * hw + 0.045, 2 * XE, 0.045);
+  }
+  const alat = new Rakit();
+  p.atas(alat, panto ? "panto" : "tengah", p);
+  // bayangan kanvas saja yang dipakai (bentuk aslinya digambar jauh di luar kanvas): kabur tanpa filter
+  const JAUH = 4000;
+  g.shadowColor = "rgba(0,0,0,0.75)";
+  g.shadowBlur = 9;
+  g.shadowOffsetX = JAUH;
+  for (const geo of Object.values(alat.ekstra).flat()) {
+    geo.computeBoundingBox();
+    const { min, max } = geo.boundingBox!;
+    if (min.z > p.puncak + 0.3) continue; // lengan pantograf tidak menempel di atap
+    kotak("#000", min.x - 0.06 - JAUH / sx, min.y - 0.06, max.x - min.x + 0.12, max.y - min.y + 0.12);
+  }
+  g.restore();
+}
 
 function lukisSisi(g: Kanvas, p: Profil, kabin: boolean, warna: string, panes: [number, number][]) {
   const sz = T_SISI / (p.sisiAtas - p.bawah);
@@ -212,6 +271,14 @@ function lukisSisi(g: Kanvas, p: Profil, kabin: boolean, warna: string, panes: [
       kotak("rgba(10,12,16,0.3)", x - 0.008, x + 0.006, p.bawah, p.sisiAtas);
       kotak("rgba(255,255,255,0.22)", x + 0.006, x + 0.018, p.bawah, p.sisiAtas);
     }
+  // kilap lengkung badan: terang di bawah atap, makin redup ke bawah
+  const lengkung = g.createLinearGradient(0, p.sisiAtas, 0, p.bawah);
+  lengkung.addColorStop(0, "rgba(255,255,255,0)");
+  lengkung.addColorStop(0.16, "rgba(255,255,255,0.16)");
+  lengkung.addColorStop(0.5, "rgba(255,255,255,0)");
+  lengkung.addColorStop(1, "rgba(10,14,20,0.2)");
+  g.fillStyle = lengkung;
+  g.fillRect(-XE, p.bawah, 2 * XE, p.sisiAtas - p.bawah);
   // teduh di bawah talang, debu rel di bagian bawah
   for (let k = 0; k < 6; k++) {
     penuh("rgba(10,14,20,0.07)", p.sisiAtas - 0.03 * (k + 1), p.sisiAtas);
@@ -244,6 +311,11 @@ function lukisSisi(g: Kanvas, p: Profil, kabin: boolean, warna: string, panes: [
     // lampu tanda pintu dan stiker peringatan
     kotak("#ff8a1c", c - 0.05, c + 0.05, p.pintuAtas + 0.07, p.pintuAtas + 0.11, 0.02);
     for (const s of [-1, 1]) kotak("#f2c230", c + s * (h + 0.1) - 0.035, c + s * (h + 0.1) + 0.035, 1.9, 1.99, 0.01);
+    // tombol buka darurat, stiker kursi prioritas, dan tanda larangan
+    kotak("#c62828", c + h + 0.07, c + h + 0.14, 1.62, 1.74, 0.01);
+    kotak("#f4f5f6", c + h + 0.085, c + h + 0.125, 1.66, 1.7, 0.005);
+    kotak("#1565c0", c - h - 0.17, c - h - 0.06, 1.62, 1.74, 0.02);
+    kotak("#f4f5f6", c - h - 0.13, c - h - 0.1, 1.645, 1.715, 0.01);
   }
 
   const jk = kabin ? p.jendelaKabin : undefined;
@@ -262,22 +334,23 @@ export function bahanSisi(p: Profil, warna: string, kunci: string, panes: (kabin
   if (mat) return mat;
   const c = document.createElement("canvas");
   c.width = L_SISI;
-  c.height = 2 * T_SISI;
+  c.height = T_SEMUA;
   const g = c.getContext("2d")!;
   for (const kabin of [false, true]) lukisSisi(g, p, kabin, warna, panes(kabin));
+  for (const panto of [false, true]) lukisAtap(g, p, panto, warna);
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
-  mat = new THREE.MeshStandardMaterial({
+  mat = poles(new THREE.MeshStandardMaterial({
     map,
     metalness: 0.35,
-    roughness: 0.36,
+    roughness: 0.34,
     transparent: true,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
-  });
+  }));
   cache.set(k, mat);
   return mat;
 }
