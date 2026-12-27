@@ -2,6 +2,7 @@
 import { tx, useBahasa } from "@/lib/bahasa";
 import LayarMuat from "./LayarMuat";
 import TombolBahasa from "./TombolBahasa";
+import { KotaLewat, Logo } from "./panel/Pemandangan";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { ArrowRight } from "lucide-react";
 import type App from "./App";
@@ -9,28 +10,12 @@ import { muatWilayah, type Data, type IdWilayah } from "@/lib/data";
 import { hariLayanan } from "@/lib/hari";
 import { kirimGalat } from "@/lib/galat";
 import { ambil, taruh } from "@/lib/simpan";
-import Image from "next/image";
 import Link from "next/link";
 import { KonteksWilayah } from "@/lib/konteks";
 
-// Fotonya dari foto.json, ditulis ulang di sini supaya halaman pertama tidak ikut mengunduh seluruh daftar foto.
-const PILIHAN: { id: IdWilayah; nama: string; ket: string; foto: string; pembuat: string; sumber: string }[] = [
-  {
-    id: "jateng",
-    nama: "Jawa Tengah & DIY",
-    ket: "KRL Solo–Yogyakarta–Kutoarjo, Prameks, dan bandara YIA",
-    foto: "/foto/krl.jpg",
-    pembuat: "Luthfi Ramadhan D",
-    sumber: "https://commons.wikimedia.org/wiki/File:KRL_Yogyakarta_Line_meninggalkan_Stasiun_Palur.jpg",
-  },
-  {
-    id: "jabodetabek",
-    nama: "Jabodetabek",
-    ket: "KRL, MRT, dan LRT Jabodetabek",
-    foto: "/foto/krl-cikarang.jpg",
-    pembuat: "TyewongX",
-    sumber: "https://commons.wikimedia.org/wiki/File:KRL_SFC120-V_Cikarang_Line.jpg",
-  },
+const PILIHAN: { id: IdWilayah; nama: string; ket: string }[] = [
+  { id: "jateng", nama: "Jawa Tengah & DIY", ket: "KRL, Prameks, dan KA Bandara YIA" },
+  { id: "jabodetabek", nama: "Jabodetabek", ket: "KRL, MRT, dan LRT" },
 ];
 
 const LAYAR_MENU_MS = 4500;
@@ -121,68 +106,54 @@ export default function Gerbang() {
   return (
     <>
     {layar}
-    <main inert={tampil} className="flex min-h-dvh flex-col justify-center gap-6 bg-latar px-[max(1rem,calc(50%_-_30rem))] py-8 text-teks md:gap-8 md:px-[max(2rem,calc(50%_-_30rem))]">
-      <header>
-        <h1 className="text-[32px] font-semibold leading-tight tracking-tight md:text-[44px]">Commuter Live</h1>
-        <p className="mt-1.5 max-w-[46ch] text-[16px] leading-relaxed text-teks-redup">{tx("Jadwal dan posisi perkiraan kereta commuter line. Pilih wilayah untuk membuka petanya.")}</p>
+    <main inert={tampil} className="flex min-h-dvh flex-col bg-latar text-teks">
+      <header className="mx-auto flex w-full max-w-[35rem] flex-1 flex-col justify-end px-5 pb-7 pt-10 md:pb-9">
+        <div className="flex items-center gap-4">
+          <Logo className="h-14 w-14 shrink-0 md:h-16 md:w-16" />
+          <div>
+            <h1 className="text-[30px] font-semibold leading-tight tracking-tight md:text-[38px]">Commuter Live</h1>
+            <p className="text-[15px] leading-snug text-teks-redup">{tx("Peta kereta commuter yang bergerak mengikuti jadwal")}</p>
+          </div>
+        </div>
       </header>
 
-      {gagal && idAktif && (
-        <p role="alert" className="rounded-2xl bg-kartu px-4 py-3 text-[14px] text-teks">
-          {tx("Jadwal gagal diunduh. Periksa koneksi internet.")}{" "}
-          <button type="button" onClick={() => pilih(idAktif)} className="min-h-11 font-semibold underline underline-offset-2">
-            {tx("Coba lagi")}
-          </button>
-        </p>
-      )}
+      <KotaLewat className="h-[clamp(7.5rem,18svh,10rem)] shrink-0 md:h-[clamp(9rem,24svh,15rem)]" />
 
-      <div className="grid gap-4 md:grid-cols-2 md:gap-6">
-        {PILIHAN.map((w) => (
-          <button
-            key={w.id}
-            type="button"
-            onClick={() => pilih(w.id)}
-            className="group flex flex-col overflow-hidden rounded-[1.75rem] bg-kartu text-left focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-aksen"
-          >
-            <span className="relative block aspect-[16/9] w-full overflow-hidden md:aspect-[3/2]">
-              <Image
-                src={w.foto}
-                alt=""
-                fill
-                loading="eager"
-                sizes="(min-width: 768px) 30rem, 100vw"
-                className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04] motion-reduce:transition-none"
-              />
-            </span>
-            <span className="flex flex-1 flex-col items-start p-5 md:p-6">
-              <span className="text-[24px] font-semibold leading-tight tracking-tight md:text-[28px]">{tx(w.nama)}</span>
-              <span className="mt-1 max-w-[36ch] text-[15px] leading-snug text-teks-redup">{tx(w.ket)}</span>
-              <span className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-aksen px-5 text-[15px] font-semibold text-stone-950">
-                {tx("Buka peta")}
-                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
-              </span>
-            </span>
-          </button>
-        ))}
-      </div>
+      <section aria-label={tx("Pilih wilayah")} className="mx-auto w-full max-w-[35rem] flex-[1.3] px-5 pt-4 md:pt-6">
+        {gagal && idAktif && (
+          <p role="alert" className="mb-3 rounded-xl bg-kartu px-4 py-3 text-[14px]">
+            {tx("Jadwal gagal diunduh. Periksa koneksi internet.")}{" "}
+            <button type="button" onClick={() => pilih(idAktif)} className="min-h-11 font-semibold underline underline-offset-2">
+              {tx("Coba lagi")}
+            </button>
+          </p>
+        )}
+        <ul className="divide-y divide-garis">
+          {PILIHAN.map((w) => (
+            <li key={w.id} className="py-1.5">
+              <button
+                type="button"
+                onClick={() => pilih(w.id)}
+                className="group -mx-3 flex w-[calc(100%_+_1.5rem)] items-center gap-4 rounded-2xl px-3 py-4 text-left transition-colors hover:bg-kartu focus-visible:outline-2 focus-visible:outline-aksen"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[22px] font-semibold leading-tight tracking-tight md:text-[28px]">{tx(w.nama)}</span>
+                  <span className="mt-1 block text-[14px] leading-normal text-teks-redup md:text-[15px]">{tx(w.ket)}</span>
+                </span>
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-aksen text-stone-950">
+                  <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
 
-      <footer className="flex flex-wrap items-center gap-x-5 text-[13px] text-teks-redup">
+      <footer className="mx-auto flex w-full max-w-[35rem] items-center gap-5 px-5 pb-4 pt-6 text-[13px] text-teks-redup">
         <Link href="/tentang" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-teks">
           {tx("Tentang aplikasi")}
         </Link>
         <TombolBahasa className="min-h-11" />
-        <p>
-          {tx("Foto:")}{" "}
-          {PILIHAN.map((w, i) => (
-            <span key={w.id}>
-              {i > 0 && ", "}
-              <a href={w.sumber} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-teks">
-                {w.pembuat}
-              </a>
-            </span>
-          ))}{" "}
-          (CC BY-SA 4.0, Wikimedia Commons)
-        </p>
       </footer>
     </main>
     </>

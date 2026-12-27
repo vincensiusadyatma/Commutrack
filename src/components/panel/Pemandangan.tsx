@@ -120,7 +120,37 @@ export default function Pemandangan({ wilayah, className = "" }: { wilayah: IdWi
   );
 }
 
-// Muka kereta dalam kotak oranye: tanda aplikasi saat panel diciutkan.
+// Pita halaman depan: keretanya diam di tempat, Jogja dan Jakarta lewat di belakangnya berulang-ulang.
+export function KotaLewat({ className = "" }: { className?: string }) {
+  const tiang = [60, 225, 344].flatMap((x) => [x, x + LEBAR]).map((x) => `M${x} ${TANAH}V26`).join("");
+  return (
+    <div aria-hidden="true" className={`relative overflow-hidden ${className}`}>
+      {/* oranye hanya setinggi langit, supaya sambungan gambar di bagian tanah tidak menampakkan garis oranye */}
+      <div className="absolute inset-x-0 top-0 h-[90%] bg-aksen" />
+      {/* digeser tepat selebar satu salinan, jadi ulangannya tidak terlihat; sisanya cukup untuk layar 4K */}
+      <div className="kota-lewat relative flex h-full w-max">
+        {[0, 1, 2, 3].map((i) => (
+          <svg key={i} viewBox={`0 -16 ${2 * LEBAR} ${TANAH + 26}`} className="block h-full w-auto shrink-0">
+            {JOGJA}
+            <g transform={`translate(${LEBAR} 0)`}>{JAKARTA}</g>
+            <path d={`M0 30H${2 * LEBAR}${tiang}`} stroke={HITAM} strokeWidth="1" fill="none" />
+            <path d={`M0 ${TANAH}h${2 * LEBAR}v10H0z`} fill={HITAM} />
+            <path d={`M0 ${TANAH + 4}H${2 * LEBAR}`} stroke="#454545" strokeWidth="2" strokeDasharray="5 7" />
+          </svg>
+        ))}
+      </div>
+      <svg viewBox={`-166 -16 384 ${TANAH + 26}`} className="muat-goyang absolute inset-y-0 right-[max(1.25rem,calc(50%_-_17.5rem))] h-full w-auto max-w-none">
+        <path d={`M97 ${TANAH - 34.5}l6-5l-6-3h10`} stroke={HITAM} strokeWidth="1.2" fill="none" />
+        {[-162, -87, -12, 63].map((x) => (
+          <Gerbong key={x} x={x} />
+        ))}
+        <Gerbong x={138} muka />
+      </svg>
+    </div>
+  );
+}
+
+// Muka kereta dalam kotak oranye: tanda aplikasi di halaman depan dan saat panel diciutkan.
 export function Logo({ className = "h-11 w-11" }: { className?: string }) {
   return (
     <svg viewBox="0 0 44 44" className={className} aria-hidden="true">

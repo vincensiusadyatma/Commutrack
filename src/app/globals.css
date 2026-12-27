@@ -164,7 +164,17 @@ body {
 .kereta-masuk {
   animation: kereta-masuk 2s cubic-bezier(0.15, 0.75, 0.25, 1) 0.3s both;
 }
-[inert] .kereta-masuk {
+/* halaman depan: kota lewat di belakang kereta */
+@keyframes kota-lewat {
+  to {
+    transform: translateX(-25%);
+  }
+}
+.kota-lewat {
+  animation: kota-lewat 45s linear infinite;
+}
+[inert] .kereta-masuk,
+[inert] .kota-lewat {
   animation-play-state: paused;
 }
 
@@ -281,7 +291,8 @@ body {
   .muat-titik,
   .bangun-putar,
   .bangun-pindai,
-  .kereta-masuk {
+  .kereta-masuk,
+  .kota-lewat {
     animation: none;
   }
   .bangun-bagian,

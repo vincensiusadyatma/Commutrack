@@ -90,12 +90,11 @@ export const EN: Record<string, string> = {
 
   // pilih wilayah, galat
   "Jawa Tengah & DIY": "Central Java & Yogyakarta",
-  "KRL Solo–Yogyakarta–Kutoarjo, Prameks, dan bandara YIA": "Solo–Yogyakarta commuter line, Prameks, and YIA airport train",
+  "KRL, Prameks, dan KA Bandara YIA": "KRL, Prameks, and the YIA airport train",
   Jabodetabek: "Greater Jakarta",
-  "KRL, MRT, dan LRT Jabodetabek": "Jakarta area commuter line, MRT, and LRT",
-  "Jadwal dan posisi perkiraan kereta commuter line. Pilih wilayah untuk membuka petanya.":
-    "Timetables and estimated commuter train positions. Choose a region to open its map.",
-  "Buka peta": "Open map",
+  "KRL, MRT, dan LRT": "KRL, MRT, and LRT",
+  "Peta kereta commuter yang bergerak mengikuti jadwal": "A commuter train map that moves with the timetable",
+  "Pilih wilayah": "Choose a region",
   "Memuat halaman…": "Loading page…",
   "Memuat peta…": "Loading map…",
   "Memuat jadwal…": "Loading timetable…",
