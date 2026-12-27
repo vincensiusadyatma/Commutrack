@@ -1,16 +1,19 @@
+import { GPU_LEMAH } from "@/lib/peta/mutu";
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PANJANG } from "@/lib/gerbong";
 
 // Alat rakit geometri: kumpulkan segitiga/kotak per bahan, lalu gabung jadi sedikit mesh.
 export type V3 = [number, number, number];
-// ruang = lubang pintu terbuka, kabin = kaca kabin masinis; isinya digambar di interior.ts
-type Mat = "baja" | "cat" | "kaca" | "ruang" | "kabin" | "nyala";
+// ruang = lubang pintu terbuka, kabin = kaca kabin masinis; isinya digambar di interior.ts. bening = kaca tembus pandang.
+type Mat = "baja" | "cat" | "kaca" | "ruang" | "kabin" | "nyala" | "bening";
 export type Cat = readonly [Mat, string];
 
-const MATS: Mat[] = ["baja", "cat", "kaca", "ruang", "kabin", "nyala"];
+const MATS: Mat[] = ["baja", "cat", "kaca", "ruang", "kabin", "nyala", "bening"];
 const kosong = <T>() => Object.fromEntries(MATS.map((m) => [m, []])) as unknown as Record<Mat, T[]>;
 export const XE = PANJANG / 2;
+// Penyaringan anisotropik semua tekstur; three.js membatasinya ke kemampuan GPU.
+export const ANISOTROPI = GPU_LEMAH ? 4 : 16;
 
 // Nilai bersama semua shader; diisi tiap frame di cahaya.ts.
 export const MALAM = { value: 0 };
@@ -18,8 +21,8 @@ export const TEPI = { value: new THREE.Color() };
 
 type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
 // Dipasang di semua bahan: cahaya tepi fresnel (langit memantul di permukaan yang dilihat menyerong) dan oklusi ambien.
-// oklusi, lampu, dan fungsi berisi GLSL; vObj = titik di ruang objek. Kamera peta tidak pernah diputar (putarannya ada di
-// matriks proyeksi), jadi sumbu normal di shader = sumbu dunia dan z-nya menghadap ke atas.
+// oklusi, lampu, dan fungsi berisi GLSL; vObj = titik di ruang objek, normalDunia = normal dengan z menghadap ke atas
+// (kamera peta tidak pernah diputar karena putarannya ada di matriks proyeksi, tetapi kamera penampil model diputar).
 export const kilap = (sh: Shader, oklusi = "1.0", lampu = "vec3(0.0)", fungsi = "") => {
   sh.uniforms.malam = MALAM;
   sh.uniforms.tepi = TEPI;
@@ -35,8 +38,9 @@ export const kilap = (sh: Shader, oklusi = "1.0", lampu = "vec3(0.0)", fungsi = 
   float oklusi = ${oklusi};
   reflectedLight.indirectDiffuse *= oklusi;
   reflectedLight.indirectSpecular *= oklusi;
+  vec3 normalDunia = transformNormalByInverseViewMatrix(geometryNormal, viewMatrix);
   float serong = 1.0 - saturate(dot(geometryNormal, geometryViewDir));
-  totalEmissiveRadiance += tepi * (oklusi * serong * serong * serong * (0.35 + 0.65 * saturate(geometryNormal.z + 0.5)));
+  totalEmissiveRadiance += tepi * (oklusi * serong * serong * serong * (0.35 + 0.65 * saturate(normalDunia.z + 0.5)));
   totalEmissiveRadiance += diffuseColor.rgb * (${lampu});
 }`,
     );
@@ -44,21 +48,25 @@ export const kilap = (sh: Shader, oklusi = "1.0", lampu = "vec3(0.0)", fungsi = 
 
 const kaca = () =>
   new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.06, envMapIntensity: 1.8, emissive: "#0b1e36" });
-let bahan: Record<Mat, THREE.MeshStandardMaterial | THREE.MeshBasicMaterial> | null = null;
+let bahan: Record<Mat, THREE.MeshStandardMaterial> | null = null;
 export const BAHAN = () => {
   if (bahan) return bahan;
   bahan = {
-    baja: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.65, roughness: 0.3 }),
-    cat: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.1, roughness: 0.36 }),
+    baja: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.8, roughness: 0.34 }),
+    cat: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.44 }),
     kaca: kaca(),
     ruang: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 1, envMapIntensity: 0, emissive: "#ffffff" }),
     kabin: kaca(),
-    nyala: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+    nyala: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.5 }),
+    bening: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.05, envMapIntensity: 1.6, transparent: true, opacity: 0.32, depthWrite: false }),
   };
-  for (const m of [bahan.baja, bahan.cat, bahan.kaca]) {
+  for (const m of [bahan.baja, bahan.cat, bahan.kaca, bahan.bening]) {
     m.onBeforeCompile = (sh) => kilap(sh);
     m.customProgramCacheKey = () => "kilap";
   }
+  // permukaan biasa di siang hari, menyala sendiri saat gelap
+  bahan.nyala.onBeforeCompile = (sh) => kilap(sh, "1.0", "vec3(1.8 * malam)");
+  bahan.nyala.customProgramCacheKey = () => "nyala";
   return bahan;
 };
 
@@ -90,15 +98,21 @@ export class Rakit {
     x.deleteAttribute("uv");
     x.applyMatrix4(m);
     const k = keWarna(w[1]);
-    const n = x.getAttribute("position").count;
-    const c = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) c.set([k.r, k.g, k.b], i * 3);
+    const c = new Float32Array(x.getAttribute("position").count * 3);
+    for (let i = 0; i < c.length; i += 3) {
+      c[i] = k.r;
+      c[i + 1] = k.g;
+      c[i + 2] = k.b;
+    }
     x.setAttribute("color", new THREE.BufferAttribute(c, 3));
     this.ekstra[w[0]].push(x);
   }
 
-  kotak(w: Cat, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) {
-    this.geo(w, new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), new THREE.Matrix4().makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+  // petak: sisi terpanjang satu petak (m) untuk dinding besar; tanpa ini oklusi di pojoknya melebar ke seluruh dinding.
+  kotak(w: Cat, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, petak = Infinity) {
+    const [l, d, t] = [x1 - x0, y1 - y0, z1 - z0];
+    const bagi = (p: number) => Math.max(1, Math.ceil(p / petak));
+    this.geo(w, new THREE.BoxGeometry(l, d, t, bagi(l), bagi(d), bagi(t)), new THREE.Matrix4().makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
   }
 
   // r1: jari-jari ujung sumbu positif
@@ -171,56 +185,74 @@ export function susun(tingkat: Cetak[]): Cetak {
 
 const VOKSEL = 0.2;
 const LANGKAH = 7;
-const ARAH_AO: V3[] = [];
-for (const x of [-1, 0, 1])
-  for (const y of [-1, 0, 1])
-    for (const z of [-1, 0, 1]) {
-      const l = Math.hypot(x, y, z);
-      if (l === 1 || l > 1.7) ARAH_AO.push([x / l, y / l, z / l]); // 6 sumbu dan 8 pojok
-    }
+const TEPI_KISI = LANGKAH + 2; // voksel kosong di sekeliling model, sejauh jangkauan sinar
+// arah sinar: 6 sumbu dan 8 pojok, berderet x, y, z
+const ARAH_AO = new Float32Array(
+  [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].flatMap((z) => {
+    const l = Math.sqrt(x * x + y * y + z * z);
+    return l === 1 || l > 1.7 ? [x / l, y / l, z / l] : [];
+  }))),
+);
 
 // Oklusi ambien dipanggang ke warna titik sekali saat membangun, jadi gratis di GPU: segitiga ditandai di kisi voksel,
-// lalu tiap titik menembakkan sinar pendek ke belahan normalnya. penuh: penghalang di luar model (gerbong sebelah).
-export function panggangAO(cetak: Cetak, penuh: (x: number, y: number, z: number) => boolean = () => false) {
-  const geos = cetak.filter((b) => b.mat !== BAHAN().nyala).map((b) => b.geo);
+// lalu tiap titik menembakkan sinar pendek ke belahan normalnya. halangan: balok pejal [sudut terkecil, sudut terbesar] di
+// luar model (gerbong sebelah). Berjalan di thread utama untuk ratusan ribu titik, jadi sengaja ditulis tanpa alokasi.
+export function panggangAO(cetak: Cetak, halangan: [V3, V3][] = []) {
+  const geos = cetak.filter((b) => b.mat !== BAHAN().nyala && b.mat !== BAHAN().bening).map((b) => b.geo);
   const kotak = new THREE.Box3();
   for (const g of geos) {
     g.computeBoundingBox();
     kotak.union(g.boundingBox!);
   }
-  const { x: x0, y: y0, z: z0 } = kotak.min;
-  const [nx, ny, nz] = [kotak.max.x - x0, kotak.max.y - y0, kotak.max.z - z0].map((l) => Math.floor(l / VOKSEL) + 1);
+  const [x0, y0, z0] = kotak.min.subScalar(TEPI_KISI * VOKSEL).toArray();
+  const [nx, ny, nz] = kotak.max.toArray().map((v, i) => Math.floor((v - [x0, y0, z0][i]) / VOKSEL) + 1 + TEPI_KISI);
   const isi = new Uint8Array(nx * ny * nz);
+  const tanah: [V3, V3] = [[-Infinity, -Infinity, -Infinity], [Infinity, Infinity, 0]];
+  for (const [dari, sampai] of [tanah, ...halangan]) {
+    const petak = (v: V3) => [x0, y0, z0].map((o, i) => Math.min([nx, ny, nz][i], Math.max(0, Math.round((v[i] - o) / VOKSEL))));
+    const [i0, j0, k0] = petak(dari);
+    const [i1, j1, k1] = petak(sampai);
+    for (let k = k0; k < k1; k++) for (let j = j0; j < j1; j++) isi.fill(1, nx * (j + ny * k) + i0, nx * (j + ny * k) + i1);
+  }
   for (const g of geos) {
     const p = g.getAttribute("position").array;
     const ix = g.index!.array;
-    const jarak = (i: number, j: number) => Math.hypot(p[i] - p[j], p[i + 1] - p[j + 1], p[i + 2] - p[j + 2]);
+    const jarak2 = (i: number, j: number) => (p[i] - p[j]) ** 2 + (p[i + 1] - p[j + 1]) ** 2 + (p[i + 2] - p[j + 2]) ** 2;
     for (let i = 0; i < ix.length; i += 3) {
       let a = ix[i] * 3;
       let b = ix[i + 1] * 3;
       let c = ix[i + 2] * 3;
       // Mulai dari titik di seberang sisi terpanjang: segitiga panjang pipih cukup ditandai searah panjangnya.
-      const [ab, bc, ca] = [jarak(a, b), jarak(b, c), jarak(c, a)];
-      if (ab >= bc && ab >= ca) [a, b, c] = [c, a, b];
-      else if (ca >= bc) [a, b, c] = [b, c, a];
-      const n = Math.ceil(jarak(a, b) / VOKSEL) || 1;
-      const m = Math.ceil(jarak(a, c) / VOKSEL) || 1;
+      const ab = jarak2(a, b);
+      const bc = jarak2(b, c);
+      const ca = jarak2(c, a);
+      if (ab >= bc && ab >= ca) {
+        const t = c;
+        c = b;
+        b = a;
+        a = t;
+      } else if (ca >= bc) {
+        const t = a;
+        a = b;
+        b = c;
+        c = t;
+      }
+      const n = Math.ceil(Math.sqrt(jarak2(a, b)) / VOKSEL) || 1;
+      const m = Math.ceil(Math.sqrt(jarak2(a, c)) / VOKSEL) || 1;
+      const x = (p[a] - x0) / VOKSEL;
+      const y = (p[a + 1] - y0) / VOKSEL;
+      const z = (p[a + 2] - z0) / VOKSEL;
+      const jx = (p[b] - p[a]) / VOKSEL / n;
+      const jy = (p[b + 1] - p[a + 1]) / VOKSEL / n;
+      const jz = (p[b + 2] - p[a + 2]) / VOKSEL / n;
+      const kx = (p[c] - p[a]) / VOKSEL / m;
+      const ky = (p[c + 1] - p[a + 1]) / VOKSEL / m;
+      const kz = (p[c + 2] - p[a + 2]) / VOKSEL / m;
       for (let j = 0; j <= n; j++)
-        for (let k = 0; k <= m * (1 - j / n); k++) {
-          const x = p[a] + ((p[b] - p[a]) * j) / n + ((p[c] - p[a]) * k) / m;
-          const y = p[a + 1] + ((p[b + 1] - p[a + 1]) * j) / n + ((p[c + 1] - p[a + 1]) * k) / m;
-          const z = p[a + 2] + ((p[b + 2] - p[a + 2]) * j) / n + ((p[c + 2] - p[a + 2]) * k) / m;
-          isi[Math.floor((x - x0) / VOKSEL) + nx * (Math.floor((y - y0) / VOKSEL) + ny * Math.floor((z - z0) / VOKSEL))] = 1;
-        }
+        for (let k = 0; k <= m * (1 - j / n); k++)
+          isi[((x + jx * j + kx * k) | 0) + nx * (((y + jy * j + ky * k) | 0) + ny * ((z + jz * j + kz * k) | 0))] = 1;
     }
   }
-  const tertutup = (x: number, y: number, z: number) => {
-    if (z < 0 || penuh(x, y, z)) return true;
-    const i = Math.floor((x - x0) / VOKSEL);
-    const j = Math.floor((y - y0) / VOKSEL);
-    const k = Math.floor((z - z0) / VOKSEL);
-    return i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz && isi[i + nx * (j + ny * k)] > 0;
-  };
   for (const g of geos) {
     const p = g.getAttribute("position").array;
     const n = g.getAttribute("normal").array;
@@ -228,16 +260,19 @@ export function panggangAO(cetak: Cetak, penuh: (x: number, y: number, z: number
     for (let i = 0; i < p.length; i += 3) {
       let halang = 0;
       let total = 0;
-      for (const [dx, dy, dz] of ARAH_AO) {
+      // mulai 1,3 voksel di atas permukaan, supaya voksel permukaan itu sendiri tidak ikut menghalangi
+      const ax = (p[i] - x0) / VOKSEL + 1.3 * n[i];
+      const ay = (p[i + 1] - y0) / VOKSEL + 1.3 * n[i + 1];
+      const az = (p[i + 2] - z0) / VOKSEL + 1.3 * n[i + 2];
+      for (let q = 0; q < ARAH_AO.length; q += 3) {
+        const dx = ARAH_AO[q];
+        const dy = ARAH_AO[q + 1];
+        const dz = ARAH_AO[q + 2];
         const w = dx * n[i] + dy * n[i + 1] + dz * n[i + 2];
         if (w < 0.3) continue;
         total += w;
         for (let k = 1; k <= LANGKAH; k++) {
-          // mulai 1,3 voksel di atas permukaan, supaya voksel permukaan itu sendiri tidak ikut menghalangi
-          const x = p[i] + VOKSEL * (1.3 * n[i] + k * dx);
-          const y = p[i + 1] + VOKSEL * (1.3 * n[i + 1] + k * dy);
-          const z = p[i + 2] + VOKSEL * (1.3 * n[i + 2] + k * dz);
-          if (!tertutup(x, y, z)) continue;
+          if (!isi[((ax + k * dx) | 0) + nx * (((ay + k * dy) | 0) + ny * ((az + k * dz) | 0))]) continue;
           halang += w * (1 - k / (LANGKAH + 1));
           break;
         }

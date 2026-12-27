@@ -9,38 +9,27 @@ import { muatWilayah, type Data, type IdWilayah } from "@/lib/data";
 import { hariLayanan } from "@/lib/hari";
 import { kirimGalat } from "@/lib/galat";
 import { ambil, taruh } from "@/lib/simpan";
+import Image from "next/image";
 import Link from "next/link";
 import { KonteksWilayah } from "@/lib/konteks";
 
-// wilayah yang belum punya data dibuat nonaktif; pilihan disimpan di state (tidak diingat setelah reload)
-const PILIHAN = [
+// Fotonya dari foto.json, ditulis ulang di sini supaya halaman pertama tidak ikut mengunduh seluruh daftar foto.
+const PILIHAN: { id: IdWilayah; nama: string; ket: string; foto: string; pembuat: string; sumber: string }[] = [
   {
     id: "jateng",
     nama: "Jawa Tengah & DIY",
     ket: "KRL Solo–Yogyakarta–Kutoarjo, Prameks, dan bandara YIA",
-    aktif: true,
-    // jalur singkat: stasiun di setiap titik sudut, titik ujung = stasiun yang sedang disorot
-    jalur: "M16 70 L96 70 L136 34 L232 34 L300 62",
-    titik: [
-      [16, 70],
-      [96, 70],
-      [136, 34],
-      [232, 34],
-      [300, 62],
-    ],
+    foto: "/foto/krl.jpg",
+    pembuat: "Luthfi Ramadhan D",
+    sumber: "https://commons.wikimedia.org/wiki/File:KRL_Yogyakarta_Line_meninggalkan_Stasiun_Palur.jpg",
   },
   {
     id: "jabodetabek",
     nama: "Jabodetabek",
     ket: "KRL, MRT, dan LRT Jabodetabek",
-    aktif: true,
-    jalur: "M16 50 L110 50 L150 22 L304 22",
-    titik: [
-      [16, 50],
-      [110, 50],
-      [150, 22],
-      [304, 22],
-    ],
+    foto: "/foto/krl-cikarang.jpg",
+    pembuat: "TyewongX",
+    sumber: "https://commons.wikimedia.org/wiki/File:KRL_SFC120-V_Cikarang_Line.jpg",
   },
 ];
 
@@ -94,7 +83,7 @@ export default function Gerbang() {
   useEffect(() => {
     const w = new URLSearchParams(window.location.search).get("wilayah") ?? ambil("wilayah");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- URL baru bisa dibaca setelah hydration
-    if (PILIHAN.some((p) => p.id === w && p.aktif)) pilih(w as IdWilayah);
+    if (PILIHAN.some((p) => p.id === w)) pilih(w as IdWilayah);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hanya sekali saat halaman dibuka
   }, []);
   // aplikasi dibiarkan terbuka melewati tengah malam: jenis hari bisa berganti, jadi jadwal dimuat ulang
@@ -132,20 +121,14 @@ export default function Gerbang() {
   return (
     <>
     {layar}
-    <main inert={tampil} className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-latar px-5 py-12">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_45%_at_50%_0%,color-mix(in_oklab,var(--aksen)_18%,transparent),transparent)]"
-      />
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 via-orange-400 to-rose-500" />
-
-      <header className="relative mb-10 text-center">
-        <h1 className="text-3xl font-semibold tracking-tight text-teks md:text-4xl">{tx("Pilih wilayah")}</h1>
-        <p className="mt-2 text-[15px] text-teks-redup">{tx("Jadwal dan posisi perkiraan kereta commuter line")}</p>
+    <main inert={tampil} className="flex min-h-dvh flex-col justify-center gap-6 bg-kepala px-[max(1rem,calc(50%_-_30rem))] py-8 text-kepala-teks md:gap-8 md:px-[max(2rem,calc(50%_-_30rem))]">
+      <header>
+        <h1 className="text-[32px] font-semibold leading-tight tracking-tight md:text-[44px]">Commuter Live</h1>
+        <p className="mt-1.5 max-w-[46ch] text-[16px] leading-relaxed text-kepala-redup">{tx("Jadwal dan posisi perkiraan kereta commuter line. Pilih wilayah untuk membuka petanya.")}</p>
       </header>
 
       {gagal && idAktif && (
-        <p role="alert" className="relative mb-6 rounded-2xl bg-kartu px-4 py-3 text-center text-[14px] text-teks">
+        <p role="alert" className="rounded-2xl bg-latar px-4 py-3 text-[14px] text-teks">
           {tx("Jadwal gagal diunduh. Periksa koneksi internet.")}{" "}
           <button type="button" onClick={() => pilih(idAktif)} className="min-h-11 font-semibold underline underline-offset-2">
             {tx("Coba lagi")}
@@ -153,77 +136,51 @@ export default function Gerbang() {
         </p>
       )}
 
-      <div className="relative grid w-full max-w-3xl gap-5 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2 md:gap-6">
         {PILIHAN.map((w) => (
           <button
             key={w.id}
             type="button"
-            disabled={!w.aktif}
-            onClick={() => pilih(w.id as IdWilayah)}
-            className={`group flex min-h-[300px] flex-col rounded-3xl p-6 text-left ring-1 transition duration-300 ease-out focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-aksen motion-reduce:transition-none ${
-              w.aktif
-                ? "bg-kartu ring-garis hover:-translate-y-1 hover:ring-2 hover:ring-aksen"
-                : "cursor-not-allowed bg-transparent ring-garis"
-            }`}
+            onClick={() => pilih(w.id)}
+            className="group relative isolate flex min-h-[14.5rem] flex-col items-start justify-end overflow-hidden rounded-[1.75rem] bg-papan p-5 text-left text-white shadow-[0_18px_40px_-18px_rgb(60_36_8/0.6)] focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-kepala-teks md:min-h-[25rem] md:p-7"
           >
-            <svg viewBox="0 0 320 90" className="h-24 w-full overflow-visible" aria-hidden="true">
-              <defs>
-                <linearGradient id={`jalur-${w.id}`} x1="0" x2="1" y1="0" y2="0">
-                  <stop offset="0%" stopColor="#f59e0b" />
-                  <stop offset="55%" stopColor="#fb923c" />
-                  <stop offset="100%" stopColor="#f43f5e" />
-                </linearGradient>
-              </defs>
-              <path
-                d={w.jalur}
-                fill="none"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={4}
-                stroke={w.aktif ? `url(#jalur-${w.id})` : "currentColor"}
-                strokeDasharray={w.aktif ? undefined : "6 7"}
-                className={w.aktif ? "" : "text-garis"}
-              />
-              {w.titik.map(([x, y], i) => (
-                <circle
-                  key={i}
-                  cx={x}
-                  cy={y}
-                  r={5}
-                  strokeWidth={3}
-                  className={w.aktif ? "fill-latar stroke-aksen" : "fill-latar stroke-garis"}
-                />
-              ))}
-            </svg>
-
-            <div className="mt-auto pt-10">
-              <div className="flex items-center gap-3">
-                <h2 className={`text-2xl font-semibold tracking-tight ${w.aktif ? "text-teks" : "text-teks-redup"}`}>{tx(w.nama)}</h2>
-                {!w.aktif && (
-                  <span className="rounded-full bg-kartu px-2.5 py-0.5 text-[12px] font-medium text-teks-redup ring-1 ring-garis">
-                    {tx("Segera hadir")}
-                  </span>
-                )}
-              </div>
-              <p className="mt-2 text-[15px] leading-relaxed text-teks-redup">{tx(w.ket)}</p>
-              {/* baris ajakan selalu ada supaya judul kedua card sejajar */}
-              <span
-                className={`mt-6 inline-flex items-center gap-2 text-[15px] font-semibold ${w.aktif ? "text-aksen-teks" : "text-teks-redup"}`}
-              >
-                {w.aktif ? tx("Buka jadwal") : tx("Belum tersedia")}
-                {w.aktif && (
-                  <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
-                )}
-              </span>
-            </div>
+            <Image
+              src={w.foto}
+              alt=""
+              fill
+              loading="eager"
+              sizes="(min-width: 768px) 30rem, 100vw"
+              className="-z-20 object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04] motion-reduce:transition-none"
+            />
+            <span aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,rgb(28_16_4/0.94)_10%,rgb(28_16_4/0.6)_45%,transparent_82%)]" />
+            <span className="text-[25px] font-semibold leading-tight tracking-tight md:text-[30px]">{tx(w.nama)}</span>
+            <span className="mt-1 max-w-[34ch] text-[15px] leading-snug text-white/85">{tx(w.ket)}</span>
+            <span className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-aksen px-5 text-[15px] font-semibold text-stone-950">
+              {tx("Buka peta")}
+              <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
+            </span>
           </button>
         ))}
       </div>
 
-      <Link href="/tentang" className="relative mt-8 inline-flex min-h-11 items-center text-[14px] text-teks-redup underline underline-offset-4 hover:text-teks">
-        {tx("Tentang aplikasi")}
-      </Link>
-      <TombolBahasa className="relative min-h-11 text-[14px] text-teks-redup" />
+      <footer className="flex flex-wrap items-center gap-x-5 text-[13px] text-kepala-redup">
+        <Link href="/tentang" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-kepala-teks">
+          {tx("Tentang aplikasi")}
+        </Link>
+        <TombolBahasa className="min-h-11" />
+        <p>
+          {tx("Foto:")}{" "}
+          {PILIHAN.map((w, i) => (
+            <span key={w.id}>
+              {i > 0 && ", "}
+              <a href={w.sumber} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-kepala-teks">
+                {w.pembuat}
+              </a>
+            </span>
+          ))}{" "}
+          (CC BY-SA 4.0, Wikimedia Commons)
+        </p>
+      </footer>
     </main>
     </>
   );

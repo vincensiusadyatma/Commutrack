@@ -3,6 +3,7 @@ import { GESER, LEBAR_KORIDOR_KM, MINI } from "./konstanta";
 import { koridor } from "@/lib/koridor";
 import { kunciLegenda, type Data } from "@/lib/data";
 import type { Rute } from "@/data/rute";
+import { KRL } from "@/lib/gerbong";
 import { jejak, kedepan, type Aktif, type Garis } from "@/lib/posisi";
 
 // Data GeoJSON turunan dari jadwal satu wilayah.
@@ -17,6 +18,18 @@ export const ruteDipilih = (k: Aktif, d: Data) => {
   });
   return { type: "FeatureCollection" as const, features: [f("lewat", jejak(k, s, rel, Infinity)), f("depan", kedepan(k, s, rel))] };
 };
+
+// Garis tengah peron dan gedung stasiun; gedung peta dasar di dekat garis ini diganti model stasiun (lihat gedung-3d).
+export const lahanStasiun = (peron: Peron[]) => ({
+  type: "MultiLineString" as const,
+  coordinates: peron.flatMap((p) => {
+    const kx = 111_320 * Math.cos((p.lat * Math.PI) / 180);
+    const [c, s] = [Math.cos(p.arah), Math.sin(p.arah)];
+    const titik = (x: number, y: number) => [p.lng + (x * c - y * s) / kx, p.lat + (x * s + y * c) / 111_320];
+    const garis = (setengah: number, y: number) => [titik(-setengah, y), titik(setengah, y)];
+    return [garis(82, 0), ...(p.modern ? [] : [p.besar ? garis(26, -17) : garis(9, -13)])];
+  }),
+});
 
 type Rantai = { rute: Rute; semua: string[]; garis: Garis };
 // Puluhan variasi rute menumpang rel yang sama. Tiap ruas diambil sekali per kelompok, lalu disambung jadi garis
@@ -64,8 +77,8 @@ function bangunGeo(d: Data) {
   const RUTE_GRUP = jalurWarna.map((x) => x.semua);
   const relUnik = (gaya?: string[]) => rantai(d, gaya ? semuaRute.filter((r) => gaya.includes(d.gayaRute(r.id))) : semuaRute, () => "").map((x) => x.garis);
   const SEMUA_REL = relUnik();
-  const KAWAT = relUnik(["krl", "mrt"]);
-  const REL_DATAR = relUnik(["krl", "prameks", "yia"]);
+  const KAWAT = relUnik([...KRL, "mrt"]);
+  const REL_DATAR = relUnik([...KRL, "prameks", "yia"]);
   const GARIS_REL = { type: "Feature" as const, properties: {}, geometry: { type: "MultiLineString" as const, coordinates: SEMUA_REL } };
 
   const titikKoridor = (g: Garis) => {
@@ -110,7 +123,8 @@ function bangunGeo(d: Data) {
       const kx = Math.cos((a[1] * Math.PI) / 180);
       const b = g.find((x) => Math.hypot((x[0] - a[0]) * kx, x[1] - a[1]) * 111_320 > 60) ?? g[g.length - 1];
       const besar = (ruteDiStasiun[s.kode]?.size ?? 0) > 1 || ujung.has(s.kode);
-      peronDi[s.kode] = { lng: a[0], lat: a[1], arah: Math.atan2(b[1] - a[1], (b[0] - a[0]) * kx), nama: s.nama, besar };
+      const gaya = d.gayaRute(r.id);
+      peronDi[s.kode] = { lng: a[0], lat: a[1], arah: Math.atan2(b[1] - a[1], (b[0] - a[0]) * kx), nama: s.nama, besar, modern: ["mrt", "jbdb", "lrtj"].includes(gaya), listrik: KRL.includes(gaya) };
     });
   }
   const PERON = Object.values(peronDi);

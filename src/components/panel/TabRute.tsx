@@ -1,5 +1,5 @@
 import { tx } from "@/lib/bahasa";
-import { FotoThumb, BadgeRute, IkonRute } from "../Detail";
+import { FotoThumb, IkonRute } from "../Detail";
 import { BARIS, KosongCari } from "./Umum";
 import { useData } from "@/lib/konteks";
 import type { GrupSistem } from "@/lib/data";
@@ -27,23 +27,21 @@ export default function TabRute({ q, sistem, setSistem, infoRute, onRute, perenc
     <>
       {!cari && perencana}
       <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="text-[17px] font-semibold text-teks">Commuter Line</h2>
+        <h2 className="text-[18px] font-semibold text-teks">{tx("Semua rute")}</h2>
         <span className="text-[13px] text-teks-redup">{daftarRute.length} {tx("rute")}</span>
       </div>
       <ChipSistem sistem={sistem} setSistem={setSistem} />
-      <ul className="divide-y divide-garis overflow-hidden rounded-2xl bg-kartu">
+      <ul className="-mx-2">
         {daftarRute.map((r) => (
           <li key={r.id} className="[contain-intrinsic-size:auto_6rem] [content-visibility:auto]">
             <button type="button" className={BARIS} onClick={() => onRute(r.id)}>
               <IkonRute rute={r} />
               <span className="min-w-0 flex-1">
-                <span className="block text-[16px] font-medium text-teks">
+                <span className="block text-[15px] font-medium leading-snug text-teks">
                   {r.dari} → {r.ke}
                 </span>
-                <span className="mt-0.5 block">
-                  <BadgeRute rute={r} />
-                </span>
-                <span className="mt-0.5 block text-[14px] text-teks-redup">{infoRute(r)}</span>
+                <span className="block text-[13px] text-teks-redup">{r.layanan}</span>
+                <span className="block text-[13px] tabular-nums text-teks-redup">{infoRute(r)}</span>
               </span>
               <FotoThumb kunci={r.foto} />
             </button>

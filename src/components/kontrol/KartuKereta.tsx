@@ -1,42 +1,27 @@
 import { tx } from "@/lib/bahasa";
 import type { InfoKereta } from "./keretaPilihan";
 import type { Pilihan } from "@/components/Peta";
-import type { CSSProperties, RefObject } from "react";
+import type { RefObject } from "react";
 
-// Kartu yang menempel di atas kereta terpilih, plus efek fokus.
-// Gradien biasa, bukan mask: mask selayar penuh memaksa satu lapisan gambar tambahan tiap frame.
-const REDUP_TEPI = "radial-gradient(circle calc(var(--r) + 170px) at var(--x) var(--y), transparent var(--r), color-mix(in srgb, var(--latar) 30%, transparent) calc(var(--r) + 170px))";
+// Kartu yang menempel di atas kereta terpilih. Titik (0, 0) wadahnya digeser ke kereta oleh loop animasi lewat transform,
+// jadi mengikuti kereta tidak memicu tata letak ulang.
 const formatJarak = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`);
 const hitungMundur = (menit: number) => {
   const s = Math.max(0, Math.round(menit * 60));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-type Props = { efekRef: RefObject<HTMLDivElement | null>; pilihan: Pilihan; terbang: boolean; info: InfoKereta };
+type Props = { kartuRef: RefObject<HTMLDivElement | null>; pilihan: Pilihan; info: InfoKereta };
 
-export default function KartuKereta({ efekRef, pilihan, terbang, info }: Props) {
+export default function KartuKereta({ kartuRef, pilihan, info }: Props) {
   const { kepala, asal, sisaKepala, warnaKepala, layananKepala, stasiunBerikut, sisaStasiun, tigaStasiun, tibaAkhir, susulan, progres } = info;
   return (
-      <div
-        ref={efekRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-hidden"
-        style={{ "--x": "50%", "--y": "50%", "--r": "90px", "--dekat": "1", "--hx": "50%", "--hy": "50%" } as CSSProperties}
-      >
-        {terbang && (
-          <div
-            className="absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none"
-            style={{ background: REDUP_TEPI, opacity: "var(--dekat)" }}
-          />
-        )}
-        <div
-          className="absolute w-px bg-teks/60 max-md:group-data-[lembar=separuh]/app:hidden max-md:group-data-[lembar=penuh]/app:hidden transition-opacity duration-300 motion-reduce:transition-none"
-          style={{ left: "var(--x)", top: "var(--hy)", height: "calc(var(--y) - var(--hy))", transform: "translateX(-50%)", opacity: "var(--dekat)" }}
-        />
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden max-md:group-data-[lembar=penuh]/app:hidden max-md:group-data-[lembar=separuh]/app:hidden">
+      <div ref={kartuRef} className="absolute left-0 top-0 will-change-transform" style={{ display: "none" }}>
+        <div className="absolute bottom-4 left-0 h-14 w-0.5 -translate-x-1/2 rounded-full bg-aksen" />
         <div
           role="status"
-          className="absolute w-64 max-md:group-data-[lembar=separuh]/app:hidden max-md:group-data-[lembar=penuh]/app:hidden -translate-x-1/2 -translate-y-full rounded-2xl bg-latar/95 px-3.5 py-2.5 text-[12px] shadow-lg ring-1 ring-garis transition-opacity duration-300 motion-reduce:transition-none max-md:w-52 max-md:px-3 max-md:py-2"
-          style={{ left: "var(--hx)", top: "var(--hy)", opacity: "var(--dekat)" }}
+          className="absolute bottom-[4.5rem] left-0 w-64 -translate-x-1/2 rounded-2xl bg-latar px-3.5 py-2.5 text-[12px] shadow-[0_10px_30px_-10px_rgb(60_36_8/0.5)] max-md:w-52 max-md:px-3 max-md:py-2"
         >
           <div className="flex items-baseline justify-between gap-2">
             <span className="truncate text-[12px] font-medium text-teks-redup">
@@ -100,5 +85,6 @@ export default function KartuKereta({ efekRef, pilihan, terbang, info }: Props) 
           )}
         </div>
       </div>
+    </div>
   );
 }

@@ -16,7 +16,6 @@ export type Aktif = {
   sisaM: number;
   berangkat: number;
   pintu: number;
-  gas: number;
 };
 
 const BERHENTI_MENIT = 1;
@@ -158,7 +157,6 @@ export function posisi(t: Trip, stasiun: Stasiun[], now: number, rel?: Garis[]):
           sisaM: 0,
           berangkat: m[i] - n,
           pintu: jepit((henti[i] - (m[i] - n) - 0.06) / 0.04) * jepit((m[i] - n - 0.12) / 0.04),
-          gas: 0.15,
         };
       }
       const tiba = m[i + 1] - henti[i + 1];
@@ -173,7 +171,6 @@ export function posisi(t: Trip, stasiun: Stasiun[], now: number, rel?: Garis[]):
           sisaM: (1 - p) * panjang,
           berangkat: 0,
           pintu: 0,
-          gas: w < AKSELERASI ? 1 : w > 1 - AKSELERASI ? 0.05 : 0.35,
           no: t.no,
           rute: t.rute,
           tujuan: t.tujuan,
@@ -206,7 +203,8 @@ export const jejak = (k: Aktif, stasiun: Stasiun[], rel?: Garis[], panjang = 150
     tambah(g.slice(0, titikPada(g, k.maju).sebelum + 1).reverse());
   }
   for (let i = (k.berhenti ? k.ke : k.ke - 1) - 1; i >= 0 && tempuh < panjang; i--) tambah([...segmen(k, stasiun, rel, i)].reverse().slice(1));
-  if (j.length < 2) {
+  // belum bergerak dari stasiun awal: rangkaian diluruskan ke belakang, bukan bertumpuk di satu titik
+  if (!tempuh) {
     const [, b] = segmen(k, stasiun, rel, 0);
     j.push([2 * k.lng - b[0], 2 * k.lat - b[1]]);
   }

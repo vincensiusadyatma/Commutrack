@@ -12,7 +12,7 @@ export default function LayarMuat({ teks = "Memuat halaman…", tampil = true, c
   useBahasa();
   const idWarna = useId();
   return (
-    <div role="status" className={`fixed inset-0 z-[100] flex-col items-center justify-center gap-6 bg-latar px-5 transition-[opacity,display] transition-discrete duration-500 motion-reduce:transition-none ${tampil ? "flex" : "pointer-events-none hidden opacity-0"} ${className}`}>
+    <div role="status" className={`layar-muat fixed inset-0 z-[100] flex-col items-center justify-center gap-6 bg-latar px-5 transition-[opacity,display] transition-discrete duration-500 motion-reduce:transition-none ${tampil ? "flex" : "pointer-events-none hidden opacity-0"} ${className}`}>
       <div aria-hidden="true" className="relative h-36 w-full max-w-sm overflow-hidden [mask-image:linear-gradient(to_right,transparent,#000_18%,#000_82%,transparent)]">
         <div className="absolute left-1/2 top-2 h-24 w-24 -translate-x-1/2 rounded-full bg-gradient-to-b from-amber-400/50 to-rose-500/10" />
         <div className="muat-geser absolute bottom-9 left-0 flex w-max text-garis">

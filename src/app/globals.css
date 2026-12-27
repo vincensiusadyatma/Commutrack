@@ -1,52 +1,88 @@
 @import "tailwindcss";
 
+/* Netral hangat dengan oranye sebagai warna utama, tanpa biru dan ungu. --kepala: kepala panel dan halaman depan;
+   --papan: papan keberangkatan, cokelat gelap bertulisan kuning di kedua tema seperti papan di peron. */
 :root {
   color-scheme: light;
-  --background: #ffffff;
-  --foreground: #171717;
   --latar: #ffffff;
-  --kartu: #f4f4f5;
-  --hover: rgb(228 228 231 / 0.6);
-  --garis: #e4e4e7;
-  --teks: #18181b;
-  --teks-redup: #52525b;
-  --aksen: #d97706;
-  --aksen-teks: #b45309;
+  --kartu: #fff4e0;
+  --hover: rgb(245 138 7 / 0.1);
+  --garis: #f0dcba;
+  --teks: #241707;
+  --teks-redup: #6b563a;
+  --aksen: #f58a07;
+  --aksen-teks: #a34700;
+  --kepala: #ffb02e;
+  --kepala-teks: #241707;
+  --kepala-redup: #54380a;
+  --papan: #2b1a07;
+  --papan-garis: #4b3113;
+  --papan-redup: #dcbf97;
+  --papan-lampu: #ffb940;
 }
 
 :root[data-tema="gelap"] {
   color-scheme: dark;
-  --background: #18181b;
-  --foreground: #fafafa;
-  --latar: #18181b;
-  --kartu: #27272a;
-  --hover: rgb(63 63 70 / 0.6);
-  --garis: #3f3f46;
-  --teks: #fafafa;
-  --teks-redup: #a1a1aa;
-  --aksen: #f59e0b;
-  --aksen-teks: #fbbf24;
+  --latar: #1a140c;
+  --kartu: #2b2115;
+  --hover: rgb(255 176 80 / 0.12);
+  --garis: #46361f;
+  --teks: #fff6e8;
+  --teks-redup: #cdb898;
+  --aksen: #ff9d1f;
+  --aksen-teks: #ffbe5c;
+  --kepala: #3f2809;
+  --kepala-teks: #ffe3b8;
+  --kepala-redup: #e3bd85;
+  --papan: #100b05;
+  --papan-garis: #38280f;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-tema]) {
     color-scheme: dark;
-    --background: #18181b;
-    --foreground: #fafafa;
+    --latar: #1a140c;
+    --kartu: #2b2115;
+    --hover: rgb(255 176 80 / 0.12);
+    --garis: #46361f;
+    --teks: #fff6e8;
+    --teks-redup: #cdb898;
+    --aksen: #ff9d1f;
+    --aksen-teks: #ffbe5c;
+    --kepala: #3f2809;
+    --kepala-teks: #ffe3b8;
+    --kepala-redup: #e3bd85;
+    --papan: #100b05;
+    --papan-garis: #38280f;
+  }
+}
+
+/* layar muat memakai warna aslinya */
+.layar-muat {
+  --latar: #ffffff;
+  --garis: #e4e4e7;
+  --teks: #18181b;
+  --teks-redup: #52525b;
+  --aksen: #d97706;
+}
+:root[data-tema="gelap"] .layar-muat {
+  --latar: #18181b;
+  --garis: #3f3f46;
+  --teks: #fafafa;
+  --teks-redup: #a1a1aa;
+  --aksen: #f59e0b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema]) .layar-muat {
     --latar: #18181b;
-    --kartu: #27272a;
-    --hover: rgb(63 63 70 / 0.6);
     --garis: #3f3f46;
     --teks: #fafafa;
     --teks-redup: #a1a1aa;
     --aksen: #f59e0b;
-    --aksen-teks: #fbbf24;
   }
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --color-latar: var(--latar);
   --color-kartu: var(--kartu);
   --color-hover: var(--hover);
@@ -55,12 +91,20 @@
   --color-teks-redup: var(--teks-redup);
   --color-aksen: var(--aksen);
   --color-aksen-teks: var(--aksen-teks);
+  --color-kepala: var(--kepala);
+  --color-kepala-teks: var(--kepala-teks);
+  --color-kepala-redup: var(--kepala-redup);
+  --color-papan: var(--papan);
+  --color-papan-garis: var(--papan-garis);
+  --color-papan-redup: var(--papan-redup);
+  --color-papan-lampu: var(--papan-lampu);
   --font-sans: var(--font-figtree);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--latar);
+  color: var(--teks);
+  caret-color: var(--aksen);
   font-family: var(--font-figtree), system-ui, sans-serif;
 }
 
@@ -71,6 +115,22 @@ body {
 .panel-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--garis) transparent;
+}
+
+/* deretan tombol yang digeser mendatar */
+.tanpa-gulir {
+  scrollbar-width: none;
+}
+.tanpa-gulir::-webkit-scrollbar {
+  display: none;
+}
+
+/* HP: lembar bawah menutupi tepi bawah peta dan tombol berdiri di kanan, jadi keterangan sumber peta digeser */
+@media (max-width: 767px) {
+  .peta .maplibregl-ctrl-bottom-right {
+    bottom: 1.5rem;
+    right: 4.25rem;
+  }
 }
 
 @keyframes masuk {
@@ -160,13 +220,77 @@ body {
   animation: muat-titik 0.9s ease-in-out infinite;
 }
 
+/* layar persiapan 3D (LayarBangun): kereta dalam CSS 3D; bagian yang belum terpasang tampak samar di posisi terurai */
+.bangun-kertas {
+  background-image:
+    linear-gradient(rgb(255 185 64 / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 185 64 / 0.06) 1px, transparent 1px);
+  background-position: center;
+  background-size: 28px 28px;
+}
+.bangun-putar,
+.bangun-bagian {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-style: preserve-3d;
+}
+@keyframes bangun-putar {
+  to {
+    transform: rotateX(-24deg) rotateY(322deg);
+  }
+}
+.bangun-putar {
+  left: 50%;
+  top: 46%;
+  transform: rotateX(-24deg) rotateY(-38deg);
+  animation: bangun-putar 20s linear infinite;
+}
+.bangun-bagian {
+  transition: transform 0.9s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.bangun-bagian > svg {
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.bangun-bagian[data-samar="true"] > svg {
+  opacity: 0.28;
+}
+.bangun-bagian[data-jadi="true"] > svg {
+  opacity: 1;
+}
+/* bidang pemindai yang menyapu sepanjang gerbong */
+@keyframes bangun-pindai {
+  to {
+    transform: translateX(calc(140 * var(--u))) rotateY(90deg);
+  }
+}
+.bangun-pindai {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(76 * var(--u));
+  height: calc(84 * var(--u));
+  margin: calc(-42 * var(--u)) 0 0 calc(-38 * var(--u));
+  border: 1px solid rgb(255 185 64 / 0.7);
+  background: linear-gradient(to top, rgb(255 185 64 / 0.32), rgb(255 185 64 / 0.04));
+  transform: translateX(calc(-140 * var(--u))) rotateY(90deg);
+  animation: bangun-pindai 2.8s ease-in-out infinite alternate;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .muat-tampil,
   .muat-geser,
   .muat-bantalan,
   .muat-goyang,
-  .muat-titik {
+  .muat-titik,
+  .bangun-putar,
+  .bangun-pindai {
     animation: none;
+  }
+  .bangun-bagian,
+  .bangun-bagian > svg {
+    transition: none;
   }
 }
 

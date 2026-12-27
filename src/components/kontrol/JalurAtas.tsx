@@ -9,7 +9,7 @@ export default function JalurAtas({ info }: { info: InfoKereta }) {
       <div
         role="img"
         aria-label={tx("Posisi kereta: {0} {1}, {2} stasiun lagi ke {3}", { 0: kepala.berhenti ? tx("berhenti di") : tx("menuju"), 1: kepala.berikutnya, 2: sisaStasiun, 3: urutKepala[urutKepala.length - 1].nama })}
-        className="pointer-events-none absolute left-1/2 top-3 w-[min(30rem,calc(100%-7.5rem))] -translate-x-1/2 rounded-2xl bg-latar/95 px-4 pb-2 pt-3 shadow-lg ring-1 ring-garis md:top-4"
+        className="pointer-events-none absolute left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] w-[min(30rem,calc(100%-1.5rem))] -translate-x-1/2 rounded-2xl bg-latar px-4 pb-2 pt-3 shadow-[0_8px_28px_-8px_rgb(60_36_8/0.45)] md:top-4 md:w-[min(30rem,calc(100%-12rem))]"
       >
         <div className="relative mx-1 h-4">
           <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-garis" />

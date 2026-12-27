@@ -1,10 +1,18 @@
 import * as THREE from "three";
-import { BAHAN, kilap } from "./rakit";
+import { BAHAN, keWarna, kilap } from "./rakit";
+import { PROFIL } from "./profil";
 
 // Isi gerbong di balik kaca: bukan geometri, tapi dihitung per piksel dengan menembakkan sinar pandang ke ruang kotak
 // (interior mapping). Bangku, tiang, gantungan tangan, layar, dan penumpang (elipsoid) punya kedalaman dan bayangan
 // sendiri tanpa tambahan segitiga; biayanya hanya di piksel kaca.
 export const HEMAT = { value: 0 }; // 1: isi gerbong diganti warna rata-rata
+// Bangku tiap tipe kereta, urut sesuai PROFIL: warna kain, dan 1 bila menghadap ke depan.
+const KURSI = {
+  value: Object.values(PROFIL).map(({ kursi: [warna, lintang] }) => {
+    const { r, g, b } = keWarna(warna);
+    return new THREE.Vector4(r, g, b, +lintang);
+  }),
+};
 
 // Bagian bawah badan lebih teduh: langit tertutup badan sendiri dan tanah.
 export const OKLUSI_KERETA = "mix(0.62, 1.0, smoothstep(0.6, 2.1, vObj.z))";
@@ -13,6 +21,7 @@ const UMUM = `
 varying vec3 vArah;
 flat varying vec3 vGerbong; // nomor gerbong, jarak antarpintu (negatif: ada pintu di tengah), kode tipe
 uniform float hemat;
+uniform vec4 kursi[${KURSI.value.length}];
 // benda terdekat sejauh ini: jarak, normal, warna, dan seberapa ia menyala sendiri
 float tH;
 vec3 nH;
@@ -69,9 +78,9 @@ vec3 luar(vec3 d) {
 }
 vec3 isiGerbong(vec3 o, vec3 d, float px) {
   float s = sign(o.y);
-  bool lintang = vGerbong.z > 0.5 && vGerbong.z < 2.5; // Prameks dan kereta bandara: bangku menghadap ke depan
-  vec3 kain = vGerbong.z < 0.5 ? vec3(0.06, 0.2, 0.4) : vGerbong.z < 1.5 ? vec3(0.08, 0.25, 0.2) : vGerbong.z < 2.5 ? vec3(0.09, 0.12, 0.3)
-    : vGerbong.z < 3.5 ? vec3(0.03, 0.2, 0.55) : vGerbong.z < 4.5 ? vec3(0.45, 0.06, 0.07) : vec3(0.34, 0.36, 0.4);
+  vec4 bangku = kursi[int(vGerbong.z + 0.5)];
+  bool lintang = bangku.a > 0.5;
+  vec3 kain = bangku.rgb;
   vec3 logam = vec3(0.66, 0.68, 0.7);
 
   // kotak ruangan: dinding seberang, lantai/langit-langit, ujung gerbong
@@ -95,7 +104,7 @@ vec3 isiGerbong(vec3 o, vec3 d, float px) {
     bidang(tH, vec3(0.0, 0.0, 1.0), w, 0.0);
   } else if (tH == tz) {
     bool lampu = abs(abs(h.y) - 0.52) < 0.07;
-    bidang(tH, vec3(0.0, 0.0, -1.0), lampu ? vec3(2.6, 2.5, 2.3) : abs(h.y) < 0.2 ? vec3(0.4) : vec3(0.76), float(lampu));
+    bidang(tH, vec3(0.0, 0.0, -1.0), lampu ? mix(vec3(0.92), vec3(2.6, 2.5, 2.3), malam) : abs(h.y) < 0.2 ? vec3(0.4) : vec3(0.76), float(lampu));
   } else if (tH == ty) {
     // dinding seberang: daun pintu, jendela di antaranya, layar di atas pintu, poster di atas jendela
     float u = dp - 0.95;
@@ -216,7 +225,7 @@ ${UMUM}
 vec3 isiKokpit(vec3 o, vec3 d) {
   float tx = max(0.0, ((d.x > 0.0 ? 10.2 : 7.75) - o.x) / d.x);
   float ty = max(0.0, (sign(d.y) * 1.34 - o.y) / d.y);
-  float tz = max(0.0, ((d.z > 0.0 ? 3.25 : 1.15) - o.z) / d.z);
+  float tz = max(0.0, ((d.z > 0.0 ? 3.5 : 1.15) - o.z) / d.z);
   tH = min(tx, min(ty, tz));
   vec3 h = o + d * tH;
   if (tH == tx && d.x < 0.0) {
@@ -274,6 +283,7 @@ export const PINTU = (m: THREE.Material) => {
     const isi = m === B.kabin ? KOKPIT : m === B.kaca || m === B.ruang ? GERBONG : "";
     x.onBeforeCompile = (sh) => {
       sh.uniforms.hemat = HEMAT;
+      sh.uniforms.kursi = KURSI;
       sh.vertexShader = sh.vertexShader
         .replace(
           "#include <common>",

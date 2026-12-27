@@ -1,16 +1,53 @@
 import * as THREE from "three";
-import { XE, kilap, Rakit, urut } from "./rakit";
+import { ANISOTROPI, XE, kilap, Rakit, urut, type Cat } from "./rakit";
 import { OKLUSI_KERETA } from "./interior";
 import type { Profil } from "./profil";
+import { GPU_LEMAH } from "@/lib/peta/mutu";
 
 // Muka kabin, sisi badan, logo, dan papan LED dilukis di kanvas lalu ditempel di atas badan kereta.
 // Kaca dan pintu dilubangi, jadi isi gerbong di belakangnya tetap terlihat.
-// Ukurannya cukup untuk ±1 titik per piksel di zoom terdekat; lebih besar hanya memakan memori GPU.
+// Ukuran dasar (skala 1) cukup untuk ±1 titik per piksel di peta HP; layar besar memakai skala 2 bila GPU-nya kuat,
+// penampil model lebih besar lagi.
+export const SKALA_PETA = !GPU_LEMAH && Math.max(window.innerWidth, window.innerHeight) > 1000 ? 2 : 1;
 const L = 256;
 const T_MUKA = 256;
 const T_PITA = 48; // pita bawah: kiri logo samping, kanan LED samping
 const T = T_MUKA + T_PITA;
 type Kanvas = CanvasRenderingContext2D;
+export type Titik = [number, number, number?, number?]; // x, y, lalu titik kendali bila ruas menuju titik ini melengkung
+
+const kanvas = (lebar: number, tinggi: number, baca = false) => {
+  const c = document.createElement("canvas");
+  c.width = lebar;
+  c.height = tinggi;
+  return c.getContext("2d", { willReadFrequently: baca })!;
+};
+const tekstur = (g: Kanvas, warna = false) => {
+  const t = new THREE.CanvasTexture(g.canvas);
+  if (warna) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = ANISOTROPI;
+  return t;
+};
+const kotak = (c: Kanvas, warna: string, x0: number, x1: number, y0: number, y1: number, r = 0) => {
+  c.fillStyle = warna;
+  c.beginPath();
+  c.roundRect(x0, y0, x1 - x0, y1 - y0, r);
+  c.fill();
+};
+const lubangi = (c: Kanvas, x0: number, x1: number, y0: number, y1: number, r = 0) => {
+  c.globalCompositeOperation = "destination-out";
+  kotak(c, "#000", x0, x1, y0, y1, r);
+  c.globalCompositeOperation = "source-over";
+};
+const bidang = (c: Kanvas, warna: string, titik: Titik[], cermin = 1) => {
+  c.fillStyle = warna;
+  c.beginPath();
+  for (const [x, y, cx, cy] of titik) {
+    if (cx === undefined || cy === undefined) c.lineTo(cermin * x, y);
+    else c.quadraticCurveTo(cermin * cx, cy, cermin * x, y);
+  }
+  c.fill();
+};
 
 export const uvMuka = (p: Profil, y: number, z: number): [number, number] => [
   (y / (p.lebar / 2) + 1) / 2,
@@ -23,15 +60,11 @@ export const RASIO_PITA = T_PITA / (L / 2);
 
 // Satuan meter: y ke kanan bagi yang melihat dari depan, z ke atas dari rel. g = warna, n = bagian yang menyala.
 function kuas(p: Profil, g: Kanvas, n: Kanvas, ekor: boolean) {
-  const sy = L / p.lebar;
-  const sz = T_MUKA / (p.puncak - p.bawah);
-  for (const c of [g, n]) c.setTransform(sy, 0, 0, -sz, L / 2, p.puncak * sz);
-  const isi = (warna: string, y: number, z0: number, z1: number, r = 0) => {
-    g.fillStyle = warna;
-    g.beginPath();
-    g.roundRect(-y, z0, 2 * y, z1 - z0, r);
-    g.fill();
-  };
+  const skala = g.canvas.width / L;
+  const sy = (skala * L) / p.lebar;
+  const sz = (skala * T_MUKA) / (p.puncak - p.bawah);
+  for (const c of [g, n]) c.setTransform(sy, 0, 0, -sz, (skala * L) / 2, p.puncak * sz);
+  const isi = (warna: string, y: number, z0: number, z1: number, r = 0) => kotak(g, warna, -y, y, z0, z1, r);
   const garis = (warna: string, tebal: number, a: [number, number], kendali: [number, number], b: [number, number]) => {
     g.strokeStyle = warna;
     g.lineWidth = tebal;
@@ -42,11 +75,11 @@ function kuas(p: Profil, g: Kanvas, n: Kanvas, ekor: boolean) {
     g.stroke();
   };
   // Huruf digambar dalam piksel: ukuran huruf pecahan meter tidak dirender rapi oleh peramban.
-  const teks = (isiTeks: string, y: number, z: number, tinggi: number, warna: string, nyala = false) => {
+  const teks = (isiTeks: string, y: number, z: number, tinggi: number, warna: string, nyala = false, miring = true) => {
     for (const c of nyala ? [g, n] : [g]) {
       c.save();
       c.setTransform(1, 0, 0, 1, (y + p.lebar / 2) * sy, (p.puncak - z) * sz);
-      c.font = `italic 900 ${Math.round(tinggi * sz)}px Arial, sans-serif`;
+      c.font = `${miring ? "italic 900" : "700"} ${Math.round(tinggi * sz)}px Arial, sans-serif`;
       c.textAlign = "center";
       c.textBaseline = "middle";
       c.fillStyle = warna;
@@ -54,10 +87,13 @@ function kuas(p: Profil, g: Kanvas, n: Kanvas, ekor: boolean) {
       c.restore();
     }
   };
+  const sapu = (y0: number, z: number, y1: number) => garis("#0b0c0e", 0.022, [y0, z], [y0 + (y1 - y0) * 0.4, z + 0.1], [y1, z + 0.42]);
   return {
     isi,
+    kotak: (warna: string, y0: number, y1: number, z0: number, z1: number, r = 0) => kotak(g, warna, y0, y1, z0, z1, r),
+    lubang: (y0: number, y1: number, z0: number, z1: number, r = 0) => lubangi(g, y0, y1, z0, z1, r),
     // Bidang tertutup dan simetris: separuh kanan dari tengah atas ke tengah bawah, [y, z, kendali y, kendali z].
-    bentuk(warna: string, p: [number, number, number?, number?][]) {
+    bentuk(warna: string, p: Titik[]) {
       const ruas = (y: number, z: number, cy?: number, cz?: number) => (cy === undefined || cz === undefined ? g.lineTo(y, z) : g.quadraticCurveTo(cy, cz, y, z));
       g.fillStyle = warna;
       g.beginPath();
@@ -72,105 +108,131 @@ function kuas(p: Profil, g: Kanvas, n: Kanvas, ekor: boolean) {
     garis,
     teks,
     // bidang yang dicerminkan kiri-kanan
-    poli(warna: string, titik: [number, number][]) {
-      g.fillStyle = warna;
-      for (const s of [-1, 1]) {
-        g.beginPath();
-        for (const [y, z] of titik) g.lineTo(s * y, z);
-        g.fill();
+    poli(warna: string, titik: Titik[]) {
+      for (const s of [-1, 1]) bidang(g, warna, titik, s);
+    },
+    kaca: (y: number, z0: number, z1: number, r: number) => lubangi(g, -y, y, z0, z1, r),
+    // Kawat pelindung kaca: anyaman miring di dalam kotak.
+    kisi(y0: number, y1: number, z0: number, z1: number, jarak: number, warna: string) {
+      g.save();
+      g.beginPath();
+      g.rect(y0, z0, y1 - y0, z1 - z0);
+      g.clip();
+      g.strokeStyle = warna;
+      g.lineWidth = 0.009;
+      g.beginPath();
+      for (let y = y0 - (z1 - z0); y < y1; y += jarak) {
+        g.moveTo(y, z0);
+        g.lineTo(y + (z1 - z0), z1);
+        g.moveTo(y, z1);
+        g.lineTo(y + (z1 - z0), z0);
       }
+      g.stroke();
+      g.restore();
     },
-    kaca(y: number, z0: number, z1: number, r: number) {
-      g.globalCompositeOperation = "destination-out";
-      isi("#000", y, z0, z1, r);
-      g.globalCompositeOperation = "source-over";
-    },
-    // Sepasang lampu bulat; jenis menentukan menyala di depan atau di belakang rangkaian.
+    // Sepasang lampu bulat; jenis menentukan menyala di depan atau di belakang rangkaian. Nyalanya hanya di kanvas n,
+    // yang di shader dikalikan dengan malam: siang hari yang terlihat cuma lensanya.
     lampu(jenis: "utama" | "ekor", y: number, z: number, r: number) {
-      const hidup = (jenis === "ekor") === ekor;
-      const warna = jenis === "ekor" ? (hidup ? "#ff2a18" : "#5c1212") : hidup ? "#fff6de" : "#c9ccd0";
-      const bulat = (c: Kanvas, w: string, jari: number) => {
-        c.fillStyle = w;
-        for (const s of [-1, 1]) {
+      const merah = jenis === "ekor";
+      for (const s of [-1, 1]) {
+        const bulat = (c: Kanvas, isiWarna: string | CanvasGradient, jari: number) => {
+          c.fillStyle = isiWarna;
           c.beginPath();
           c.arc(s * y, z, jari, 0, 2 * Math.PI);
           c.fill();
-        }
-      };
-      bulat(g, "#15171a", r * 1.3);
-      bulat(g, warna, r);
-      if (hidup) bulat(n, warna, r);
+        };
+        bulat(g, "#101215", r * 1.32);
+        bulat(g, "#c3c9ce", r * 1.18);
+        bulat(g, "#2a2e33", r * 1.04);
+        const lensa = g.createRadialGradient(s * y - r * 0.25, z + r * 0.3, r * 0.05, s * y, z, r);
+        for (const [i, w] of (merah ? ["#e8695c", "#a3231a", "#4f0f0b"] : ["#ffffff", "#c4cdd5", "#6e7881"]).entries()) lensa.addColorStop(i / 2, w);
+        bulat(g, lensa, r * 0.94);
+        if (merah === ekor) bulat(n, merah ? "#ff2412" : "#fff0cc", r * 0.94);
+      }
     },
-    led(isiTeks: string, y: number, z0: number, z1: number) {
+    // Sepasang lampu LED berbentuk bidang.
+    sorot(jenis: "utama" | "ekor", titik: Titik[]) {
+      for (const s of [-1, 1]) {
+        bidang(g, jenis === "ekor" ? "#a3231a" : "#e4ebf1", titik, s);
+        if ((jenis === "ekor") === ekor) bidang(n, jenis === "ekor" ? "#ff2412" : "#eef5ff", titik, s);
+      }
+    },
+    led(isiTeks: string, y: number, z0: number, z1: number, warna = "#ff8a1c") {
       isi("#050506", y, z0, z1, 0.03);
-      teks(isiTeks, 0, (z0 + z1) / 2, (z1 - z0) * 0.72, "#ff8a1c", true);
+      teks(isiTeks, 0, (z0 + z1) / 2, (z1 - z0) * 0.72, warna, true, false);
     },
+    // satu penyapu dari poros y0 ke ujung y1, dan sepasang yang simetris
+    sapu,
     wiper(y: number, z: number) {
-      for (const s of [-1, 1]) garis("#0b0c0e", 0.022, [s * y * 0.25, z], [s * y * 0.5, z + 0.1], [s * y * 0.75, z + 0.42]);
+      for (const s of [-1, 1]) sapu(s * y * 0.25, z, s * y * 0.75);
     },
   };
 }
 export type Kuas = ReturnType<typeof kuas>;
 
-const cache = new Map<string, THREE.MeshStandardMaterial>();
-const poles = (m: THREE.MeshStandardMaterial) => {
-  m.onBeforeCompile = (sh) => kilap(sh, OKLUSI_KERETA);
+const cache = new Map<string, THREE.MeshPhysicalMaterial>();
+// Penampil model melepas tekstur besarnya saat berganti tipe atau ditutup.
+export function buangBahan(skala: number) {
+  for (const [kunci, m] of cache) {
+    if (!kunci.endsWith(`|${skala}`)) continue;
+    for (const t of new Set([m.map, m.emissiveMap, m.normalMap, m.roughnessMap])) t?.dispose();
+    m.dispose();
+    cache.delete(kunci);
+  }
+}
+const bahan = (kunci: string, buat: () => THREE.MeshPhysicalMaterialParameters) => {
+  let m = cache.get(kunci);
+  if (m) return m;
+  // transparent + polygonOffset: menempel rapat di badan tanpa berebut kedalaman
+  m = new THREE.MeshPhysicalMaterial({ transparent: true, depthWrite: false, polygonOffset: true, ...buat() });
+  m.onBeforeCompile = (sh) => {
+    kilap(sh, OKLUSI_KERETA);
+    // papan LED tetap terbaca redup di siang hari; lampu depan dan belakang baru menyala saat gelap
+    sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 0.06 + 0.94 * malam;");
+  };
   m.customProgramCacheKey = () => "stiker";
+  cache.set(kunci, m);
   return m;
 };
-export function bahanStiker(p: Profil, ekor: boolean, warna: string, kunci: string) {
-  let mat = cache.get(kunci);
-  if (mat) return mat;
-  const [g, n] = [0, 1].map(() => {
-    const c = document.createElement("canvas");
-    c.width = L;
-    c.height = T;
-    return c.getContext("2d")!;
-  });
-  n.fillRect(0, 0, L, T);
-  p.lukis(kuas(p, g, n, ekor), warna);
 
-  const tengah = T_MUKA + T_PITA / 2;
-  for (const c of [g, n]) {
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-  }
-  g.clearRect(0, T_MUKA, L, T_PITA);
-  g.font = "italic 900 22px Arial, sans-serif";
-  g.fillStyle = p.logo.warna;
-  g.fillText(p.logo.teks, L / 4, tengah, L / 2 - 6);
-  g.fillStyle = "#050506";
-  g.fillRect(L / 2, T_MUKA, L / 2, T_PITA);
-  for (const c of [g, n]) {
-    c.font = "700 23px Arial, sans-serif";
-    c.fillStyle = "#ff8a1c";
-    c.fillText(p.logo.led, (L * 3) / 4, tengah, L / 2 - 10);
-  }
+export const bahanStiker = (p: Profil, ekor: boolean, tipe: string, skala: number) =>
+  bahan(`${tipe}|${ekor}|${skala}`, () => {
+    const l = L * skala;
+    const [g, n] = [kanvas(l, T * skala), kanvas(l, T * skala)];
+    n.fillRect(0, 0, l, T * skala);
+    p.lukis(kuas(p, g, n, ekor));
 
-  const [map, emissiveMap] = [g, n].map((c) => {
-    const t = new THREE.CanvasTexture(c.canvas);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    return t;
+    const [atas, tinggi] = [T_MUKA * skala, T_PITA * skala];
+    const tengah = atas + tinggi / 2;
+    for (const c of [g, n]) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+    }
+    g.clearRect(0, atas, l, tinggi);
+    g.font = `italic 900 ${22 * skala}px Arial, sans-serif`;
+    g.fillStyle = p.logo.warna;
+    g.fillText(p.logo.teks, l / 4, tengah, l / 2 - 6 * skala);
+    g.fillStyle = "#050506";
+    g.fillRect(l / 2, atas, l / 2, tinggi);
+    for (const c of [g, n]) {
+      c.font = `700 ${23 * skala}px Arial, sans-serif`;
+      c.fillStyle = "#ff8a1c";
+      c.fillText(p.logo.led, (l * 3) / 4, tengah, l / 2 - 10 * skala);
+    }
+    return {
+      map: tekstur(g, true),
+      emissiveMap: tekstur(n, true),
+      emissive: "#ffffff",
+      emissiveIntensity: 2,
+      metalness: 0,
+      roughness: 0.42,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.09,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    };
   });
-  mat = poles(new THREE.MeshStandardMaterial({
-    map,
-    emissiveMap,
-    emissive: "#ffffff",
-    emissiveIntensity: 1.6,
-    metalness: 0.15,
-    roughness: 0.28,
-    transparent: true,
-    depthWrite: false,
-    // menempel rapat di badan tanpa berebut kedalaman
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-  }));
-  cache.set(kunci, mat);
-  return mat;
-}
 
 // ---- sisi badan: baris 0 = gerbong tengah, baris 1 = gerbong berkabin; di bawahnya atap tanpa dan dengan pantograf
 const L_SISI = 1024;
@@ -186,171 +248,232 @@ export const uvAtap = (p: Profil, panto: boolean, x: number, y: number): [number
   1 - (2 * T_SISI + (+panto + 0.5 - (0.96 * y) / p.lebar) * T_ATAP) / T_SEMUA,
 ];
 
+// Tiga kanvas dengan letak yang sama: warna, sifat bahan (merah = lapis bening, hijau = kasar, biru = logam), dan
+// tinggi permukaan (abu-abu 128 = rata) yang dijadikan peta normal.
+type Lapisan = { g: Kanvas; o: Kanvas; t: Kanvas };
+const SIFAT = { baja: "#2a55d6", cat: "#ff6a00", karet: "#00c800", atap: "#00b428" };
+const sifatDari = ([jenis]: Cat) => (jenis === "baja" ? SIFAT.baja : SIFAT.cat);
+
+const kuasSisi = ({ g, o }: Lapisan) => ({
+  poli(warna: string, titik: Titik[]) {
+    bidang(g, warna, titik);
+    bidang(o, SIFAT.cat, titik);
+  },
+});
+export type KuasSisi = ReturnType<typeof kuasSisi>;
+
+// Satu baris atlas: koordinat x dalam meter di sepanjang gerbong, tegak dalam meter dari `asal` (naik), dibatasi ke barisnya.
+const diBaris = (l: Lapisan, atas: number, tinggi: number, asal: number, sTegak: number, lukis: () => void) => {
+  const semua = [l.g, l.o, l.t];
+  for (const c of semua) {
+    const s = c.canvas.width / L_SISI;
+    c.save();
+    c.setTransform(s, 0, 0, s, 0, 0);
+    c.beginPath();
+    c.rect(0, atas, L_SISI, tinggi);
+    c.clip();
+    c.transform(L_SISI / (2 * XE), 0, 0, -sTegak, L_SISI / 2, asal);
+  }
+  lukis();
+  for (const c of semua) c.restore();
+};
+
 // Atap: sambungan pelat, alur, jelaga pantograf, dan teduh di sekeliling alat atap (letaknya dari geometri alat itu).
-function lukisAtap(g: Kanvas, p: Profil, panto: boolean, warna: string) {
-  const sx = L_SISI / (2 * XE);
+function lukisAtap(l: Lapisan, p: Profil, panto: boolean) {
+  const { g, o, t } = l;
   const sy = (T_ATAP * 0.96) / p.lebar;
   const y0 = 2 * T_SISI + (+panto + 0.5) * T_ATAP;
-  g.save();
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.beginPath();
-  g.rect(0, y0 - T_ATAP / 2, L_SISI, T_ATAP);
-  g.clip();
-  g.setTransform(sx, 0, 0, -sy, L_SISI / 2, y0);
-  const kotak = (w: string, x: number, y: number, l: number, t: number) => {
-    g.fillStyle = w;
-    g.fillRect(x, y, l, t);
-  };
-  const hw = p.lebar / 2;
-  kotak(p.sisi(0, p.puncak - 0.01, Infinity, warna)[1], -XE, -hw - 0.1, 2 * XE, 2 * hw + 0.2);
-  const debu = g.createLinearGradient(0, -hw, 0, hw);
-  debu.addColorStop(0, "rgba(255,255,255,0.16)");
-  debu.addColorStop(0.5, "rgba(38,34,30,0.3)");
-  debu.addColorStop(1, "rgba(255,255,255,0.16)");
-  g.fillStyle = debu;
-  g.fillRect(-XE, -hw - 0.1, 2 * XE, 2 * hw + 0.2);
-  for (let x = -XE + 1.25; x < XE; x += 1.25) {
-    kotak("rgba(12,14,18,0.4)", x, -hw, 0.03, 2 * hw);
-    kotak("rgba(255,255,255,0.25)", x + 0.03, -hw, 0.03, 2 * hw);
-  }
-  for (const y of [-0.82, -0.58, -0.3, 0.3, 0.58, 0.82]) {
-    kotak("rgba(12,14,18,0.3)", -XE, y * hw, 2 * XE, 0.045);
-    kotak("rgba(255,255,255,0.2)", -XE, y * hw + 0.045, 2 * XE, 0.045);
-  }
-  const alat = new Rakit();
-  p.atas(alat, panto ? "panto" : "tengah", p);
-  // bayangan kanvas saja yang dipakai (bentuk aslinya digambar jauh di luar kanvas): kabur tanpa filter
-  const JAUH = 4000;
-  g.shadowColor = "rgba(0,0,0,0.75)";
-  g.shadowBlur = 9;
-  g.shadowOffsetX = JAUH;
-  for (const geo of Object.values(alat.ekstra).flat()) {
-    geo.computeBoundingBox();
-    const { min, max } = geo.boundingBox!;
-    if (min.z > p.puncak + 0.3) continue; // lengan pantograf tidak menempel di atap
-    kotak("#000", min.x - 0.06 - JAUH / sx, min.y - 0.06, max.x - min.x + 0.12, max.y - min.y + 0.12);
-  }
-  g.restore();
+  diBaris(l, y0 - T_ATAP / 2, T_ATAP, y0, sy, () => {
+    const hw = p.lebar / 2;
+    const penuh = (c: Kanvas, w: string | CanvasGradient) => {
+      c.fillStyle = w;
+      c.fillRect(-XE, -hw - 0.1, 2 * XE, 2 * hw + 0.2);
+    };
+    penuh(g, p.sisi(0, p.puncak - 0.01, Infinity)[1]);
+    penuh(o, SIFAT.atap);
+    const debu = g.createLinearGradient(0, -hw, 0, hw);
+    debu.addColorStop(0, "rgba(255,255,255,0.16)");
+    debu.addColorStop(0.5, "rgba(38,34,30,0.3)");
+    debu.addColorStop(1, "rgba(255,255,255,0.16)");
+    penuh(g, debu);
+    for (let x = -XE + 1.25; x < XE; x += 1.25) {
+      kotak(g, "rgba(12,14,18,0.4)", x, x + 0.03, -hw, hw);
+      kotak(g, "rgba(255,255,255,0.25)", x + 0.03, x + 0.06, -hw, hw);
+      kotak(t, "#4a4a4a", x, x + 0.04, -hw, hw);
+    }
+    for (const y of [-0.82, -0.58, -0.3, 0.3, 0.58, 0.82]) {
+      kotak(g, "rgba(12,14,18,0.3)", -XE, XE, y * hw, y * hw + 0.045);
+      kotak(g, "rgba(255,255,255,0.2)", -XE, XE, y * hw + 0.045, y * hw + 0.09);
+      kotak(t, "#c0c0c0", -XE, XE, y * hw, y * hw + 0.06);
+    }
+    const alat = new Rakit();
+    p.atas(alat, panto ? "panto" : "tengah", p);
+    // bayangan kanvas saja yang dipakai (bentuk aslinya digambar jauh di luar kanvas): kabur tanpa filter
+    const jauh = 2 * g.canvas.width;
+    const sx = g.canvas.width / (2 * XE);
+    g.shadowColor = "rgba(0,0,0,0.75)";
+    g.shadowBlur = (9 * g.canvas.width) / L_SISI;
+    g.shadowOffsetX = jauh;
+    for (const geo of Object.values(alat.ekstra).flat()) {
+      geo.computeBoundingBox();
+      const { min, max } = geo.boundingBox!;
+      if (min.z > p.puncak + 0.3) continue; // lengan pantograf tidak menempel di atap
+      kotak(g, "#000", min.x - 0.06 - jauh / sx, max.x + 0.06 - jauh / sx, min.y - 0.06, max.y + 0.06);
+    }
+  });
 }
 
-function lukisSisi(g: Kanvas, p: Profil, kabin: boolean, warna: string, panes: [number, number][]) {
+function lukisSisi(l: Lapisan, p: Profil, kabin: boolean, panes: [number, number][]) {
+  const { g, o, t } = l;
   const sz = T_SISI / (p.sisiAtas - p.bawah);
-  g.setTransform(L_SISI / (2 * XE), 0, 0, -sz, L_SISI / 2, +kabin * T_SISI + p.sisiAtas * sz);
-  const kotak = (w: string, x0: number, x1: number, z0: number, z1: number, r = 0) => {
-    g.fillStyle = w;
-    g.beginPath();
-    g.roundRect(x0, z0, x1 - x0, z1 - z0, r);
-    g.fill();
-  };
-  const lubang = (x0: number, x1: number, z0: number, z1: number, r = 0) => {
-    g.globalCompositeOperation = "destination-out";
-    kotak("#000", x0, x1, z0, z1, r);
-    g.globalCompositeOperation = "source-over";
-  };
-  const penuh = (w: string, z0: number, z1: number) => kotak(w, -XE, XE, z0, z1);
-  const h = p.lebarPintu / 2;
+  const lukis = () => {
+    const penuh = (c: Kanvas, w: string, z0: number, z1: number) => kotak(c, w, -XE, XE, z0, z1);
+    const h = p.lebarPintu / 2;
 
-  // cat dasar dari profil
-  const zs = urut([p.bawah, ...p.zBatas.filter((z) => z > p.bawah && z < p.sisiAtas), p.sisiAtas]);
-  const xs = urut([-XE, ...(kabin ? (p.xKabin ?? []).map((d) => XE - d) : []), XE]);
-  for (let i = 1; i < zs.length; i++)
-    for (let j = 1; j < xs.length; j++) {
-      const x = (xs[j - 1] + xs[j]) / 2;
-      kotak(p.sisi(x, (zs[i - 1] + zs[i]) / 2, kabin ? XE - x : Infinity, warna)[1], xs[j - 1], xs[j] + 0.01, zs[i - 1] - 0.005, zs[i]);
+    // cat dasar dari profil
+    const zs = urut([p.bawah, ...p.zBatas.filter((z) => z > p.bawah && z < p.sisiAtas), p.sisiAtas]);
+    const xs = urut([-XE, ...(kabin ? (p.xKabin ?? []).map((d) => XE - d) : []), XE]);
+    for (let i = 1; i < zs.length; i++)
+      for (let j = 1; j < xs.length; j++) {
+        const x = (xs[j - 1] + xs[j]) / 2;
+        const dasar = p.sisi(x, (zs[i - 1] + zs[i]) / 2, kabin ? XE - x : Infinity);
+        kotak(g, dasar[1], xs[j - 1], xs[j] + 0.01, zs[i - 1] - 0.005, zs[i]);
+        kotak(o, sifatDari(dasar), xs[j - 1], xs[j] + 0.01, zs[i - 1] - 0.005, zs[i]);
+      }
+    // serat baja nirkarat: goresan mendatar tipis yang mengubah kekasaran
+    o.globalCompositeOperation = "source-atop";
+    for (let k = 0; k < 160; k++) {
+      const z = p.bawah + ((k * 0.6180339) % 1) * (p.sisiAtas - p.bawah);
+      penuh(o, k % 2 ? "rgba(42,120,214,0.16)" : "rgba(42,46,214,0.16)", z, z + 0.008);
     }
-  // alur baja: garis gelap dengan pantulan terang tepat di bawahnya
-  for (const z of p.alur ?? []) {
-    penuh("rgba(20,24,30,0.22)", z, z + 0.012);
-    penuh("rgba(255,255,255,0.3)", z - 0.014, z);
-  }
-  p.hias?.(g, kabin, warna);
-
-  // sambungan panel di tepi pintu dan ujung gerbong
-  for (const c of p.pintu)
-    for (const x of [c - h - 0.16, c + h + 0.16]) {
-      kotak("rgba(10,12,16,0.3)", x - 0.008, x + 0.006, p.bawah, p.sisiAtas);
-      kotak("rgba(255,255,255,0.22)", x + 0.006, x + 0.018, p.bawah, p.sisiAtas);
+    o.globalCompositeOperation = "source-over";
+    // alur baja: garis gelap dengan pantulan terang tepat di bawahnya
+    for (const z of p.alur ?? []) {
+      penuh(g, "rgba(20,24,30,0.22)", z, z + 0.012);
+      penuh(g, "rgba(255,255,255,0.3)", z - 0.014, z);
+      penuh(t, "#b8b8b8", z - 0.018, z + 0.012);
     }
-  // kilap lengkung badan: terang di bawah atap, makin redup ke bawah
-  const lengkung = g.createLinearGradient(0, p.sisiAtas, 0, p.bawah);
-  lengkung.addColorStop(0, "rgba(255,255,255,0)");
-  lengkung.addColorStop(0.16, "rgba(255,255,255,0.16)");
-  lengkung.addColorStop(0.5, "rgba(255,255,255,0)");
-  lengkung.addColorStop(1, "rgba(10,14,20,0.2)");
-  g.fillStyle = lengkung;
-  g.fillRect(-XE, p.bawah, 2 * XE, p.sisiAtas - p.bawah);
-  // teduh di bawah talang, debu rel di bagian bawah
-  for (let k = 0; k < 6; k++) {
-    penuh("rgba(10,14,20,0.07)", p.sisiAtas - 0.03 * (k + 1), p.sisiAtas);
-    penuh("rgba(74,58,42,0.055)", p.bawah, p.bawah + 0.075 * (k + 1));
-  }
-  // bekas air hujan di bawah jendela
-  for (let k = 0; k < 90; k++) {
-    const x = -XE + ((k * 7.919) % (2 * XE));
-    const t = 0.25 + ((k * 0.373) % 0.6);
-    kotak("rgba(60,55,48,0.07)", x, x + 0.012 + ((k * 0.0131) % 0.03), p.kaca[0] - 0.06 - t, p.kaca[0] - 0.05);
-  }
+    p.hias?.(kuasSisi(l), kabin);
 
-  const jendela = (x0: number, x1: number, z0: number, z1: number, palang?: number) => {
-    kotak("rgba(255,255,255,0.35)", x0 - 0.06, x1 + 0.06, z0 - 0.065, z1 + 0.05, 0.1);
-    kotak("#16191d", x0 - 0.045, x1 + 0.045, z0 - 0.045, z1 + 0.045, 0.09);
-    lubang(x0, x1, z0, z1, 0.06);
-    // kaca sedikit masuk: bibir atas membayangi kaca
-    kotak("rgba(0,0,0,0.5)", x0, x1, z1 - 0.03, z1);
-    kotak("rgba(0,0,0,0.25)", x0, x1, z1 - 0.07, z1 - 0.03);
-    if (palang) {
-      kotak("#1d2125", x0, x1, palang - 0.022, palang + 0.022);
-      kotak("rgba(255,255,255,0.25)", x0, x1, palang + 0.012, palang + 0.022);
+    // sambungan panel di tepi pintu dan ujung gerbong
+    for (const c of p.pintu)
+      for (const x of [c - h - 0.16, c + h + 0.16]) {
+        kotak(g, "rgba(10,12,16,0.3)", x - 0.008, x + 0.006, p.bawah, p.sisiAtas);
+        kotak(g, "rgba(255,255,255,0.22)", x + 0.006, x + 0.018, p.bawah, p.sisiAtas);
+        kotak(t, "#4c4c4c", x - 0.014, x + 0.014, p.bawah, p.sisiAtas);
+      }
+    // kilap lengkung badan: terang di bawah atap, makin redup ke bawah
+    const lengkung = g.createLinearGradient(0, p.sisiAtas, 0, p.bawah);
+    lengkung.addColorStop(0, "rgba(255,255,255,0)");
+    lengkung.addColorStop(0.16, "rgba(255,255,255,0.1)");
+    lengkung.addColorStop(0.5, "rgba(255,255,255,0)");
+    lengkung.addColorStop(1, "rgba(10,14,20,0.18)");
+    g.fillStyle = lengkung;
+    g.fillRect(-XE, p.bawah, 2 * XE, p.sisiAtas - p.bawah);
+    // teduh di bawah talang, debu rel di bagian bawah (debu juga membuat permukaan kusam)
+    for (let k = 0; k < 6; k++) {
+      penuh(g, "rgba(10,14,20,0.07)", p.sisiAtas - 0.03 * (k + 1), p.sisiAtas);
+      penuh(g, "rgba(74,58,42,0.055)", p.bawah, p.bawah + 0.075 * (k + 1));
+      penuh(o, "rgba(0,190,0,0.1)", p.bawah, p.bawah + 0.075 * (k + 1));
+    }
+    // bekas air hujan di bawah jendela
+    for (let k = 0; k < 90; k++) {
+      const x = -XE + ((k * 7.919) % (2 * XE));
+      const tinggi = 0.25 + ((k * 0.373) % 0.6);
+      kotak(g, "rgba(60,55,48,0.07)", x, x + 0.012 + ((k * 0.0131) % 0.03), p.kaca[0] - 0.06 - tinggi, p.kaca[0] - 0.05);
+    }
+
+    const jendela = (x0: number, x1: number, z0: number, z1: number, palang?: number) => {
+      kotak(g, "rgba(255,255,255,0.35)", x0 - 0.06, x1 + 0.06, z0 - 0.065, z1 + 0.05, 0.1);
+      kotak(g, "#16191d", x0 - 0.045, x1 + 0.045, z0 - 0.045, z1 + 0.045, 0.09);
+      kotak(o, SIFAT.karet, x0 - 0.045, x1 + 0.045, z0 - 0.045, z1 + 0.045, 0.09);
+      kotak(t, "#d4d4d4", x0 - 0.05, x1 + 0.05, z0 - 0.05, z1 + 0.05, 0.1);
+      kotak(t, "#707070", x0 - 0.01, x1 + 0.01, z0 - 0.01, z1 + 0.01, 0.07);
+      lubangi(g, x0, x1, z0, z1, 0.06);
+      // kaca sedikit masuk: bibir atas membayangi kaca
+      kotak(g, "rgba(0,0,0,0.5)", x0, x1, z1 - 0.03, z1);
+      kotak(g, "rgba(0,0,0,0.25)", x0, x1, z1 - 0.07, z1 - 0.03);
+      if (palang) {
+        kotak(g, "#1d2125", x0, x1, palang - 0.022, palang + 0.022);
+        kotak(g, "rgba(255,255,255,0.25)", x0, x1, palang + 0.012, palang + 0.022);
+      }
+    };
+    for (const [a, b] of panes) jendela(a, b, p.kaca[0], p.kaca[1], p.palangKaca);
+
+    for (const c of p.pintu) {
+      kotak(g, "rgba(10,12,16,0.5)", c - h - 0.05, c + h + 0.05, p.lantai - 0.05, p.pintuAtas + 0.05, 0.05);
+      kotak(o, SIFAT.karet, c - h - 0.05, c + h + 0.05, p.lantai - 0.05, p.pintuAtas + 0.05, 0.05);
+      kotak(t, "#505050", c - h - 0.06, c + h + 0.06, p.lantai - 0.05, p.pintuAtas + 0.06, 0.05);
+      lubangi(g, c - h, c + h, p.lantai, p.pintuAtas);
+      // lampu tanda pintu dan stiker peringatan
+      kotak(g, "#ff8a1c", c - 0.05, c + 0.05, p.pintuAtas + 0.07, p.pintuAtas + 0.11, 0.02);
+      for (const s of [-1, 1]) kotak(g, "#f2c230", c + s * (h + 0.1) - 0.035, c + s * (h + 0.1) + 0.035, 1.9, 1.99, 0.01);
+      // tombol buka darurat, stiker kursi prioritas, dan tanda larangan
+      kotak(g, "#c62828", c + h + 0.07, c + h + 0.14, 1.62, 1.74, 0.01);
+      kotak(g, "#f4f5f6", c + h + 0.085, c + h + 0.125, 1.66, 1.7, 0.005);
+      kotak(g, "#1565c0", c - h - 0.17, c - h - 0.06, 1.62, 1.74, 0.02);
+      kotak(g, "#f4f5f6", c - h - 0.13, c - h - 0.1, 1.645, 1.715, 0.01);
+    }
+
+    const jk = kabin ? p.jendelaKabin : undefined;
+    if (jk) {
+      // pintu awak: garis pinggir, pegangan, lalu jendelanya
+      const [a, b] = [XE - jk[1] - 0.09, XE - jk[0] + 0.09];
+      for (const [x0, x1, z0, z1] of [[a, a + 0.016, p.lantai, 3.02], [b - 0.016, b, p.lantai, 3.02], [a, b, 3.004, 3.02], [a, b, p.lantai, p.lantai + 0.016]]) {
+        kotak(g, "rgba(8,10,14,0.55)", x0, x1, z0, z1);
+        kotak(t, "#484848", x0 - 0.006, x1 + 0.006, z0 - 0.006, z1 + 0.006);
+      }
+      kotak(g, "#d5d9dd", a + 0.06, a + 0.1, 1.5, 1.86, 0.02);
+      jendela(XE - jk[1], XE - jk[0], jk[2], jk[3]);
     }
   };
-  for (const [a, b] of panes) jendela(a, b, p.kaca[0], p.kaca[1], p.palangKaca);
-
-  for (const c of p.pintu) {
-    kotak("rgba(10,12,16,0.5)", c - h - 0.05, c + h + 0.05, p.lantai - 0.05, p.pintuAtas + 0.05, 0.05);
-    lubang(c - h, c + h, p.lantai, p.pintuAtas);
-    // lampu tanda pintu dan stiker peringatan
-    kotak("#ff8a1c", c - 0.05, c + 0.05, p.pintuAtas + 0.07, p.pintuAtas + 0.11, 0.02);
-    for (const s of [-1, 1]) kotak("#f2c230", c + s * (h + 0.1) - 0.035, c + s * (h + 0.1) + 0.035, 1.9, 1.99, 0.01);
-    // tombol buka darurat, stiker kursi prioritas, dan tanda larangan
-    kotak("#c62828", c + h + 0.07, c + h + 0.14, 1.62, 1.74, 0.01);
-    kotak("#f4f5f6", c + h + 0.085, c + h + 0.125, 1.66, 1.7, 0.005);
-    kotak("#1565c0", c - h - 0.17, c - h - 0.06, 1.62, 1.74, 0.02);
-    kotak("#f4f5f6", c - h - 0.13, c - h - 0.1, 1.645, 1.715, 0.01);
-  }
-
-  const jk = kabin ? p.jendelaKabin : undefined;
-  if (jk) {
-    // pintu awak: garis pinggir, pegangan, lalu jendelanya
-    const [a, b] = [XE - jk[1] - 0.09, XE - jk[0] + 0.09];
-    for (const [x0, x1, z0, z1] of [[a, a + 0.016, p.lantai, 3.02], [b - 0.016, b, p.lantai, 3.02], [a, b, 3.004, 3.02], [a, b, p.lantai, p.lantai + 0.016]]) kotak("rgba(8,10,14,0.55)", x0, x1, z0, z1);
-    kotak("#d5d9dd", a + 0.06, a + 0.1, 1.5, 1.86, 0.02);
-    jendela(XE - jk[1], XE - jk[0], jk[2], jk[3]);
-  }
+  diBaris(l, +kabin * T_SISI, T_SISI, +kabin * T_SISI + p.sisiAtas * sz, sz, lukis);
 }
 
-export function bahanSisi(p: Profil, warna: string, kunci: string, panes: (kabin: boolean) => [number, number][]) {
-  const k = `sisi|${kunci}`;
-  let mat = cache.get(k);
-  if (mat) return mat;
-  const c = document.createElement("canvas");
-  c.width = L_SISI;
-  c.height = T_SEMUA;
-  const g = c.getContext("2d")!;
-  for (const kabin of [false, true]) lukisSisi(g, p, kabin, warna, panes(kabin));
-  for (const panto of [false, true]) lukisAtap(g, p, panto, warna);
-  const map = new THREE.CanvasTexture(c);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  mat = poles(new THREE.MeshStandardMaterial({
-    map,
-    metalness: 0.35,
-    roughness: 0.34,
-    transparent: true,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
-  }));
-  cache.set(k, mat);
-  return mat;
+// Peta normal dari kanvas tinggi; ditulis balik ke kanvas yang sama.
+function jadikanNormal(t: Kanvas, kuat: number) {
+  const { width: w, height: h } = t.canvas;
+  const { data: d } = t.getImageData(0, 0, w, h);
+  const hasil = t.createImageData(w, h);
+  const n = hasil.data;
+  for (let y = 0; y < h; y++) {
+    const [atas, bawah] = [Math.max(0, y - 1) * w, Math.min(h - 1, y + 1) * w];
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const nx = (d[(y * w + Math.max(0, x - 1)) * 4] - d[(y * w + Math.min(w - 1, x + 1)) * 4]) * kuat;
+      const ny = (d[(bawah + x) * 4] - d[(atas + x) * 4]) * kuat; // baris kanvas dihitung ke bawah
+      const s = 127.5 / Math.sqrt(nx * nx + ny * ny + 1);
+      n[i] = nx * s + 127.5;
+      n[i + 1] = ny * s + 127.5;
+      n[i + 2] = s + 127.5;
+      n[i + 3] = 255;
+    }
+  }
+  t.putImageData(hasil, 0, 0);
 }
+
+export const bahanSisi = (p: Profil, tipe: string, skala: number, panes: (kabin: boolean) => [number, number][]) =>
+  bahan(`sisi|${tipe}|${skala}`, () => {
+    const [lebar, tinggi] = [L_SISI * skala, T_SEMUA * skala];
+    // sifat bahan dan normal cukup setengah ukuran warnanya
+    const l: Lapisan = { g: kanvas(lebar, tinggi), o: kanvas(lebar / 2, tinggi / 2), t: kanvas(lebar / 2, tinggi / 2, true) };
+    l.t.fillStyle = "#808080";
+    l.t.fillRect(0, 0, lebar / 2, tinggi / 2);
+    for (const kabin of [false, true]) lukisSisi(l, p, kabin, panes(kabin));
+    for (const panto of [false, true]) lukisAtap(l, p, panto);
+    jadikanNormal(l.t, 0.006);
+    const sifat = tekstur(l.o);
+    return {
+      map: tekstur(l.g, true),
+      normalMap: tekstur(l.t),
+      metalnessMap: sifat,
+      roughnessMap: sifat,
+      clearcoatMap: sifat,
+      metalness: 1,
+      roughness: 1,
+      clearcoat: 0.75,
+      clearcoatRoughness: 0.12,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    };
+  });

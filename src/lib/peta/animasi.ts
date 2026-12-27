@@ -1,9 +1,10 @@
 import type { Perlintasan, Pohon, lapisanKereta3d } from "@/lib/model3d";
-import { KOSONG, ZOOM_3D, mpp, LABEL_LAIN, ZOOM_IKON_HILANG } from "./konstanta";
+import { KOSONG, ZOOM_3D, ZOOM_LABEL_DETAIL, mpp, LABEL_LAIN } from "./konstanta";
+import { LAPIS_DASAR } from "./gaya";
 import { ruteDipilih, geoWilayah } from "./geo";
-import { jedaIkon, jedaUpdate, titikKereta, badanKereta } from "./kereta2d";
-import { penjagaMutu } from "./mutu";
-import { type Lapis, cariPerlintasan, cariPohon } from "./pindai";
+import { badanKereta, kanvasKereta, type KanvasKereta } from "./kereta2d";
+import { GPU_LEMAH, penjagaMutu } from "./mutu";
+import { cariPerlintasan, cariPohon } from "./pindai";
 import type { Pilihan } from "@/components/Peta";
 import { LngLat, type GeoJSONSource, type Map as MaplibreMap } from "maplibre-gl";
 import type { MapRef } from "react-map-gl/maplibre";
@@ -14,22 +15,31 @@ import { jejak, kedepan, keretaAktif, menitDari, mungkinBerjalan, posisi, type A
 import { gerbong3d, panjangRangkaian, skalaZoom, titikSepanjang } from "@/lib/gerbong";
 import { ZOOM_POHON } from "@/lib/langit";
 
-// Model dipasang jauh sebelum ZOOM_3D supaya geometri dan shader sudah siap saat kamera sampai di kereta.
-const ZOOM_MUAT_MODEL = 12.5;
+// Modul 3D (three.js dan semua geometrinya) baru diunduh saat tampilan 3D pertama kali dinyalakan.
 let modul3d: typeof import("@/lib/model3d") | null = null;
 let memuat3d = false;
+let gagal3d = false;
 function muat3d() {
   if (memuat3d) return;
   memuat3d = true;
   import("@/lib/model3d").then(
-    (m) => (modul3d = m),
-    () => setTimeout(() => (memuat3d = false), 5000),
+    (m) => {
+      modul3d = m;
+      gagal3d = false;
+    },
+    () => {
+      gagal3d = true;
+      setTimeout(() => (memuat3d = false), 5000);
+    },
   );
 }
 const ID_MODEL = "kereta-model";
-const DI_ATAS_MODEL = new Set(["kereta-ikon", "kereta-label", "stasiun-titik", "stasiun-nama"]);
+const DI_ATAS_MODEL = new Set(["stasiun-titik", "stasiun-nama"]);
 const modelPeta = new WeakMap<MaplibreMap, ReturnType<typeof lapisanKereta3d>>();
-const JARAK_BADGE = 80;
+const siap3d = new WeakSet<MaplibreMap>(); // peta yang semua bagian modelnya sudah dibangun
+const GESER_MIN_PX = 0.3; // kamera yang mengikuti kereta tidak digambar ulang untuk geseran lebih kecil dari ini
+// Jeda hitung ulang kereta (ms): sesering ia bergeser ±0,35 px. Dari jauh cukup 2×/detik, dari dekat tiap frame.
+const jedaKereta = (zoom: number, lat: number) => Math.min(500, 17.5 * mpp(zoom, lat)) / Math.max(1, lajuJam());
 const gayaLalu = new WeakMap<HTMLElement, Record<string, string>>();
 // Tulis gaya hanya bila nilainya berubah: menulis ulang var CSS tiap frame memaksa hitung ulang gaya + gambar ulang masker layar penuh.
 const setel = (el: HTMLElement, k: string, v: string) => {
@@ -57,14 +67,16 @@ export type RefPeta = {
   jalurRef: RefObject<string[] | null>;
   pilihRef: RefObject<Pilihan | null>;
   gelapRef: RefObject<boolean>;
+  tigaRef: RefObject<boolean>;
   mendungRef: RefObject<number>;
   tersembunyiRef: RefObject<boolean>;
-  onModelSiap: () => void;
+  berhentiRef: RefObject<boolean>;
+  gradasiRef: RefObject<string>;
+  onMaju3d: (maju: number) => void; // kemajuan menyiapkan model 3D, 0..1; -1: unduhannya gagal, dicoba lagi
   modeRef: RefObject<ModeKamera>;
   ikut: RefObject<boolean>;
-  terlihatRef: RefObject<Aktif[]>;
-  lapisRef: RefObject<Lapis>;
-  efekRef: RefObject<HTMLDivElement | null>;
+  cariRef: RefObject<(x: number, y: number) => string | undefined>; // nomor kereta di titik layar
+  kartuRef: RefObject<HTMLDivElement | null>;
   labelRef: RefObject<HTMLDivElement | null>;
   kompasRef: RefObject<HTMLButtonElement | null>;
   miniRef: RefObject<HTMLDivElement | null>;
@@ -75,19 +87,19 @@ export type RefPeta = {
 
 // Loop per frame di luar React: kamera, efek, ikon/model kereta, dan peta mini. Mengembalikan fungsi berhenti.
 export function mulaiAnimasi(d: Data, r: RefPeta) {
-  const { ref, sistemRef, jalurRef, pilihRef, gelapRef, mendungRef, tersembunyiRef, onModelSiap, modeRef, ikut, terlihatRef, lapisRef, efekRef, labelRef, kompasRef, miniRef, miniPandangRef, miniKeretaRef, miniPilihRef } = r;
+  const { ref, sistemRef, jalurRef, pilihRef, gelapRef, tigaRef, mendungRef, tersembunyiRef, berhentiRef, gradasiRef, onMaju3d, modeRef, ikut, cariRef, kartuRef, labelRef, kompasRef, miniRef, miniPandangRef, miniKeretaRef, miniPilihRef } = r;
   let id = 0;
+  let peta: MaplibreMap | null = null;
+  let kanvas: KanvasKereta | null = null;
   let adaKereta = -Infinity;
   let zoomModel = NaN;
   let terakhir = 0;
-  let kosong3d = false;
   let terakhirRute = 0;
   let adaRute: string | undefined; // nomor kereta yang jalurnya sedang digambar
   let peronUntuk: unknown = null;
+  let majuLalu = NaN;
   let cekUrutan = 0;
   let terakhirMini = 0;
-  let adaIkon = true;
-  let terakhirIkon = 0;
   let porosTengah: boolean | undefined; // undefined: disamakan di frame pertama
   let mulaiSinema = 0; // 0: sedang tidak sinematik
   let arahSinema = 0;
@@ -104,50 +116,153 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
   let laluPohon = laluPalang;
   let ringan = false;
   const jagaMutu = penjagaMutu((x) => (ringan = x));
+  let aktif2d: Aktif[] = [];
+  let terlihat3d: Aktif[] = [];
   let tripDekat: Trip[] = [];
   let terakhirPenuh = -Infinity;
   let calon: Trip[] = [];
   let calonMenit = -Infinity;
   let calonSistem: GrupSistem | null = null;
   let calonJalur: string[] | null = null;
-  const labelKereta = (map: MaplibreMap, kereta: Aktif[], kecuali?: string) => {
+
+  const labelKereta = (map: MaplibreMap, letak: { k: Aktif; x: number; y: number }[], jarak: number) => {
     const wadah = labelRef.current;
     if (!wadah) return;
-    const w = map.getContainer();
-    const cx = w.clientWidth / 2;
-    const cy = w.clientHeight / 2;
-    const dekat = kereta
-      .filter((x) => x.no !== kecuali)
-      .map((x) => ({ x, p: map.project([x.lng, x.lat]) }))
-      .sort((a, b) => Math.hypot(a.p.x - cx, a.p.y - cy) - Math.hypot(b.p.x - cx, b.p.y - cy))
+    const rasio = map.getPixelRatio();
+    const [cx, cy] = [map.getCanvas().width / rasio / 2, map.getCanvas().height / rasio / 2];
+    const dekat = letak
+      .filter(({ k }) => k.no !== pilihRef.current?.no)
+      .sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))
       .slice(0, LABEL_LAIN);
     Array.from(wadah.children).forEach((el, i) => {
       const span = el as HTMLElement;
       const v = dekat[i];
       setel(span, "display", v ? "block" : "none");
       if (!v) return;
-      setel(span, "transform", `translate(${Math.round(v.p.x)}px, ${Math.round(v.p.y - 30)}px) translate(-50%, -100%)`);
-      const teks = `${v.x.no} → ${v.x.tujuan}`;
+      setel(span, "transform", `translate3d(${Math.round(v.x)}px, ${Math.round(v.y - jarak)}px, 0) translate(-50%, -100%)`);
+      const teks = `${v.k.no} → ${v.k.tujuan}`;
       if (span.textContent !== teks) span.textContent = teks;
     });
   };
+  const pakai3d = (map: MaplibreMap) => tigaRef.current && siap3d.has(map) && map.getZoom() >= ZOOM_3D;
+  // Dipanggil MapLibre di frame yang sama dengan gambar petanya, jadi kereta 2D tidak tertinggal saat peta digeser.
+  const gambar2d = () => {
+    if (!peta || !kanvas || pakai3d(peta)) return;
+    kanvas.gambar();
+    labelKereta(peta, peta.getZoom() >= ZOOM_LABEL_DETAIL ? kanvas.letak() : [], 14);
+  };
+  cariRef.current = (x, y) => {
+    if (!peta || !pakai3d(peta)) return kanvas?.cari(x, y);
+    // Model 3D: kereta yang terdekat dari titik di tanah, dalam setengah panjang rangkaian.
+    const ll = peta.unproject([x, y]);
+    const kx = Math.cos((ll.lat * Math.PI) / 180);
+    let jarak = panjangRangkaian(skalaZoom(peta.getZoom()).panjang) / 2;
+    let no: string | undefined;
+    for (const k of terlihat3d) {
+      const j = Math.hypot((k.lng - ll.lng) * kx, k.lat - ll.lat) * 111_320;
+      if (j < jarak) [jarak, no] = [j, k.no];
+    }
+    return no;
+  };
+
+  // Unduh modul 3D, rakit modelnya, pasang layernya, lalu cari palang dan pohon di sekitar kamera.
+  const rawat3d = (map: MaplibreMap, t: number) => {
+    const zoom = map.getZoom();
+    let model = modelPeta.get(map);
+    if (!model) muat3d();
+    if (!model && modul3d && map.getLayer("rute-garis")) {
+      if (map.getLayer(ID_MODEL)) map.removeLayer(ID_MODEL);
+      model = modul3d.lapisanKereta3d(ID_MODEL, gelapRef.current);
+      modelPeta.set(map, model);
+      // Satu rangkaian contoh per tipe kereta → semua gerbongnya dibangun dicicil sebelum ditampilkan.
+      const contoh = [...new Set(d.RUTE.map((x) => d.gayaRute(x.id)))].map((gaya) => ({ gaya, pintu: 0, laju: 0, jejak: [[0, 0], [0.01, 0]] as [number, number][] }));
+      model.siapkan(gerbong3d(contoh), () => {
+        siap3d.add(map);
+        kanvas?.kosongkan();
+      });
+    }
+    if (model && !map.getLayer(ID_MODEL) && map.getLayer("rute-garis"))
+      map.addLayer(model.layer, map.getLayer("stasiun-titik") ? "stasiun-titik" : undefined);
+    model?.aturTema(gelapRef.current);
+    model?.aturMendung(mendungRef.current);
+    model?.aturRingan(ringan);
+    if (model && t - cekUrutan > 1000) {
+      cekUrutan = t;
+      const semua = map.getLayersOrder();
+      const urutan = semua.filter((id) => id !== ID_MODEL);
+      const posisiModel = semua.indexOf(ID_MODEL);
+      let bawahTerakhir = -1;
+      urutan.forEach((id, i) => {
+        if (!DI_ATAS_MODEL.has(id)) bawahTerakhir = i;
+      });
+      if (posisiModel >= 0 && posisiModel !== bawahTerakhir + 1) map.moveLayer(ID_MODEL, urutan[bawahTerakhir + 1]);
+    }
+    if (model && peronUntuk !== model) {
+      model.aturPeron(geoWilayah(d).PERON);
+      model.aturKawat(geoWilayah(d).KAWAT);
+      model.aturPalang(palang);
+      model.aturPohon([...pohon.values()]);
+      peronUntuk = model;
+      zoomModel = NaN;
+    }
+    // Pindaian kueri peta berat: tidak dijalankan selagi zoom.
+    if (model && !map.isZooming()) {
+      const m = model;
+      const c = map.getCenter();
+      const kx = Math.cos((c.lat * Math.PI) / 180);
+      const pindah = (x: { lng: number; lat: number }) => Math.hypot((c.lng - x.lng) * kx, c.lat - x.lat) * 111_320;
+      const geo = geoWilayah(d);
+      const arah = map.getBearing();
+      const perlu = (x: typeof laluPalang) => pindah(x) > 400 || (!x.lengkap && t - x.t > 4000);
+      const catat = () => ({ lng: c.lng, lat: c.lat, t, arah, zoom, lengkap: map.isSourceLoaded("openmaptiles") });
+      // Palang hanya bisa dicari di bagian yang tampak, jadi putaran dan zoom kamera ikut dihitung.
+      const pandangBeda = t - laluPalang.t > 8000 && (Math.cos(((arah - laluPalang.arah) * Math.PI) / 180) < 0.75 || Math.abs(zoom - laluPalang.zoom) > 0.7);
+      if (!kerjaPalang && zoom >= 16 && (perlu(laluPalang) || pandangBeda)) {
+        laluPalang = catat();
+        kerjaPalang = cariPerlintasan(map, geo.REL_DATAR, geo.PERON, LAPIS_DASAR, palang, () => m.aturPalang(palang));
+      }
+      if (!kerjaPohon && !ringan && zoom >= ZOOM_POHON && perlu(laluPohon)) {
+        laluPohon = catat();
+        kerjaPohon = cariPohon(map, geo.SEMUA_REL, geo.PERON, pohon, () => m.aturPohon([...pohon.values()]));
+      }
+      // Cicil pencarian ±2 ms per frame.
+      const batas = performance.now() + 2;
+      while ((kerjaPalang || kerjaPohon) && performance.now() < batas) {
+        if (kerjaPalang?.next().done) kerjaPalang = null;
+        if (kerjaPohon?.next().done) kerjaPohon = null;
+      }
+    }
+  };
+
   const loop = (t: number) => {
     id = requestAnimationFrame(loop);
     const map = ref.current?.getMap();
-    if (!map) return;
-    // HP: panel menutupi seluruh peta, jadi tidak ada yang perlu digambar.
-    if (tersembunyiRef.current && sempit.matches) return;
-    const efek = efekRef.current;
+    // Penampil model atau panel penuh (HP) menutupi seluruh peta, jadi tidak ada yang perlu digambar.
+    if (!map || berhentiRef.current || (tersembunyiRef.current && sempit.matches)) return;
+    if (!kanvas) {
+      peta = map;
+      kanvas = kanvasKereta(map, d);
+      map.on("render", gambar2d);
+    }
+    const tiga = tigaRef.current;
+    modelPeta.get(map)?.aturTampil(tiga);
+    if (tiga) rawat3d(map, t);
+    // Per 5%, supaya React tidak merender ulang tiap frame.
+    const maju = siap3d.has(map) ? 1 : gagal3d ? -1 : modul3d ? Math.floor(20 * (0.1 + 0.9 * (modelPeta.get(map)?.progres() ?? 0)) + 1e-6) / 20 : 0;
+    if (maju !== majuLalu) onMaju3d((majuLalu = maju));
+    // Layar persiapan menutupi peta: kamera dan kereta menunggu, supaya perakitannya cepat selesai.
+    if (tiga && maju < 1) return;
     const pilih = pilihRef.current;
     const sekarang = menitDari(waktu());
     const zoom = map.getZoom();
     const zum = map.isZooming();
     const dekat = zoom >= ZOOM_3D;
-    jagaMutu(map, t, dekat || map.isMoving());
+    const model3d = pakai3d(map);
+    jagaMutu(map, t, model3d || ikut.current || map.isMoving());
+    setel(map.getCanvas(), "filter", tiga && !GPU_LEMAH && !ringan ? gradasiRef.current : "none");
     if (tripPilih?.no !== pilih?.no) tripPilih = pilih ? d.TRIPS.find((x) => x.no === pilih.no) : undefined;
     const trip = tripPilih;
     const k = trip ? posisi(trip, d.stasiunRute(trip.rute), sekarang, d.relRute(trip.rute)) : null;
-    if (efek) setel(efek, "--dekat", dekat ? "1" : "0");
     const kompas = kompasRef.current;
     if (kompas) {
       const arah = map.getBearing();
@@ -184,28 +299,37 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
       map.scrollZoom.enable(opsi);
       map.touchZoomRotate.enable(opsi);
     }
-    if (efek && k) {
+    const kartu = kartuRef.current;
+    let petaDigambar = map.isMoving(); // peta akan digambar di frame ini juga, sekalian dengan kereta 2D-nya
+    if (k) {
       // jumpTo memutus animasi kamera (tombol +/-, klik dua kali, kompas), jadi tunggu animasinya selesai; gestur tidak terputus.
-      if (ikut.current && !modeRef.current && (map.scrollZoom.isActive() || map.touchZoomRotate.isActive() || !map.isMoving()))
-        map.jumpTo({ center: [k.lng, k.lat] });
-      const pusat = map.project([k.lng, k.lat]);
-      const tajam = (panjangRangkaian(skalaZoom(zoom).panjang) / mpp(zoom, k.lat) / 2) * 1.5 + 40;
-      const x = Math.round(pusat.x);
-      const y = Math.round(pusat.y);
-      // Dibulatkan per 32 px: tiap perubahan menggambar ulang masker selayar penuh.
-      setel(efek, "--r", `${Math.ceil(tajam / 32) * 32}px`);
-      setel(efek, "--x", `${x}px`);
-      setel(efek, "--y", `${y}px`);
-      setel(efek, "--hx", `${x}px`);
-      setel(efek, "--hy", `${y - JARAK_BADGE}px`);
+      if (ikut.current && !modeRef.current && (map.scrollZoom.isActive() || map.touchZoomRotate.isActive() || !map.isMoving())) {
+        const c = map.getCenter();
+        const geser = (Math.hypot((k.lng - c.lng) * Math.cos((c.lat * Math.PI) / 180), k.lat - c.lat) * 111_320) / mpp(zoom, c.lat);
+        // Sesudah terbang kereta sudah maju beberapa puluh piksel: dikejar halus, tidak melompat.
+        const a = geser > 2 ? Math.min(1, 0.2 * lajuJam()) : 1;
+        if (geser > GESER_MIN_PX) {
+          map.jumpTo({ center: [c.lng + (k.lng - c.lng) * a, c.lat + (k.lat - c.lat) * a] });
+          petaDigambar = true;
+        }
+      }
+      if (kartu) {
+        const { x, y } = map.project([k.lng, k.lat]);
+        const n = ikut.current ? 0 : 1; // diam di tengah layar: dibulatkan supaya tulisannya tajam
+        setel(kartu, "transform", `translate3d(${x.toFixed(n)}px, ${y.toFixed(n)}px, 0)`);
+      }
     }
+    if (kartu) setel(kartu, "display", k && dekat ? "" : "none");
+
     // Pilihan, saringan, atau jam diubah pengguna: langsung diperbarui tanpa menunggu jeda.
     const paksa = versi !== versiJam() || calonSistem !== sistemRef.current || calonJalur !== jalurRef.current || k?.no !== adaRute;
-    const jeda = dekat ? jedaUpdate(zoom, Boolean(k)) : Math.min(jedaIkon(zoom, lajuJam()), map.isMoving() ? 250 : Infinity);
-    if (!paksa && t - terakhir < jeda) return;
+    if (!paksa && t - terakhir < (k && dekat ? 0 : jedaKereta(zoom, map.getCenter().lat))) {
+      // Selagi zoom ukuran kereta di layar tetap, jadi gerbongnya disusun ulang tiap frame dari posisi terakhirnya.
+      if (zum && !model3d) kanvas.atur(aktif2d, pilih?.no);
+      return;
+    }
     terakhir = t;
     versi = versiJam();
-    const sumber = (nama: string) => map.getSource(nama) as GeoJSONSource | undefined;
     // Saring perjalanan yang mungkin jalan cukup tiap ½ menit jadwal (jendelanya ±2 menit), bukan tiap frame.
     if (Math.abs(sekarang - calonMenit) > 0.5 || calonSistem !== sistemRef.current || calonJalur !== jalurRef.current) {
       calonMenit = sekarang;
@@ -214,101 +338,28 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
       calon = d.TRIPS.filter((x) => (calonSistem === "semua" || d.grupRute(x.rute) === calonSistem) && (!calonJalur || calonJalur.includes(x.rute)) && mungkinBerjalan(x, sekarang));
     }
     // Zoom dekat: seluruh kereta dihitung 4×/detik, di antaranya hanya yang ada di sekitar layar.
-    const penuh = paksa || zoom < ZOOM_IKON_HILANG || lajuJam() > 1 || t - terakhirPenuh >= 250;
+    const penuh = paksa || !dekat || lajuJam() > 1 || t - terakhirPenuh >= 250;
     if (penuh) terakhirPenuh = t;
     const aktif = keretaAktif(penuh ? calon : tripDekat, d.stasiunRute, sekarang, d.relRute);
-    if (zoom < ZOOM_IKON_HILANG) {
-      if (!adaIkon || paksa || t - terakhirIkon >= jedaIkon(zoom, lajuJam())) {
-        terakhirIkon = t;
-        const ikon = titikKereta(aktif, zoom, d);
-        sumber("kereta")?.setData(ikon.titik);
-        sumber("kereta-ekor")?.setData(ikon.ekor);
-        adaIkon = true;
-      }
-    } else if (adaIkon) {
-      sumber("kereta")?.setData(KOSONG);
-      sumber("kereta-ekor")?.setData(KOSONG);
-      adaIkon = false;
-    }
-    // Tiap setData mengirim ulang seluruh jalur ke worker; zoom dekat cukup 1×/detik (batasnya tertutup badan kereta).
-    if (k ? k.no !== adaRute || (!zum && t - terakhirRute > (dekat && lajuJam() === 1 ? 1000 : 250)) : adaRute) {
+    // Tiap setData mengirim ulang seluruh jalur ke worker; batas lewat/depan tertutup badan kereta, jadi cukup 1×/detik.
+    if (k ? k.no !== adaRute || (!zum && t - terakhirRute > (lajuJam() === 1 ? 1000 : 250)) : adaRute) {
       terakhirRute = t;
       adaRute = k?.no;
-      sumber("rute-pilihan")?.setData(k ? ruteDipilih(k, d) : KOSONG);
+      (map.getSource("rute-pilihan") as GeoJSONSource | undefined)?.setData(k ? ruteDipilih(k, d) : KOSONG);
     }
-    let model = modelPeta.get(map);
-    if (!model) muat3d();
-    // Dibuat selagi peta diam (biasanya di balik layar muat), bukan di tengah zoom pertama.
-    if (!model && modul3d && (zoom >= ZOOM_MUAT_MODEL || !map.isMoving()) && map.getLayer("rute-garis")) {
-      if (map.getLayer(ID_MODEL)) map.removeLayer(ID_MODEL);
-      model = modul3d.lapisanKereta3d(ID_MODEL, gelapRef.current);
-      modelPeta.set(map, model);
-      // Satu rangkaian contoh per rute → semua tipe gerbong dibangun dicicil sebelum dibutuhkan.
-      const contoh = d.RUTE.map((x) => ({ tujuan: "", rute: x.id, gaya: d.gayaRute(x.id), pintu: 0, gas: 0, laju: 0, jejak: [[0, 0], [0.01, 0]] as [number, number][] }));
-      model.siapkan(gerbong3d(contoh, (x) => d.warnaRute(x.rute ?? "")), onModelSiap);
-    }
-    if (model && !map.getLayer(ID_MODEL) && map.getLayer("rute-garis"))
-      map.addLayer(model.layer, map.getLayer("stasiun-titik") ? "stasiun-titik" : undefined);
-    model?.aturTema(gelapRef.current);
-    model?.aturMendung(mendungRef.current);
-    model?.aturRingan(ringan);
-    if (model && t - cekUrutan > 1000) {
-      cekUrutan = t;
-      const semua = map.getLayersOrder();
-      const urutan = semua.filter((id) => id !== ID_MODEL);
-      const posisiModel = semua.indexOf(ID_MODEL);
-      let bawahTerakhir = -1;
-      urutan.forEach((id, i) => {
-        if (!DI_ATAS_MODEL.has(id)) bawahTerakhir = i;
-      });
-      if (posisiModel >= 0 && posisiModel !== bawahTerakhir + 1) map.moveLayer(ID_MODEL, urutan[bawahTerakhir + 1]);
-    }
-    if (model && peronUntuk !== model) {
-      model.aturPeron(geoWilayah(d).PERON);
-      model.aturKawat(geoWilayah(d).KAWAT);
-      model.aturPalang(palang);
-      model.aturPohon([...pohon.values()]);
-      peronUntuk = model;
-      zoomModel = NaN;
-    }
-    // Pindaian kueri peta berat: tidak dijalankan selagi zoom.
-    if (model && !zum) {
-      const m = model;
-      const c = map.getCenter();
-      const kx = Math.cos((c.lat * Math.PI) / 180);
-      const pindah = (x: { lng: number; lat: number }) => Math.hypot((c.lng - x.lng) * kx, c.lat - x.lat) * 111_320;
-      const geo = geoWilayah(d);
-      const arah = map.getBearing();
-      const perlu = (x: typeof laluPalang) => pindah(x) > 400 || (!x.lengkap && t - x.t > 4000);
-      const catat = () => ({ lng: c.lng, lat: c.lat, t, arah, zoom, lengkap: map.isSourceLoaded("openmaptiles") });
-      // Palang hanya bisa dicari di bagian yang tampak, jadi putaran dan zoom kamera ikut dihitung.
-      const pandangBeda = t - laluPalang.t > 8000 && (Math.cos(((arah - laluPalang.arah) * Math.PI) / 180) < 0.75 || Math.abs(zoom - laluPalang.zoom) > 0.7);
-      if (!kerjaPalang && zoom >= 16 && (perlu(laluPalang) || pandangBeda)) {
-        laluPalang = catat();
-        kerjaPalang = cariPerlintasan(map, geo.REL_DATAR, geo.PERON, lapisRef.current, palang, () => m.aturPalang(palang));
-      }
-      if (!kerjaPohon && !ringan && zoom >= ZOOM_POHON && perlu(laluPohon)) {
-        laluPohon = catat();
-        kerjaPohon = cariPohon(map, geo.SEMUA_REL, geo.PERON, pohon, () => m.aturPohon([...pohon.values()]));
-      }
-      // Cicil pencarian ±2 ms per frame.
-      const batas = performance.now() + 2;
-      while ((kerjaPalang || kerjaPohon) && performance.now() < batas) {
-        if (kerjaPalang?.next().done) kerjaPalang = null;
-        if (kerjaPohon?.next().done) kerjaPohon = null;
-      }
-    }
+
+    const model = modelPeta.get(map);
     const mini = miniRef.current;
-    if (mini && penuh && t - terakhirMini >= 250) {
+    if (mini && penuh && !sempit.matches && t - terakhirMini >= 500) {
       terakhirMini = t;
       const tampil = zoom >= 12.5;
-      mini.style.display = tampil ? "" : "none";
+      setel(mini, "display", tampil ? "block" : "none");
       if (tampil) {
         const { keMini } = geoWilayah(d);
-        const kanvas = map.getCanvas();
-        const w = kanvas.clientWidth;
-        const h = kanvas.clientHeight;
-        const sudut = [[0, h * 0.25], [w, h * 0.25], [w, h], [0, h]].map(([x, y]) => {
+        const w = map.getCanvas().width / map.getPixelRatio();
+        const h = map.getCanvas().height / map.getPixelRatio();
+        const atas = map.getPitch() > 20 ? h * 0.25 : 0; // peta miring: bagian atas layar terlalu jauh untuk ditandai
+        const sudut = [[0, atas], [w, atas], [w, h], [0, h]].map(([x, y]) => {
           const ll = map.unproject([x, y]);
           return keMini([ll.lng, ll.lat]).map((n) => n.toFixed(1)).join(",");
         });
@@ -328,37 +379,40 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
         }
       }
     }
-    if (dekat) {
-      const skala = skalaZoom(zoom);
+
+    // Kereta di sekitar layar; dipakai lagi di antara dua hitungan penuh.
+    if (dekat && penuh) {
       const b = map.getBounds();
-      const m = panjangRangkaian(skala.panjang) / 111_320;
-      const terlihat = aktif.filter(
-        (k) => k.lng > b.getWest() - m && k.lng < b.getEast() + m && k.lat > b.getSouth() - m && k.lat < b.getNorth() + m,
-      );
-      // Pemilihan kereta 3D lewat jarak (lihat onClick), bukan GeoJSON poligon yang di-setData tiap saat.
-      terlihatRef.current = terlihat;
-      if (penuh) {
-        const nomor = new Set(terlihat.map((x) => x.no));
-        tripDekat = calon.filter((x) => nomor.has(x.no));
-      }
-      // Tanpa kereta di layar model tidak digambar ulang (GPU diam); jeda 4 dtk untuk palang terbuka dan asap hilang.
-      if (terlihat.length) adaKereta = t;
-      if (model && (t - adaKereta < 4000 || zoom !== zoomModel)) {
-        model.atur(badanKereta(terlihat, skala, d), skala);
+      const m = panjangRangkaian(skalaZoom(zoom).panjang) / 111_320;
+      const nomor = new Set(aktif.filter((x) => x.lng > b.getWest() - m && x.lng < b.getEast() + m && x.lat > b.getSouth() - m && x.lat < b.getNorth() + m).map((x) => x.no));
+      tripDekat = calon.filter((x) => nomor.has(x.no));
+      terlihat3d = aktif.filter((x) => nomor.has(x.no));
+    } else if (dekat) terlihat3d = aktif;
+
+    if (model3d && model) {
+      kanvas.kosongkan();
+      // Tanpa kereta di layar model tidak digambar ulang (GPU diam); jeda 4 dtk untuk palang terbuka.
+      if (terlihat3d.length) adaKereta = t;
+      if (t - adaKereta < 4000 || zoom !== zoomModel) {
+        const skala = skalaZoom(zoom);
+        model.atur(badanKereta(terlihat3d, skala, d), skala);
         zoomModel = zoom;
       }
-      labelKereta(map, terlihat, pilih?.no);
-      kosong3d = false;
-    } else {
-      if (!kosong3d) {
-        terlihatRef.current = [];
-        model?.atur([], skalaZoom(zoom));
-        labelKereta(map, []);
-      }
-      kosong3d = true;
+      labelKereta(map, terlihat3d.map((x) => ({ k: x, ...map.project([x.lng, x.lat]) })), 30);
+      return;
+    }
+    if (!Number.isNaN(zoomModel)) {
+      model?.atur([], skalaZoom(zoom));
       zoomModel = NaN;
     }
+    aktif2d = aktif;
+    kanvas.atur(aktif2d, pilih?.no);
+    if (!petaDigambar) gambar2d();
   };
   id = requestAnimationFrame(loop);
-  return () => cancelAnimationFrame(id);
+  return () => {
+    cancelAnimationFrame(id);
+    peta?.off("render", gambar2d);
+    kanvas?.buang();
+  };
 }

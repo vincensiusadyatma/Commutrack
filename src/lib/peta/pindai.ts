@@ -3,7 +3,7 @@ import type { FilterSpecification, Map as MaplibreMap } from "maplibre-gl";
 import { JANGKAU_POHON, mercX, mercY } from "@/lib/langit";
 
 // Pindai sekitar pusat peta: perlintasan sebidang dan lahan untuk pohon.
-export type Lapis = { jalan: string[]; rel: string[] };
+type Lapis = { jalan: string[]; rel: string[] };
 const KELAS_JALAN = new Set(["trunk", "primary", "secondary", "tertiary", "minor", "service"]);
 const POTONG_REL = 120;
 const JANGKAU_PALANG_M = 1500;

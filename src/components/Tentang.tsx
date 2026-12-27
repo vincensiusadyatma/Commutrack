@@ -66,7 +66,7 @@ export default function Tentang() {
           href={tautanLapor(LAPOR)}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-8 inline-flex min-h-11 items-center rounded-xl bg-aksen px-4 text-[15px] font-semibold text-stone-900"
+          className="mt-8 inline-flex min-h-11 items-center rounded-full bg-aksen px-5 text-[15px] font-semibold text-stone-950"
         >
           {tx("Lapor jadwal salah")}
         </a>

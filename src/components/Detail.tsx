@@ -4,20 +4,45 @@ import Image from "next/image";
 import dataFoto from "@/data/foto.json";
 import type { Rute } from "@/data/rute";
 import { formatLagi, menitDari, menitTrip, sisaMenit, status, urutan, type Aktif, type Stasiun, type Trip } from "@/lib/posisi";
-import { BellRing, X } from "lucide-react";
+import { BellRing, Check, Cuboid, Share2, X } from "lucide-react";
+import { teksDi } from "@/lib/langit";
 import { msHariIni, unduhPengingat } from "@/lib/pengingat";
+import { PAPAN } from "./panel/Umum";
 
 type InfoFoto = { src: string; pembuat: string; lisensi: string; sumber: string };
 export const FOTO: Record<string, InfoFoto | undefined> = dataFoto;
 
-// kotak-kotak ringkasan: [label, nilai]
+const DASAR_AKSI =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teks";
+export const TOMBOL_AKSI = `${DASAR_AKSI} bg-kartu font-medium text-teks hover:bg-garis`;
+const TOMBOL_UTAMA = `${DASAR_AKSI} bg-aksen font-semibold text-stone-950 hover:brightness-105`;
+
+export function TombolModel({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className={TOMBOL_UTAMA}>
+      <Cuboid className="h-[18px] w-[18px]" aria-hidden="true" />
+      {tx("Lihat model 3D")}
+    </button>
+  );
+}
+
+export function TombolBagikan({ salin, onClick }: { salin: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className={TOMBOL_AKSI}>
+      {salin ? <Check className="h-4 w-4" aria-hidden="true" /> : <Share2 className="h-4 w-4" aria-hidden="true" />}
+      {salin ? tx("Tautan disalin") : tx("Bagikan")}
+    </button>
+  );
+}
+
+// ringkasan dua kolom: [label, nilai]
 export function Ringkas({ isi }: { isi: [string, string][] }) {
   return (
-    <dl className="mt-3 grid grid-cols-2 gap-2">
+    <dl className="mt-4 grid grid-cols-2 gap-x-5 border-b border-garis">
       {isi.map(([label, nilai]) => (
-        <div key={label} className="rounded-xl bg-kartu px-3 py-2">
-          <dt className="text-[12px] text-teks-redup">{tx(label)}</dt>
-          <dd className="text-[15px] font-semibold tabular-nums text-teks">{tx(nilai)}</dd>
+        <div key={label} className="border-t border-garis py-2.5">
+          <dt className="text-[13px] text-teks-redup">{tx(label)}</dt>
+          <dd className="text-[16px] font-semibold tabular-nums text-teks">{tx(nilai)}</dd>
         </div>
       ))}
     </dl>
@@ -59,32 +84,25 @@ export function FotoThumb({ kunci }: { kunci: string }) {
   );
 }
 
-export function TombolTutup({ onClick }: { onClick: () => void }) {
+// terang: dipakai di atas papan gelap
+export function TombolTutup({ onClick, terang = false }: { onClick: () => void; terang?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={tx("Tutup detail")}
-      className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-latar/70 md:h-9 md:w-9 text-teks shadow-sm ring-1 ring-garis backdrop-blur transition-all hover:scale-105 hover:bg-garis focus-visible:outline-2 focus-visible:outline-teks"
+      className={`grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-2 md:h-9 md:w-9 ${terang ? "bg-white/15 text-white hover:bg-white/25 focus-visible:outline-white" : "bg-kartu text-teks hover:bg-garis focus-visible:outline-teks"}`}
     >
-      <X className="h-4 w-4" />
+      <X className="h-[18px] w-[18px]" aria-hidden="true" />
     </button>
-  );
-}
-
-export function BadgeRute({ rute }: { rute: Rute }) {
-  return (
-    <span className="inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold text-white" style={{ background: rute.warna }}>
-      {rute.layanan}
-    </span>
   );
 }
 
 export function IkonRute({ rute }: { rute: Rute }) {
   return (
     <span
-      className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[12px] font-bold text-white"
-      style={{ background: rute.warna }}
+      className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[12px] font-bold"
+      style={{ background: rute.warna, color: teksDi(rute.warna) }}
       aria-hidden="true"
     >
       {rute.singkat}
@@ -96,42 +114,40 @@ export function DetailRute({
   rute,
   info,
   ringkas,
+  onModel,
   onTutup,
   onJadwal,
 }: {
   rute: Rute;
   info: string;
   ringkas: [string, string][];
+  onModel: () => void;
   onTutup: () => void;
   onJadwal: () => void;
 }) {
   return (
-    <section aria-label={tx("Rute {0} – {1}", { 0: rute.dari, 1: rute.ke })} className="flex flex-col">
-      <header className="flex items-start gap-3 rounded-2xl p-3" style={{ background: `${rute.warna}1f` }}>
+    <section aria-label={tx("Rute {0} – {1}", { 0: rute.dari, 1: rute.ke })}>
+      <header className={`flex items-start gap-3 p-4 ${PAPAN}`}>
         <IkonRute rute={rute} />
         <div className="min-w-0 flex-1">
-          <h2 className="text-[19px] font-semibold leading-tight text-teks">
+          <h2 className="text-balance text-[21px] font-semibold leading-tight">
             {rute.dari} → {rute.ke}
           </h2>
-          <div className="mt-1">
-            <BadgeRute rute={rute} />
-          </div>
+          <p className="mt-1 text-[14px] text-papan-redup">{rute.layanan}</p>
+          <p className="mt-3 text-[14px] tabular-nums text-papan-lampu">{info}</p>
         </div>
-        <TombolTutup onClick={onTutup} />
+        <TombolTutup onClick={onTutup} terang />
       </header>
-      <div className="mt-4 max-md:order-last">
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={onJadwal} className={TOMBOL_AKSI}>
+          {tx("Lihat jadwal & posisi kereta")}
+        </button>
+        <TombolModel onClick={onModel} />
+      </div>
+      {ringkas.length > 0 && <Ringkas isi={ringkas} />}
+      <div className="mt-4">
         <Foto info={FOTO[rute.foto]} alt={tx("Kereta {0}", { 0: rute.layanan })} />
       </div>
-      <p className="mt-3 rounded-xl bg-kartu px-3 py-2.5 text-[14px] text-teks">{info}</p>
-      {ringkas.length > 0 && <Ringkas isi={ringkas} />}
-      <button
-        type="button"
-        onClick={onJadwal}
-        className="mt-3 w-full rounded-xl py-2.5 text-[15px] font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teks"
-        style={{ background: rute.warna }}
-      >
-        {tx("Lihat jadwal & posisi kereta")}
-      </button>
     </section>
   );
 }
@@ -146,9 +162,12 @@ type Props = {
   rute: Rute;
   tarif: [string, string] | null; // [label, nilai]
   stasiunku: string;
+  salin: boolean;
+  onBagikan: () => void;
+  onModel: () => void;
 };
 
-export default function Detail({ trip, rute, stasiun, now, aktif, tarif, stasiunku, onTutup, onStasiun }: Props) {
+export default function Detail({ trip, rute, stasiun, now, aktif, tarif, stasiunku, salin, onBagikan, onModel, onTutup, onStasiun }: Props) {
   const s = urutan(trip, stasiun);
   const st = now === null ? "belum" : status(trip, stasiun, now);
   const [lihat, setLihat] = useState<Stasiun | null>(null); // stasiun yang diklik di timeline
@@ -192,75 +211,53 @@ export default function Detail({ trip, rute, stasiun, now, aktif, tarif, stasiun
   const bisaIngat = now !== null && menitIngat - nyata > 10;
 
   return (
-    <section aria-label={tx("Detail {0}", { 0: trip.no })} className="flex flex-col">
-      <header className="flex items-start gap-3 rounded-2xl p-3" style={{ background: `${warna}1f` }}>
-        <span
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-[3px] bg-latar text-[15px] font-bold"
-          style={{ borderColor: warna, color: warna }}
-          aria-hidden="true"
-        >
-          {trip.no.slice(-2)}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[20px] font-semibold leading-tight text-teks">{trip.no}</h2>
-          <p className="text-[14px] text-teks-redup">{rute.layanan} {tx("· ke")} {trip.tujuan}</p>
+    <section aria-label={tx("Detail {0}", { 0: trip.no })}>
+      <header className={`p-4 ${PAPAN}`}>
+        <div className="flex items-start gap-3">
+          <IkonRute rute={rute} />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-balance text-[21px] font-semibold leading-tight">
+              {trip.no} {tx("ke")} {trip.tujuan}
+            </h2>
+            <p className="mt-1 text-[14px] text-papan-redup">{rute.layanan}</p>
+          </div>
+          <TombolTutup onClick={onTutup} terang />
         </div>
-        <TombolTutup onClick={onTutup} />
+        <p className="mt-3 text-[15px] font-medium leading-snug text-papan-lampu">{keterangan}</p>
+        {now !== null && (
+          <div role="progressbar" aria-label={tx("Progres perjalanan")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progres * 100)} className="mt-3">
+            <div className="h-2 overflow-hidden rounded-full bg-papan-garis">
+              <div className="h-full rounded-full bg-papan-lampu transition-[width] duration-700 motion-reduce:transition-none" style={{ width: `${progres * 100}%` }} />
+            </div>
+            <div className="mt-1.5 flex justify-between text-[13px] tabular-nums text-papan-redup">
+              <span>
+                {trip.jam[0]} {s[0].nama}
+              </span>
+              <span>{akhirJam}</span>
+            </div>
+          </div>
+        )}
       </header>
 
-      <div className="mt-4 max-md:order-last">
-        <Foto info={FOTO[rute.foto]} alt={tx("Kereta {0}", { 0: rute.layanan })} />
+      <div className="mt-3 flex flex-wrap gap-2">
+        <TombolModel onClick={onModel} />
+        {bisaIngat && (
+          <button
+            type="button"
+            onClick={() =>
+              unduhPengingat(tx("Kereta {0}", { 0: trip.no }), tx("Kereta {0} ke {1} berangkat {2} dari {3}", { 0: trip.no, 1: trip.tujuan, 2: trip.jam[iIngat], 3: s[iIngat].nama }), msHariIni(menitIngat))
+            }
+            title={`${tx("Ingatkan 10 mnt sebelum")} ${trip.jam[iIngat]} ${tx("di")} ${s[iIngat].nama}`}
+            className={TOMBOL_AKSI}
+          >
+            <BellRing className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {tx("Ingatkan 10 mnt sebelum")} {trip.jam[iIngat]}
+          </button>
+        )}
+        <TombolBagikan salin={salin} onClick={onBagikan} />
       </div>
 
-      <p className="mt-3 flex items-center gap-2 rounded-xl bg-kartu px-3 py-2.5 text-[14px] text-teks">
-        <span
-          className={`h-2.5 w-2.5 shrink-0 rounded-full ${st === "berjalan" ? "animate-pulse" : ""}`}
-          style={{ background: st === "selesai" ? "var(--teks-redup)" : warna }}
-          aria-hidden="true"
-        />
-        <span>
-          <b className="font-semibold">{keterangan}</b>
-          <span className="text-teks-redup"> {tx("· menurut jadwal")}</span>
-        </span>
-      </p>
-
-      {now !== null && (
-        <div
-          className="mt-3"
-          role="progressbar"
-          aria-label={tx("Progres perjalanan")}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(progres * 100)}
-        >
-          <div className="h-1.5 overflow-hidden rounded-full bg-garis">
-            <div
-              className="h-full rounded-full transition-[width] duration-700"
-              style={{ width: `${progres * 100}%`, background: warna, boxShadow: `0 0 10px ${warna}99` }}
-            />
-          </div>
-          <div className="mt-1 flex justify-between text-[12px] tabular-nums text-teks-redup">
-            <span>{trip.jam[0]}</span>
-            <span>{Math.round(progres * 100)}%</span>
-            <span>{akhirJam}</span>
-          </div>
-        </div>
-      )}
-
       <Ringkas isi={ringkas} />
-
-      {bisaIngat && (
-        <button
-          type="button"
-          onClick={() =>
-            unduhPengingat(tx("Kereta {0}", { 0: trip.no }), tx("Kereta {0} ke {1} berangkat {2} dari {3}", { 0: trip.no, 1: trip.tujuan, 2: trip.jam[iIngat], 3: s[iIngat].nama }), msHariIni(menitIngat))
-          }
-          className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-kartu px-3 py-2 text-[14px] font-semibold text-teks hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks"
-        >
-          <BellRing className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {tx("Ingatkan 10 mnt sebelum")} {trip.jam[iIngat]} {tx("di")} {s[iIngat].nama}
-        </button>
-      )}
 
       {/* foto stasiun hanya setelah stasiun di timeline diklik */}
       {lihat && (
@@ -269,54 +266,45 @@ export default function Detail({ trip, rute, stasiun, now, aktif, tarif, stasiun
         </div>
       )}
 
-      <div className="mt-3 rounded-2xl bg-kartu px-4 py-3">
-        <p className="mb-2 text-[13px] text-teks-redup">
-          {tx("Dari")} {s[0].nama} {trip.jam[0]} · {s.length} {tx("stasiun")}
-        </p>
-        <ol>
-          {s.map((x, i) => {
-            const lewat = i < idx;
-            const berikut = i === idx && st === "berjalan";
-            return (
-              <li key={x.kode}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLihat(x);
-                    onStasiun(x);
-                  }}
-                  className="relative flex w-full items-center gap-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-teks"
-                >
-                  {/* garis jalur di belakang titik */}
-                  {i < s.length - 1 && (
-                    <span
-                      className="absolute left-[11px] top-1/2 h-full w-0.5"
-                      style={{ background: lewat ? "var(--garis)" : warna }}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span className="relative grid w-6 shrink-0 place-items-center" aria-hidden="true">
-                    <span
-                      className={`rounded-full border-[3px] bg-latar ${berikut ? "h-6 w-6" : "h-3.5 w-3.5"}`}
-                      style={{ borderColor: lewat ? "var(--garis)" : warna, background: berikut ? warna : "var(--latar)" }}
-                    />
-                  </span>
+      <h3 className="mt-5 text-[16px] font-semibold text-teks">
+        {s.length} {tx("stasiun")}
+      </h3>
+      <ol className="mt-1">
+        {s.map((x, i) => {
+          const lewat = i < idx;
+          const berikut = i === idx && st === "berjalan";
+          return (
+            <li key={x.kode}>
+              <button
+                type="button"
+                onClick={() => {
+                  setLihat(x);
+                  onStasiun(x);
+                }}
+                className="relative flex min-h-11 w-full items-center gap-3 rounded-xl px-1 text-left hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks"
+              >
+                {/* garis jalur di belakang titik */}
+                {i < s.length - 1 && <span className="absolute left-[14px] top-1/2 h-full w-1" style={{ background: lewat ? "var(--garis)" : warna }} aria-hidden="true" />}
+                <span className="relative grid w-6 shrink-0 place-items-center" aria-hidden="true">
                   <span
-                    className={`flex-1 text-[15px] ${lewat ? "text-teks-redup" : "text-teks"} ${berikut ? "font-semibold" : "font-medium"}`}
-                  >
-                    {x.nama}
-                    {berikut && <span className="sr-only"> {tx("(stasiun berikutnya)")}</span>}
-                  </span>
-                  <span className={`text-[14px] tabular-nums ${lewat ? "text-teks-redup" : "text-teks"} ${berikut ? "font-semibold" : ""}`}>
-                    {trip.jam[i]}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </div>
+                    className={`rounded-full border-[3px] ${berikut ? "h-6 w-6" : "h-4 w-4"}`}
+                    style={{ borderColor: lewat ? "var(--garis)" : warna, background: berikut ? warna : "var(--latar)" }}
+                  />
+                </span>
+                <span className={`flex-1 text-[15px] ${lewat ? "text-teks-redup" : "text-teks"} ${berikut ? "font-semibold" : ""}`}>
+                  {x.nama}
+                  {berikut && <span className="sr-only"> {tx("(stasiun berikutnya)")}</span>}
+                </span>
+                <span className={`text-[15px] tabular-nums ${lewat ? "text-teks-redup" : "text-teks"} ${berikut ? "font-semibold" : ""}`}>{trip.jam[i]}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
 
+      <div className="mt-4">
+        <Foto info={FOTO[rute.foto]} alt={tx("Kereta {0}", { 0: rute.layanan })} />
+      </div>
       <p className="mt-3 text-[12px] leading-snug text-teks-redup">
         {tx("Posisi diperkirakan dari jadwal, bukan GPS. Kereta dianggap berhenti 1 menit sebelum jam berangkat.")}
       </p>

@@ -16,9 +16,9 @@ type Props = {
 };
 
 const PILIHAN =
-  "min-h-11 w-full min-w-0 rounded-lg bg-latar px-2.5 py-2 text-base text-teks ring-1 ring-garis focus-visible:outline-2 focus-visible:outline-aksen md:text-[14px]";
+  "min-h-12 w-full min-w-0 rounded-xl bg-latar px-3 text-base text-teks focus-visible:outline-2 focus-visible:outline-aksen-teks md:min-h-11 md:text-[14px]";
 const TOMBOL =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-full bg-latar px-3.5 text-[13px] font-medium text-teks ring-1 ring-garis hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks md:min-h-9";
+  "inline-flex min-h-11 items-center gap-1.5 rounded-full bg-latar px-3.5 text-[13px] font-medium text-teks transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks md:min-h-9";
 
 export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: Props) {
   const { SEMUA_STASIUN, TRIPS, stasiunRute, pindah, layananDi, warnaRute, tarifPerjalanan, tarifDariJarak } = useData();
@@ -54,8 +54,8 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
   };
 
   return (
-    <section aria-label={tx("Cari perjalanan")} className="mb-4 rounded-2xl bg-kartu p-3 md:p-4">
-      <h2 className="text-[15px] font-semibold text-teks">{tx("Cari perjalanan")}</h2>
+    <section aria-label={tx("Cari perjalanan")} className="mb-6 rounded-3xl bg-kartu p-4">
+      <h2 className="text-[18px] font-semibold text-teks">{tx("Cari perjalanan")}</h2>
 
       {favorit.length > 0 && (
         <div role="group" aria-label={tx("Rute favorit")} className="mt-2 flex flex-wrap gap-2">
@@ -65,7 +65,7 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
               type="button"
               onClick={() => ubah({ ...p, jam: "" })}
               aria-pressed={p.dari === dari && p.ke === ke}
-              className={`${TOMBOL} aria-pressed:bg-teks aria-pressed:text-latar`}
+              className={`${TOMBOL} aria-pressed:bg-aksen aria-pressed:text-stone-950`}
             >
               {nama(p.dari)} → {nama(p.ke)}
             </button>
@@ -96,7 +96,7 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
           onClick={() => ubah({ ...nilai, dari: ke, ke: dari })}
           disabled={!ke}
           aria-label={tx("Tukar asal dan tujuan")}
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-latar text-teks ring-1 ring-garis hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks disabled:opacity-40"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-latar text-teks transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks disabled:opacity-40"
         >
           <ArrowDownUp className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -109,7 +109,7 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
             type="time"
             value={jam || (now === null ? "" : jamDari(now))}
             onChange={(e) => ubah({ ...nilai, jam: e.target.value })}
-            className="min-h-11 rounded-lg bg-latar px-2 text-base text-teks ring-1 ring-garis focus-visible:outline-2 focus-visible:outline-aksen md:min-h-9 md:text-[14px]"
+            className="min-h-11 rounded-xl bg-latar px-3 text-base text-teks focus-visible:outline-2 focus-visible:outline-aksen-teks md:min-h-9 md:text-[14px]"
           />
         </label>
         {jam && (
@@ -141,7 +141,7 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
           const harga = tarifPerjalanan(p.langkah);
           const ganti = p.langkah.filter((l) => l.jenis === "naik").length - 1;
           return (
-            <li key={n} className="rounded-xl bg-latar p-3">
+            <li key={n} className="rounded-2xl bg-latar p-3.5">
               <p className="text-[16px] font-semibold tabular-nums text-teks">
                 {jamDari(p.pergi)} → {jamDari(p.tiba)}
                 <span className="ml-2 text-[13px] font-medium text-teks-redup">{p.tiba - p.pergi} {tx("mnt")}</span>

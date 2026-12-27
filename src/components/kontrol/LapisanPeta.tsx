@@ -1,10 +1,12 @@
-import { ZOOM_LABEL_DETAIL, KOSONG, GESER_ZOOM, ZOOM_3D, mpp, ZOOM_IKON_HILANG, PALET } from "@/lib/peta/konstanta";
-import { UKURAN_IKON_ZOOM } from "@/lib/peta/kereta2d";
+import { ZOOM_LABEL_DETAIL, KOSONG, GESER_ZOOM, mpp, PALET } from "@/lib/peta/konstanta";
 import type { ExpressionSpecification, FilterSpecification, GeoJSONSourceSpecification } from "maplibre-gl";
 import { memo } from "react";
 import { Layer, Source } from "react-map-gl/maplibre";
 import { skalaZoom } from "@/lib/gerbong";
 import { campur } from "@/lib/langit";
+import type { lahanStasiun } from "@/lib/peta/geo";
+import { warnaGedung } from "@/lib/peta/gaya";
+import { GPU_LEMAH } from "@/lib/peta/mutu";
 
 // Semua sumber dan layer MapLibre milik aplikasi. Urutan di sini = urutan gambar.
 const meterPx = (m: number, min = 0) =>
@@ -15,11 +17,15 @@ const meterPx = (m: number, min = 0) =>
     ...[15, 16, 17, 18, 20, 22].flatMap((z) => [z, Math.sign(m) * Math.max(min, (Math.abs(m) * skalaZoom(z).lebar) / mpp(z, -7.5))]),
   ] as ExpressionSpecification;
 const LEBAR_SEPUR = 1.067;
+const TINGGI_GEDUNG: ExpressionSpecification = ["coalesce", ["get", "render_height"], 10];
+const TEBAL_ATAP = 0.7;
+const JARAK_LAHAN_M = 14;
 const OPAS_PILIHAN: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 15.5, 1, 16.5, 0.45];
 
 type Props = {
   pal: (typeof PALET)["terang" | "gelap"];
   tiga: boolean;
+  lahan: ReturnType<typeof lahanStasiun> | null; // lahan stasiun yang terlihat, bebas dari gedung peta dasar
   siang: number;
   senja: number;
   jangkauan: GeoJSONSourceSpecification["data"];
@@ -29,44 +35,68 @@ type Props = {
   rutePilih: string | undefined;
   lebarFrek: ExpressionSpecification | number;
   jalur: string | null; // kunci legenda yang dipilih
-  ikonSiap: boolean;
 };
 
 // memo: Peta dirender ulang tiap detik saat kereta dipilih, sedangkan lapisan hampir tidak pernah berubah.
-export default memo(function LapisanPeta({ pal, tiga, siang, senja, jangkauan, garisRute, garisRel, titikStasiun, rutePilih, lebarFrek, jalur, ikonSiap }: Props) {
+export default memo(function LapisanPeta({ pal, tiga, lahan, siang, senja, jangkauan, garisRute, garisRel, titikStasiun, rutePilih, lebarFrek, jalur }: Props) {
   const saring: FilterSpecification = jalur ? ["==", ["get", "kunci"], jalur] : ["has", "kunci"];
+  const gedung = (hex: string) => warnaGedung(hex, siang, senja);
+  // atap peron di data OSM kalau diekstrusi menutupi kereta, dan gedungnya bertumpuk dengan model stasiun
+  const diLuarStasiun: FilterSpecification = lahan ? [">", ["distance", lahan], JARAK_LAHAN_M] : ["all"];
   const dipilih: ExpressionSpecification = ["in", `|${rutePilih}|`, ["get", "rute"]];
   return (
     <>
       {tiga && (
-        <Layer
-          id="gedung-3d"
-          type="fill-extrusion"
-          source="openmaptiles"
-          source-layer="building"
-          minzoom={14}
-          beforeId="rute-tepi"
-          paint={{
-            "fill-extrusion-color": campur(campur(pal.gedung, "#232a45", 0.55 * (1 - siang)), "#f3c79c", 0.3 * senja),
-            "fill-extrusion-vertical-gradient": true,
-            "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],
-            "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-            "fill-extrusion-opacity": 1, // tembus pandang memaksa gedung digambar dua kali
-          }}
-        />
+        <>
+          <Layer
+            id="gedung-3d"
+            type="fill-extrusion"
+            source="openmaptiles"
+            source-layer="building"
+            minzoom={14.5}
+            beforeId="rute-tepi"
+            filter={diLuarStasiun}
+            paint={{
+              // dinding krem untuk rumah, makin kelabu untuk gedung tinggi
+              "fill-extrusion-color": ["interpolate", ["linear"], TINGGI_GEDUNG, 4, gedung(pal.gedung[0]), 22, gedung(pal.gedung[1]), 90, gedung(pal.gedung[2])],
+              "fill-extrusion-vertical-gradient": true,
+              "fill-extrusion-height": TINGGI_GEDUNG,
+              "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+              "fill-extrusion-opacity": 1, // tembus pandang memaksa gedung digambar dua kali
+            }}
+          />
+          {/* lempeng tipis di puncak gedung: genting untuk rumah, beton untuk gedung tinggi */}
+          {!GPU_LEMAH && (
+            <Layer
+              id="atap-3d"
+              type="fill-extrusion"
+              source="openmaptiles"
+              source-layer="building"
+              minzoom={15.5}
+              beforeId="rute-tepi"
+              filter={diLuarStasiun}
+              paint={{
+                "fill-extrusion-color": ["step", TINGGI_GEDUNG, gedung(pal.atap[0]), 11, gedung(pal.atap[1]), 26, gedung(pal.atap[2])],
+                "fill-extrusion-height": ["+", TINGGI_GEDUNG, TEBAL_ATAP],
+                "fill-extrusion-base": TINGGI_GEDUNG,
+                "fill-extrusion-opacity": 1,
+              }}
+            />
+          )}
+        </>
       )}
       <Layer
         id="malam"
         type="background"
-        paint={{ "background-color": campur("#0a1233", "#ff8a3d", 0.7 * senja), "background-opacity": pal.malam * (1 - siang) + 0.06 * senja }}
+        paint={{ "background-color": campur("#1f1408", "#ff8a3d", 0.7 * senja), "background-opacity": pal.malam * (1 - siang) + 0.06 * senja }}
       />
       <Source id="jangkauan" type="geojson" data={jangkauan}>
-        <Layer id="jangkauan-isi" type="fill" filter={["==", ["geometry-type"], "Polygon"]} paint={{ "fill-color": "#d97706", "fill-opacity": 0.08 }} />
+        <Layer id="jangkauan-isi" type="fill" filter={["==", ["geometry-type"], "Polygon"]} paint={{ "fill-color": "#e08a00", "fill-opacity": 0.1 }} />
         <Layer
           id="jangkauan-garis"
           type="line"
           filter={["==", ["geometry-type"], "Polygon"]}
-          paint={{ "line-color": "#d97706", "line-width": 1.5, "line-dasharray": [2, 2], "line-opacity": 0.8 }}
+          paint={{ "line-color": "#e08a00", "line-width": 1.5, "line-dasharray": [2, 2], "line-opacity": 0.8 }}
         />
         <Layer
           id="jangkauan-label"
@@ -153,54 +183,6 @@ export default memo(function LapisanPeta({ pal, tiga, siang, senja, jangkauan, g
           paint={{ "line-color": ["get", "warna"], "line-width": 7, "line-offset": GESER_ZOOM, "line-opacity": OPAS_PILIHAN }}
         />
       </Source>
-      <Source id="kereta-ekor" type="geojson" lineMetrics data={KOSONG}>
-        <Layer
-          id="kereta-ekor"
-          type="line"
-          maxzoom={ZOOM_IKON_HILANG}
-          layout={{ "line-cap": "round", "line-join": "round" }}
-          paint={{
-            "line-gradient": ["interpolate", ["linear"], ["line-progress"], 0, pal.ekor[0], 1, pal.ekor[1]],
-            "line-width": ["interpolate", ["linear"], ["zoom"], 9, 3, 15, 7],
-            "line-offset": GESER_ZOOM,
-            "line-opacity": ["interpolate", ["linear"], ["zoom"], ZOOM_3D, 1, ZOOM_IKON_HILANG, 0],
-          }}
-        />
-      </Source>
-      {ikonSiap && (
-        <Source id="kereta" type="geojson" data={KOSONG}>
-        <Layer
-          id="kereta-ikon"
-          type="symbol"
-          maxzoom={ZOOM_IKON_HILANG}
-          paint={{ "icon-opacity": ["interpolate", ["linear"], ["zoom"], ZOOM_3D, 1, ZOOM_IKON_HILANG, 0] }}
-          layout={{
-            "icon-image": ["get", "ikon"],
-            "icon-rotate": ["get", "rotasi"],
-            "icon-rotation-alignment": "map",
-            "icon-pitch-alignment": "map",
-            "icon-size": UKURAN_IKON_ZOOM,
-            "icon-allow-overlap": true,
-            "icon-ignore-placement": true,
-          }}
-        />
-        <Layer
-          id="kereta-label"
-          type="symbol"
-          minzoom={ZOOM_LABEL_DETAIL}
-          maxzoom={ZOOM_3D}
-          layout={{
-            "text-field": ["get", "label"],
-            "text-font": ["Noto Sans Bold"],
-            "text-size": 12,
-            "text-offset": [0, -1.4],
-            "text-anchor": "bottom",
-            "text-allow-overlap": false,
-          }}
-          paint={{ "text-color": pal.kereta, "text-halo-color": pal.keretaHalo, "text-halo-width": 2 }}
-        />
-      </Source>
-      )}
       <Source id="stasiun" type="geojson" data={titikStasiun}>
         <Layer
           id="stasiun-titik"

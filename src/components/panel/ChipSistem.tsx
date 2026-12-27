@@ -14,7 +14,7 @@ export default function ChipSistem({ sistem, setSistem }: { sistem: GrupSistem; 
   }, [trips, grupRute]);
   if (jumlahGrup.mrt + jumlahGrup.lrt === 0) return null;
   return (
-    <div role="group" aria-label={tx("Filter sistem")} className="mb-3 flex flex-wrap gap-2">
+    <div role="group" aria-label={tx("Filter sistem")} className="mb-3 flex gap-2">
       {(["semua", "krl", "mrt", "lrt"] as const)
         .filter((g) => g === "semua" || jumlahGrup[g] > 0)
         .map((g) => (
@@ -23,9 +23,7 @@ export default function ChipSistem({ sistem, setSistem }: { sistem: GrupSistem; 
             type="button"
             aria-pressed={sistem === g}
             onClick={() => setSistem(g)}
-            className={`rounded-full px-3.5 py-2.5 md:py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-teks ${
-              sistem === g ? "bg-teks text-latar" : "bg-kartu text-teks hover:bg-hover"
-            }`}
+            className="min-h-11 rounded-full bg-kartu px-3.5 text-[14px] font-medium text-teks transition-colors hover:bg-garis focus-visible:outline-2 focus-visible:outline-teks aria-pressed:bg-aksen aria-pressed:text-stone-950 md:min-h-9"
           >
             {g === "semua" ? tx("Semua") : g.toUpperCase()} <span className="tabular-nums opacity-70">{jumlahGrup[g]}</span>
           </button>

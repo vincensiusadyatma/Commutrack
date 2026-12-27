@@ -15,7 +15,7 @@ export default function JadwalStasiun({ kode, onKereta }: { kode: string; onKere
   const aktif = arah.includes(tujuan) ? tujuan : arah[0];
 
   return (
-    <details onToggle={(e) => setBuka(e.currentTarget.open)} className="group mt-3 rounded-2xl bg-kartu px-3">
+    <details onToggle={(e) => setBuka(e.currentTarget.open)} className="group mt-3 rounded-2xl bg-kartu px-4">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-[15px] font-semibold text-teks focus-visible:outline-2 focus-visible:outline-teks [&::-webkit-details-marker]:hidden">
         {tx("Jadwal lengkap hari ini")}
         <ChevronDown className="h-4 w-4 text-teks-redup group-open:rotate-180" aria-hidden="true" />
@@ -27,7 +27,7 @@ export default function JadwalStasiun({ kode, onKereta }: { kode: string; onKere
             aria-label={tx("Arah")}
             value={aktif}
             onChange={(e) => setTujuan(e.target.value)}
-            className="min-h-11 w-full rounded-lg bg-latar px-2.5 py-2 text-base text-teks ring-1 ring-garis focus-visible:outline-2 focus-visible:outline-aksen md:min-h-9 md:text-[14px]"
+            className="min-h-11 w-full rounded-lg bg-latar px-2.5 py-2 text-base text-teks ring-1 ring-garis focus-visible:outline-2 focus-visible:outline-aksen-teks md:min-h-9 md:text-[14px]"
           >
             {arah.map((t) => (
               <option key={t} value={t}>

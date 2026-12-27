@@ -15,7 +15,7 @@ export default function Frekuensi({ now }: { now: number | null }) {
   const ringkasan = jam.map((h) => tx("{0}:00 {1} kereta", { 0: String(h).padStart(2, "0"), 1: FREKUENSI[h] })).join(", ");
 
   return (
-    <details className="group mb-4 rounded-2xl bg-kartu px-3 md:px-4">
+    <details className="group mb-5 rounded-2xl bg-kartu px-4">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 focus-visible:outline-2 focus-visible:outline-teks [&::-webkit-details-marker]:hidden">
         <h2 className="flex-1 text-[15px] font-semibold text-teks">{tx("Keberangkatan per jam")}</h2>
         <span className="text-[13px] text-teks-redup">{total} {tx("kereta")}</span>
@@ -25,7 +25,7 @@ export default function Frekuensi({ now }: { now: number | null }) {
         {jam.map((h) => (
           <div key={h} className="flex h-full flex-1 flex-col justify-end" aria-hidden="true" title={tx("{0}:00 — {1} kereta", { 0: String(h).padStart(2, "0"), 1: FREKUENSI[h] })}>
             <div
-              className={`w-full rounded-t-md transition-[height] duration-700 ${h === jamNow ? "bg-aksen" : "bg-teks-redup/30"}`}
+              className={`w-full rounded-t ${h === jamNow ? "bg-aksen" : "bg-aksen/35"}`}
               style={{ height: `${(FREKUENSI[h] / maks) * 100}%` }}
             />
           </div>

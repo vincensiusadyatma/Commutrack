@@ -1,13 +1,16 @@
 import { tx } from "@/lib/bahasa";
 import type { MapRef } from "react-map-gl/maplibre";
-import type { RefObject, Dispatch, SetStateAction } from "react";
+import type { ReactNode, RefObject, Dispatch, SetStateAction } from "react";
 import type { ModeKamera } from "@/lib/peta/animasi";
-import { Clapperboard, Clock, Navigation2 } from "lucide-react";
+import { Box, Clapperboard, Clock, Navigation2, TrainFront } from "lucide-react";
 import { IkonKabin, IkonKurang, IkonLokasi, IkonTambah } from "@/components/Ikon";
 
-// Tombol di kanan atas peta.
-const tombol =
-  "grid h-11 w-11 place-items-center text-[15px] font-semibold text-teks hover:bg-kartu focus-visible:outline-2 focus-visible:outline-teks";
+// Tombol di atas peta, masing-masing berikon dan bernama. Desktop: kanan atas. HP: kanan bawah, dalam jangkauan ibu jari.
+const TOMBOL =
+  "relative flex h-[3.25rem] w-[3.75rem] flex-col items-center justify-center gap-1 text-[11px] font-medium leading-none text-teks transition-colors hover:bg-kartu focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teks aria-pressed:bg-aksen aria-pressed:text-stone-950";
+const KOTAK = "flex flex-col overflow-hidden rounded-2xl bg-latar shadow-[0_4px_16px_-4px_rgb(60_36_8/0.35)]";
+// saat lembar HP terbuka separuh, tombol yang tidak menyangkut kereta terpilih disembunyikan
+const SAAT_RINGKAS = "max-md:group-data-[lembar=separuh]/app:hidden";
 
 type Props = {
   petaRef: RefObject<MapRef | null>;
@@ -15,6 +18,7 @@ type Props = {
   tiga: boolean;
   toggle3d: () => void;
   lokasiku: () => void;
+  onModel: () => void;
   adaPilihan: boolean;
   mode: ModeKamera;
   masukMode: (m: "kabin" | "sinema") => void;
@@ -24,65 +28,59 @@ type Props = {
   digeser: boolean;
 };
 
-export default function TombolPeta({ petaRef, kompasRef, tiga, toggle3d, lokasiku, adaPilihan, mode, masukMode, keluarMode, geserBuka, setGeserBuka, digeser }: Props) {
+export default function TombolPeta({ petaRef, kompasRef, tiga, toggle3d, lokasiku, onModel, adaPilihan, mode, masukMode, keluarMode, geserBuka, setGeserBuka, digeser }: Props) {
+  const kamera = (m: "kabin" | "sinema", nama: string, keterangan: string, ikon: ReactNode) => (
+    <button type="button" className={TOMBOL} onClick={() => (mode === m ? keluarMode() : masukMode(m))} aria-pressed={mode === m} aria-label={keterangan} title={keterangan}>
+      {ikon}
+      {nama}
+    </button>
+  );
   return (
-    <div className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] flex flex-col gap-1.5 md:right-4 md:top-4 md:gap-2">
-      <div className="flex flex-col overflow-hidden rounded-2xl bg-latar/95 shadow-md">
-        <button type="button" className={tombol} onClick={toggle3d} aria-pressed={tiga} aria-label={tx("Tampilan 3D")}>
-          {tiga ? "2D" : "3D"}
-        </button>
-        <button type="button" className={tombol} onClick={lokasiku} aria-label={tx("Lokasiku")}>
-          <IkonLokasi />
-        </button>
-        {adaPilihan && (
-          <button
-            type="button"
-            className={`${tombol} ${mode === "kabin" ? "bg-teks text-latar hover:bg-teks" : ""}`}
-            onClick={() => (mode === "kabin" ? keluarMode() : masukMode("kabin"))}
-            aria-pressed={mode === "kabin"}
-            aria-label={tx("Pandangan kabin masinis")}
-          >
-            <IkonKabin />
-          </button>
-        )}
-        {adaPilihan && (
-          <button
-            type="button"
-            className={`${tombol} ${mode === "sinema" ? "bg-teks text-latar hover:bg-teks" : ""}`}
-            onClick={() => (mode === "sinema" ? keluarMode() : masukMode("sinema"))}
-            aria-pressed={mode === "sinema"}
-            aria-label={tx("Kamera sinematik")}
-            title={tx("Kamera sinematik")}
-          >
-            <Clapperboard className="h-5 w-5" aria-hidden="true" />
-          </button>
-        )}
-        <button
-          type="button"
-          className={`${tombol} relative ${geserBuka ? "bg-teks text-latar hover:bg-teks" : ""}`}
-          onClick={() => setGeserBuka((x) => !x)}
-          aria-pressed={geserBuka}
-          aria-label={tx("Geser waktu")}
-        >
-          <Clock className="h-5 w-5" aria-hidden="true" />
-          {digeser && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-aksen ring-2 ring-latar" aria-hidden="true" />}
-        </button>
-      </div>
-      {/* HP memakai cubit untuk zoom */}
-      <div className="flex flex-col overflow-hidden rounded-2xl bg-latar/95 shadow-md max-md:hidden">
-        <button type="button" className={tombol} onClick={() => petaRef.current?.zoomIn()} aria-label={tx("Perbesar peta")}><IkonTambah /></button>
-        <button type="button" className={tombol} onClick={() => petaRef.current?.zoomOut()} aria-label={tx("Perkecil peta")}><IkonKurang /></button>
-      </div>
+    <div className="absolute right-3 flex flex-col items-end gap-2 transition-[bottom] duration-300 motion-reduce:transition-none max-md:bottom-9 max-md:group-data-[lembar=separuh]/app:bottom-[calc(56dvh_-_5rem_-_env(safe-area-inset-bottom))] md:right-4 md:top-4">
       <button
         ref={kompasRef}
         type="button"
-        className={`${tombol} overflow-hidden rounded-2xl bg-latar/95 shadow-md`}
+        className="grid h-11 w-11 place-items-center rounded-full bg-latar text-teks shadow-[0_4px_16px_-4px_rgb(60_36_8/0.35)] hover:bg-kartu focus-visible:outline-2 focus-visible:outline-teks md:order-last"
         style={{ display: "none" }}
         onClick={() => petaRef.current?.easeTo({ bearing: 0 })}
         aria-label={tx("Hadapkan peta ke utara")}
       >
         <Navigation2 className="h-5 w-5 fill-current" aria-hidden="true" />
       </button>
+      {adaPilihan && (
+        <div className={KOTAK}>
+          {kamera("kabin", tx("Kabin"), tx("Pandangan kabin masinis"), <IkonKabin />)}
+          {kamera("sinema", tx("Sinema"), tx("Kamera sinematik"), <Clapperboard className="h-5 w-5" aria-hidden="true" />)}
+        </div>
+      )}
+      <div className={KOTAK}>
+        <button type="button" className={TOMBOL} onClick={onModel} aria-label={tx("Lihat model 3D")} title={tx("Lihat model 3D")}>
+          <TrainFront className="h-5 w-5" aria-hidden="true" />
+          {tx("Model")}
+        </button>
+        <button type="button" className={`${TOMBOL} ${SAAT_RINGKAS}`} onClick={toggle3d} aria-pressed={tiga} aria-label={tx("Tampilan 3D")}>
+          <Box className="h-5 w-5" aria-hidden="true" />
+          3D
+        </button>
+        <button type="button" className={`${TOMBOL} ${SAAT_RINGKAS}`} onClick={() => setGeserBuka((x) => !x)} aria-pressed={geserBuka} aria-label={tx("Geser waktu")}>
+          <Clock className="h-5 w-5" aria-hidden="true" />
+          {tx("Waktu")}
+          {digeser && <span className="absolute right-3 top-1.5 h-2.5 w-2.5 rounded-full bg-aksen ring-2 ring-latar" aria-hidden="true" />}
+        </button>
+        <button type="button" className={`${TOMBOL} ${SAAT_RINGKAS}`} onClick={lokasiku} aria-label={tx("Lokasiku")}>
+          <IkonLokasi />
+          {tx("Lokasi")}
+        </button>
+      </div>
+      {/* HP memakai cubit untuk zoom */}
+      <div className={`${KOTAK} max-md:hidden`}>
+        <button type="button" className={`${TOMBOL} h-11`} onClick={() => petaRef.current?.zoomIn()} aria-label={tx("Perbesar peta")}>
+          <IkonTambah />
+        </button>
+        <button type="button" className={`${TOMBOL} h-11`} onClick={() => petaRef.current?.zoomOut()} aria-label={tx("Perkecil peta")}>
+          <IkonKurang />
+        </button>
+      </div>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { keWarna, Rakit, type Cetak, KACA, HITAM } from "./rakit";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PANJANG } from "@/lib/gerbong";
+import { XE } from "./rakit";
 
 // Benda pelengkap: bayangan, sorot lampu, tiang listrik, palang, pohon.
 let bayangan: { geo: THREE.PlaneGeometry; mat: THREE.MeshBasicMaterial } | null = null;
@@ -54,6 +55,46 @@ export const SOROT = () => {
     }),
   });
 };
+
+// Berkas cahaya di udara berdebu (volumetrik semu): kulit kerucut yang memudar ke tepi siluetnya, jadi terlihat berisi
+// dari segala arah tanpa menghitung volume per piksel. uv.y = 0 di lampu, 1 di ujung berkas.
+export const KUAT_BERKAS = { value: 0 };
+export const DETIK = { value: 0 }; // menggerakkan debu di dalam berkas
+export const BAHAN_BERKAS = new THREE.ShaderMaterial({
+  uniforms: { kuat: KUAT_BERKAS, detik: DETIK },
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending,
+  toneMapped: false,
+  vertexShader: `varying vec3 vN;
+varying vec3 vP;
+varying float vT;
+void main() {
+  mat3 m = mat3(instanceMatrix);
+  vec4 p = instanceMatrix * vec4(position, 1.0);
+  vN = m * (normal / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2])));
+  vP = p.xyz;
+  vT = uv.y;
+  gl_Position = projectionMatrix * modelViewMatrix * p;
+}`,
+  fragmentShader: `uniform float kuat;
+uniform float detik;
+varying vec3 vN;
+varying vec3 vP;
+varying float vT;
+void main() {
+  if (vP.z < 0.03) discard;
+  float hadap = abs(dot(normalize(vN), normalize(cameraPosition - vP)));
+  float debu = 0.82 + 0.18 * sin(vP.x * 0.9 + detik) * sin(vP.y * 1.3 - detik * 0.7) * sin(vP.z * 2.1 + detik * 0.4);
+  float a = kuat * debu * hadap * hadap * pow(max(0.0, 1.0 - vT), 1.8) * smoothstep(0.0, 0.04, vT);
+  gl_FragColor = vec4(1.0, 0.9, 0.72, a);
+}`,
+});
+let berkas: THREE.BufferGeometry | null = null;
+// Lampu depan kereta: menyorot 34 m ke depan dan sedikit menunduk.
+export const BERKAS_KERETA = () =>
+  (berkas ??= new THREE.CylinderGeometry(4.2, 0.35, 34, 28, 1, true).rotateZ(-Math.PI / 2).translate(17, 0, 0).rotateY(0.045).translate(XE + 0.1, 0, 1.6));
 
 let tiangGeo: THREE.BufferGeometry | null = null;
 export const TIANG = () =>

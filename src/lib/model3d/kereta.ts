@@ -1,7 +1,7 @@
-import { type V3, type Cat, XE, keWarna, urut, Rakit, type Cetak, panggangAO, susun, KACA, KACA_KABIN, BINGKAI, KOLONG, RUANG } from "./rakit";
+import { type V3, type Cat, XE, urut, Rakit, type Cetak, panggangAO, susun, KACA, KACA_KABIN, BINGKAI, KOLONG, RUANG } from "./rakit";
 import { type Profil, PROFIL } from "./profil";
 import { PINTU } from "./interior";
-import { bahanSisi, bahanStiker, type Kuas, RASIO_PITA, uvAtap, uvMuka, uvSisi, UV_LED, UV_LOGO } from "./stiker";
+import { bahanSisi, bahanStiker, type Kuas, RASIO_PITA, SKALA_PETA, uvAtap, uvMuka, uvSisi, UV_LED, UV_LOGO } from "./stiker";
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { JenisGerbong, KunciGaya } from "@/lib/gerbong";
@@ -38,14 +38,14 @@ const hidungX = (p: Profil, y: number, z: number) =>
 // Lubang pintu masuk sedalam ini ke badan; daun pintu bergeser di belakang dinding seperti aslinya.
 const DALAM_PINTU = 0.09;
 
-function badan(r: Rakit, tempel: Tempel, sisi: Tempel, p: Profil, kabin: boolean, panto: boolean, warna: string) {
+function badan(r: Rakit, tempel: Tempel, sisi: Tempel, p: Profil, kabin: boolean, panto: boolean) {
   const hw = p.lebar / 2;
   const panes = panelSisi(p, kabin);
   const jk = kabin ? p.jendelaKabin : undefined;
 
   const kelas = (x: number, z: number): Cat => {
     const d = kabin ? XE - x : Infinity;
-    if (z > p.sisiAtas) return p.sisi(x, z, d, warna);
+    if (z > p.sisiAtas) return p.sisi(x, z, d);
     if (jk && d > jk[0] - 0.05 && d < jk[1] + 0.05 && z > jk[2] - 0.05 && z < jk[3] + 0.05)
       return d > jk[0] && d < jk[1] && z > jk[2] && z < jk[3] ? KACA_KABIN : BINGKAI;
     if (d > p.kabinSisi)
@@ -58,7 +58,7 @@ function badan(r: Rakit, tempel: Tempel, sisi: Tempel, p: Profil, kabin: boolean
     for (const [a, b] of panes)
       if (x > a - 0.05 && x < b + 0.05 && z > p.kaca[0] - 0.05 && z < p.kaca[1] + 0.05)
         return x > a && x < b && z > p.kaca[0] && z < p.kaca[1] ? KACA : BINGKAI;
-    return p.sisi(x, z, d, warna);
+    return p.sisi(x, z, d);
   };
 
   const zSisi = urut([
@@ -134,7 +134,7 @@ function badan(r: Rakit, tempel: Tempel, sisi: Tempel, p: Profil, kabin: boolean
         const t = (ii: number, jj: number): V3 => (muka ? def(x, us[jj] * H[ii][0], H[ii][1]) : [x, us[jj] * H[ii][0], H[ii][1]]);
         const zm = (H[i][1] + H[i + 1][1]) / 2;
         const kacaDepan = muka && Math.abs((us[j] + us[j + 1]) / 2) * hw < lebarKaca && zm > z0 && zm < z1;
-        const w = kacaDepan ? KACA_KABIN : p.sisi(x, zm, muka ? 0 : Infinity, warna);
+        const w = kacaDepan ? KACA_KABIN : p.sisi(x, zm, muka ? 0 : Infinity);
         const [A, B, C, D] = [t(i, j), t(i, j + 1), t(i + 1, j + 1), t(i + 1, j)];
         if (x > 0) {
           r.tri(w, A, B, C);
@@ -301,7 +301,7 @@ function halus(r: Rakit, p: Profil, kabin: boolean) {
   }
   // alur dan perlengkapan atap
   const zAtap = (y: number) => p.sisiAtas + (p.puncak - p.sisiAtas) * Math.cbrt(1 - (Math.abs(y) / hw) ** 3);
-  const atap = p.sisi(0, p.puncak - 0.01, Infinity, PENANDA);
+  const atap = p.sisi(0, p.puncak - 0.01, Infinity);
   const ujung = kabin ? XE - p.zona - 0.25 : XE - 0.12;
   for (const y of [-0.82, -0.58, -0.3, 0.3, 0.58, 0.82].map((k) => k * hw)) r.kotak(atap, -XE + 0.12, ujung, y - 0.022, y + 0.022, zAtap(y) - 0.04, zAtap(y) + 0.022);
   for (const s of [-1, 1]) r.silinder(["baja", "#9aa0a7"], 0.08, 0.14, -9.3, s * 0.55 * hw, zAtap(0.55 * hw) + 0.05, "z", 0.06);
@@ -320,18 +320,28 @@ function halus(r: Rakit, p: Profil, kabin: boolean) {
   rinciMuka(r, p);
 }
 
-// Ring lampu, wiper, dan pegangan sungguhan di atas lukisan muka; letaknya dibaca dari lukisan itu sendiri.
+// Ring lampu dan penyapu kaca sungguhan di atas lukisan muka; letaknya dibaca dari lukisan itu sendiri.
 function rinciMuka(r: Rakit, p: Profil) {
   const kosong = () => {};
   const titik = (y: number, z: number, keluar: number): V3 => [hidungX(p, y, z) + keluar, y, z];
+  const sapu = (y0: number, z: number, y1: number) => {
+    const siku = titik((y0 + y1) / 2, z + 0.14, 0.04);
+    r.batang(["cat", "#0b0c0e"], titik(y0, z, 0.03), siku, 0.026);
+    r.batang(["cat", "#0b0c0e"], siku, titik(y1, z + 0.42, 0.03), 0.02);
+  };
   const kuas: Kuas = {
     isi: kosong,
+    kotak: kosong,
+    lubang: kosong,
     bentuk: kosong,
     garis: kosong,
     teks: kosong,
     poli: kosong,
     kaca: kosong,
+    kisi: kosong,
+    sorot: kosong,
     led: kosong,
+    sapu,
     lampu(_jenis, y0, z, jari) {
       for (const y of [-y0, y0]) {
         const e = 0.02;
@@ -341,17 +351,10 @@ function rinciMuka(r: Rakit, p: Profil) {
       }
     },
     wiper(y0, z) {
-      for (const s of [-1, 1]) {
-        const siku = titik(s * y0 * 0.55, z + 0.14, 0.04);
-        r.batang(["cat", "#0b0c0e"], titik(s * y0 * 0.25, z, 0.03), siku, 0.026);
-        r.batang(["cat", "#0b0c0e"], siku, titik(s * y0 * 0.75, z + 0.42, 0.03), 0.02);
-      }
+      for (const s of [-1, 1]) sapu(s * y0 * 0.25, z, s * y0 * 0.75);
     },
   };
-  p.lukis(kuas, PENANDA);
-  const z = p.kacaMuka[1] - 0.1;
-  const l = p.kacaMuka[0] * 0.9;
-  for (let k = 0; k < 6; k++) r.batang(TERANG, titik(-l + (l * k) / 3, z, 0.05), titik(-l + (l * (k + 1)) / 3, z, 0.05), 0.022);
+  p.lukis(kuas);
 }
 
 // Bentuk sederhana untuk peta bayangan. Sedikit lebih kecil dari badan aslinya; alat atapnya asli supaya bayangannya terbaca.
@@ -406,6 +409,7 @@ function daunPintu(p: Profil, arah: -1 | 1) {
       r.kotak(p.pintuWarna, a, b, ...y(0.075, 0.035), p.lantai, p.pintuAtas - 0.03);
       r.kotak(BINGKAI, ka - 0.025, kb + 0.025, ...y(0.05, 0.031), p.kacaPintu - 0.025, p.kaca[1] + 0.025);
       r.kotak(KACA, ka, kb, ...y(0.05, 0.027), p.kacaPintu, p.kaca[1]);
+      for (const [z0, z1, warna] of p.pitaPintu ?? []) r.kotak(["cat", warna], a, b, ...y(0.05, 0.033), z0, z1);
       const karet = arah < 0 ? b : a;
       r.kotak(BINGKAI, karet - 0.012, karet + 0.012, ...y(0.05, 0.03), p.lantai, p.pintuAtas - 0.03);
     }
@@ -434,17 +438,12 @@ function daunHalus(p: Profil, arah: -1 | 1) {
   return r.bagian();
 }
 
-export const DIESEL: Partial<Record<KunciGaya, boolean>> = { prameks: true, yia: true };
-
 type Bagian = Cetak[number] & { putar: boolean };
-export const kunciGerbong = (x: { gaya: KunciGaya; jenis: JenisGerbong; warna: string }) =>
-  `${x.gaya}|${x.jenis}|${PROFIL[x.gaya].warnaJalur ? x.warna : ""}`;
+export const kunciGerbong = (x: { gaya: KunciGaya; jenis: JenisGerbong }) => `${x.gaya}|${x.jenis}`;
 
-// Warna jalur sementara; diganti warna asli di warnai(). Tidak ada cat lain yang hijaunya tepat nol.
-const PENANDA = "#ff00ff";
 type Dasar = { bagian: Cetak; stiker: THREE.BufferGeometry; sisi: THREE.BufferGeometry; bayang: THREE.BufferGeometry };
 const dasar = new Map<string, Dasar>();
-// Bentuk dibangun sekali per tipe; gerbong depan/belakang dan semua warna jalur memakai bentuk yang sama.
+// Bentuk dibangun sekali per tipe; gerbong depan dan belakang memakai bentuk yang sama.
 function bentuk(g: KunciGaya, kabin: boolean, panto: boolean) {
   const kunci = `${g}|${kabin}|${panto}`;
   let hasil = dasar.get(kunci);
@@ -453,12 +452,12 @@ function bentuk(g: KunciGaya, kabin: boolean, panto: boolean) {
   const tempel: Tempel = { pos: [], uv: [] };
   const sisi: Tempel = { pos: [], uv: [] };
   const inti = new Rakit();
-  badan(inti, tempel, sisi, p, kabin, panto, PENANDA);
+  badan(inti, tempel, sisi, p, kabin, panto);
   stikerSisi(tempel, p);
   const rinci = new Rakit();
   kolong(rinci, p, kabin);
   p.atas(rinci, panto ? "panto" : "tengah", p);
-  if (kabin) p.depan(rinci, p, PENANDA);
+  if (kabin) p.depan(rinci, p);
   const dekat = new Rakit();
   halus(dekat, p, kabin);
 
@@ -472,7 +471,8 @@ function bentuk(g: KunciGaya, kabin: boolean, panto: boolean) {
     [...geser(dekat.bagian(), 0), ...geser(daunHalus(p, -1), -1), ...geser(daunHalus(p, 1), 1)],
   ]);
   // gerbong sebelah ikut meneduhi ujung gerbong
-  panggangAO(bagian, (x, y, z) => (x < -XE - 1.1 || (!kabin && x > XE + 1.1)) && Math.abs(y) < p.lebar / 2 && z < p.puncak);
+  const [y, z] = [p.lebar / 2, p.puncak];
+  panggangAO(bagian, [[[-Infinity, -y, 0], [-XE - 1.1, y, z]], ...(kabin ? [] : [[[XE + 1.1, -y, 0], [Infinity, y, z]] as [V3, V3]])]);
 
   const jadiStiker = (t: Tempel) => {
     const datar = new THREE.BufferGeometry();
@@ -487,35 +487,33 @@ function bentuk(g: KunciGaya, kabin: boolean, panto: boolean) {
   return hasil;
 }
 
-// Salinan ringan: titik, normal, dan indeks dipakai bersama; hanya warna yang disalin.
-function warnai(geo: THREE.BufferGeometry, warna?: string) {
+// Salinan ringan: semua titik dipakai bersama; yang berbeda hanya atribut instans dan rentang gambarnya.
+export function salin(geo: THREE.BufferGeometry) {
   const x = new THREE.BufferGeometry();
   x.setIndex(geo.index);
   for (const [nama, a] of Object.entries(geo.attributes)) x.setAttribute(nama, a);
-  if (!warna) return x;
-  const w = keWarna(warna);
-  const c = geo.getAttribute("color").clone() as THREE.BufferAttribute;
-  for (let i = 0; i < c.count; i++) {
-    const k = c.getX(i);
-    if (k > 0 && c.getY(i) === 0) c.setXYZ(i, w.r * k, w.g * k, w.b * k);
-  }
-  x.setAttribute("color", c);
   return x;
 }
 
-const cetakan = new Map<string, Bagian[]>();
-export function gerbong(g: KunciGaya, jenis: JenisGerbong, warna: string, kunci: string) {
-  let hasil = cetakan.get(kunci);
-  if (hasil) return hasil;
+// skala: ketajaman tekstur (lihat SKALA_PETA).
+export function rakitGerbong(g: KunciGaya, jenis: JenisGerbong, skala: number): Bagian[] {
   const p = PROFIL[g];
   const putar = jenis === "belakang";
   const { bagian, stiker, sisi, bayang } = bentuk(g, putar || jenis === "depan", jenis === "panto" && Boolean(p.panto));
-  hasil = bagian.map(({ geo, mat, batas }) => ({ geo: warnai(geo, p.warnaJalur ? warna : undefined), mat: PINTU(mat), putar, batas }));
-  // sisi lebih dulu: sesama transparan digambar menurut urutan dibuat, dan logo ada di atas lukisan sisi
   const batas = [Infinity];
-  hasil.push({ geo: warnai(sisi), mat: bahanSisi(p, warna, `${g}|${p.warnaJalur ? warna : ""}`, (k) => panelSisi(p, k)), putar, batas });
-  hasil.push({ geo: warnai(stiker), mat: bahanStiker(p, putar, warna, `${g}|${putar}|${p.warnaJalur ? warna : ""}`), putar, batas });
-  hasil.push({ geo: bayang, mat: BAHAN_BAYANG, putar, batas });
-  cetakan.set(kunci, hasil);
+  return [
+    ...bagian.map(({ geo, mat, batas }) => ({ geo: salin(geo), mat: PINTU(mat), putar, batas })),
+    // sisi lebih dulu: sesama transparan digambar menurut urutan dibuat, dan logo ada di atas lukisan sisi
+    { geo: salin(sisi), mat: bahanSisi(p, g, skala, (k) => panelSisi(p, k)), putar, batas },
+    { geo: salin(stiker), mat: bahanStiker(p, putar, g, skala), putar, batas },
+    { geo: salin(bayang), mat: BAHAN_BAYANG, putar, batas },
+  ];
+}
+
+const cetakan = new Map<string, Bagian[]>();
+export function gerbong(g: KunciGaya, jenis: JenisGerbong) {
+  const kunci = kunciGerbong({ gaya: g, jenis });
+  let hasil = cetakan.get(kunci);
+  if (!hasil) cetakan.set(kunci, (hasil = rakitGerbong(g, jenis, SKALA_PETA)));
   return hasil;
 }

@@ -4,6 +4,7 @@ import type { InfoKereta } from "./keretaPilihan";
 import { Marker } from "react-map-gl/maplibre";
 import { Cctv } from "lucide-react";
 import type { Kamera } from "@/data/cctv";
+import { teksDi } from "@/lib/langit";
 import { formatLagi, type Keberangkatan, type Stasiun } from "@/lib/posisi";
 
 // Penanda DOM: jam tiba di stasiun berikutnya, ikon stasiun, dan kamera CCTV saat zoom dekat.
@@ -40,8 +41,8 @@ export default memo(function PenandaPeta({ berikut, warna, zoomDekat, terlihat, 
           style={{ pointerEvents: "none", zIndex: 3 - i }}
         >
           <span
-            className={`block whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums shadow-md ${i === 0 ? "text-white" : "bg-latar text-teks ring-1 ring-garis"}`}
-            style={i === 0 ? { background: warna } : undefined}
+            className={`block whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums shadow-md ${i === 0 ? "" : "bg-latar text-teks ring-1 ring-garis"}`}
+            style={i === 0 ? { background: warna, color: teksDi(warna) } : undefined}
           >
             {s.jam}
           </span>
@@ -57,7 +58,7 @@ export default memo(function PenandaPeta({ berikut, warna, zoomDekat, terlihat, 
             <button
               type="button"
               aria-label={tx("Stasiun {0}", { 0: s.nama }) + (papan ? `, ${papan.trip.tujuan} ${formatLagi(papan.lagi)}` : "")}
-              className="group relative grid h-7 w-7 cursor-pointer place-items-center rounded-xl border-2 border-teks bg-latar text-teks shadow-md focus-visible:outline-2 focus-visible:outline-teks"
+              className="group relative grid h-7 w-7 cursor-pointer place-items-center rounded-xl border-2 border-aksen bg-latar text-teks shadow-md focus-visible:outline-2 focus-visible:outline-teks"
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <rect x="5" y="2.5" width="14" height="13" rx="3" />
@@ -76,7 +77,7 @@ export default memo(function PenandaPeta({ berikut, warna, zoomDekat, terlihat, 
                   aria-hidden="true"
                 >
                   <span className="max-w-24 truncate">{papan.trip.tujuan}</span>
-                  <span className="rounded-full px-1.5 font-semibold tabular-nums text-white" style={{ background: warnaRute(papan.trip.rute) }}>
+                  <span className="rounded-full px-1.5 font-semibold tabular-nums" style={{ background: warnaRute(papan.trip.rute), color: teksDi(warnaRute(papan.trip.rute)) }}>
                     {formatLagi(papan.lagi)}
                   </span>
                 </span>
@@ -88,7 +89,7 @@ export default memo(function PenandaPeta({ berikut, warna, zoomDekat, terlihat, 
         })}
       {saya && (
         <Marker longitude={saya.lng} latitude={saya.lat} anchor="center" style={{ pointerEvents: "none" }}>
-          <span role="img" aria-label={tx("Lokasi Anda")} className="block h-4 w-4 rounded-full border-2 border-white bg-blue-600 ring-4 ring-blue-600/25" />
+          <span role="img" aria-label={tx("Lokasi Anda")} className="block h-4 w-4 rounded-full border-2 border-white bg-aksen ring-4 ring-aksen/30" />
         </Marker>
       )}
       {kamera.map((k) => (
@@ -106,10 +107,10 @@ export default memo(function PenandaPeta({ berikut, warna, zoomDekat, terlihat, 
             type="button"
             aria-label={`CCTV ${k.nama}`}
             title={k.nama}
-            className="grid h-11 w-11 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-aksen"
+            className="grid h-11 w-11 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-aksen-teks"
           >
             {/* lingkaran 32px di dalam area sentuh 44px */}
-            <span className="grid h-8 w-8 place-items-center rounded-full border-2 border-latar bg-teks text-latar shadow-md">
+            <span className="grid h-8 w-8 place-items-center rounded-full border-2 border-latar bg-aksen text-stone-950 shadow-md">
               <Cctv className="h-4 w-4" aria-hidden="true" />
             </span>
           </button>

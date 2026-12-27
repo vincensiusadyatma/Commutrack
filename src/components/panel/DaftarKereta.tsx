@@ -50,12 +50,12 @@ export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan
   return (
     <>
       {tujuanList.length > 1 && (
-        <label className="mb-3 flex items-center gap-2 text-[14px] text-teks-redup">
+        <label className="mb-4 flex items-center gap-3 text-[14px] text-teks-redup">
           <span className="shrink-0">{tx("Arah")}</span>
           <select
             value={tujuanAktif}
             onChange={(e) => setTujuan(e.target.value)}
-            className="min-w-0 flex-1 rounded-lg bg-kartu min-h-11 px-2.5 py-2 text-base text-teks ring-1 md:min-h-0 md:text-[14px] ring-garis focus-visible:outline-2 focus-visible:outline-aksen"
+            className="min-h-11 min-w-0 flex-1 rounded-xl bg-kartu px-3 text-base text-teks focus-visible:outline-2 focus-visible:outline-aksen-teks md:min-h-10 md:text-[14px]"
           >
             <option value="semua">{tx("Semua tujuan")}</option>
             {tujuanList.map((t) => (
@@ -66,73 +66,63 @@ export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan
           </select>
         </label>
       )}
-      <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="text-[17px] font-semibold text-teks">{tx("Jadwal hari ini")}</h2>
-        <span className="text-[13px] text-teks-redup">
+      <div className="mb-1 flex items-baseline justify-between gap-3">
+        <h2 className="text-[18px] font-semibold text-teks">{tx("Jadwal hari ini")}</h2>
+        <span className="text-[13px] tabular-nums text-teks-redup">
           {trips.length} {tx("kereta ·")} {kereta.length} {tx("berjalan")}
         </span>
       </div>
-      <ul className="divide-y divide-garis overflow-hidden rounded-2xl bg-kartu">
+      <ul className="-mx-2">
         {now === null
           ? // jadwal belum siap (sebelum jam pertama terbaca): kerangka kosong
             Array.from({ length: 5 }, (_, i) => (
-              <li key={i} className="p-3" aria-hidden="true">
+              <li key={i} className="p-2" aria-hidden="true">
                 <Skeleton />
               </li>
             ))
-          : daftarKereta.slice(0, batas).map((t, i) => {
-            const r = ruteDari(t.rute);
-            const k = kereta.find((x) => x.no === t.no);
-            const st = status(t, stasiunRute(t.rute), now);
-            const asal = urutan(t, stasiunRute(t.rute))[0];
-            return (
-              <li key={t.no} className={`${i < 12 ? "masuk" : ""} [contain-intrinsic-size:auto_4.5rem] [content-visibility:auto]`} style={{ animationDelay: `${i * 25}ms` }}>
-                <button
-                  type="button"
-                  className={`${BARIS} ${st === "berjalan" ? "bg-gradient-to-r from-aksen/20 to-transparent shadow-[inset_3px_0_0_var(--aksen)]" : ""}`}
-                  onClick={() => onKereta(t.no)}
-                >
-                  <IkonRute rute={r} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[16px] font-medium text-teks">
-                      {t.jam[0]} → {t.jam[t.jam.length - 1]}
+          : daftarKereta.slice(0, batas).map((t) => {
+              const s = stasiunRute(t.rute);
+              const k = kereta.find((x) => x.no === t.no);
+              const st = status(t, s, now);
+              const lagi = menitTrip(t)[0] - now;
+              // bagian perjalanan yang sudah ditempuh, sama dengan garis jalur di atas peta
+              const maju = k ? (k.berhenti ? k.ke : k.ke - 1 + k.maju) / Math.max(1, s.length - 1) : 0;
+              return (
+                <li key={t.no} className="[contain-intrinsic-size:auto_4.5rem] [content-visibility:auto]">
+                  <button type="button" className={`${BARIS} ${st === "selesai" ? "opacity-60" : ""}`} onClick={() => onKereta(t.no)}>
+                    <span className="w-11 shrink-0 tabular-nums">
+                      <span className="block text-[16px] font-semibold leading-tight text-teks">{t.jam[0]}</span>
+                      <span className="block text-[13px] text-teks-redup">{t.jam[t.jam.length - 1]}</span>
                     </span>
-                    <span className="block truncate text-[14px] text-teks-redup">
-                      {t.no} ·{" "}
-                      {k
-                        ? k.berhenti
-                          ? tx("Berhenti di {0}, berangkat {1}", { 0: k.berikutnya, 1: k.tiba })
-                          : tx("Menuju {0}, tiba {1}", { 0: k.berikutnya, 1: k.tiba })
-                        : `${asal.nama} → ${t.tujuan}`}
+                    <IkonRute rute={ruteDari(t.rute)} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-medium text-teks">{t.tujuan}</span>
+                      <span className="block truncate text-[13px] text-teks-redup">
+                        {k
+                          ? k.berhenti
+                            ? tx("Berhenti di {0}, berangkat {1}", { 0: k.berikutnya, 1: k.tiba })
+                            : tx("Menuju {0}, tiba {1}", { 0: k.berikutnya, 1: k.tiba })
+                          : tx("{0} dari {1}", { 0: t.no, 1: urutan(t, s)[0].nama })}
+                      </span>
+                      {k && (
+                        <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-garis" aria-hidden="true">
+                          <span className="block h-full rounded-full bg-aksen" style={{ width: `${maju * 100}%` }} />
+                        </span>
+                      )}
                     </span>
-                  </span>
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ${
-                      st === "berjalan"
-                        ? "bg-aksen text-stone-900"
-                        : st === "belum"
-                          ? "bg-latar text-teks ring-1 ring-garis"
-                          : "bg-garis text-teks-redup"
-                    }`}
-                  >
-                    {st === "berjalan"
-                      ? tx("Berjalan")
-                      : st === "belum"
-                        ? now !== null && menitTrip(t)[0] - now < 60
-                          ? tx("Berangkat {0}", { 0: formatLagi(menitTrip(t)[0] - now) })
-                          : tx("Belum berangkat")
-                        : tx("Selesai")}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
+                    <span className={`shrink-0 text-[13px] font-semibold tabular-nums ${st === "berjalan" ? "text-aksen-teks" : st === "belum" ? "text-teks" : "text-teks-redup"}`}>
+                      {st === "berjalan" ? tx("Berjalan") : st === "selesai" ? tx("Selesai") : lagi < 60 ? formatLagi(lagi) : tx("Belum berangkat")}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
       </ul>
       {daftarKereta.length > batas && (
         <button
           type="button"
           onClick={onTambah}
-          className="mt-3 w-full rounded-xl bg-kartu px-4 py-3 text-[14px] font-medium text-teks transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks"
+          className="mt-3 min-h-12 w-full rounded-2xl bg-kartu px-4 text-[14px] font-medium text-teks transition-colors hover:bg-garis focus-visible:outline-2 focus-visible:outline-teks"
         >
           {tx("Tampilkan lebih banyak (")}{daftarKereta.length - batas} {tx("lagi)")}
         </button>

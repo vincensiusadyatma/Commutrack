@@ -3,13 +3,14 @@ import { tx, useBahasa } from "@/lib/bahasa";
 import TombolBahasa from "./TombolBahasa";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, Check, ChevronUp, Moon, Search, Share2, Sun, X } from "lucide-react";
+import { ArrowLeft, ChevronUp, Map as IkonPeta, MapPin, Moon, Route, Search, Sun, TrainFront, X } from "lucide-react";
 import { jamDari, keberangkatan, keretaAktif, menitDari, menitTrip, posisi, urutan } from "@/lib/posisi";
 import type { GrupSistem, IdWilayah } from "@/lib/data";
 import { waktu } from "@/lib/jam";
 import { PERUBAHAN, type Perubahan } from "@/lib/perubahan";
 import { useData } from "@/lib/konteks";
 import { gantiTema, langgananTema, temaEfektif, type Tema } from "@/lib/tema";
+import type { KunciGaya } from "@/lib/gerbong";
 import type { Rute } from "@/data/rute";
 import Detail, { DetailRute } from "./Detail";
 import DetailStasiun from "./DetailStasiun";
@@ -20,7 +21,6 @@ import { ambil, taruh } from "@/lib/simpan";
 import Link from "next/link";
 import DetailCctv from "./DetailCctv";
 import Frekuensi from "./Frekuensi";
-import Terdekat from "./Terdekat";
 import ChipSistem from "./panel/ChipSistem";
 import DaftarKereta from "./panel/DaftarKereta";
 import Stasiunku, { useStasiunku } from "./panel/Stasiunku";
@@ -30,28 +30,35 @@ import { useLembar, type Panel } from "./panel/useLembar";
 
 // MapLibre butuh window, jadi peta tidak dirender di server
 const Peta = dynamic(() => import("./Peta"), { ssr: false });
+const PamerKereta = dynamic(() => import("./PamerKereta"), { ssr: false });
 
 const TAB = ["Kereta", "Rute", "Stasiun"] as const;
-const TAB_EN = { Kereta: "Trains", Rute: "Routes", Stasiun: "Stations" };
+type Tab = (typeof TAB)[number];
+const TAB_EN: Record<Tab, string> = { Kereta: "Trains", Rute: "Routes", Stasiun: "Stations" };
+const IKON_TAB = { Kereta: TrainFront, Rute: Route, Stasiun: MapPin };
+const TOMBOL_KEPALA =
+  "grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-kepala-teks/10 focus-visible:outline-2 focus-visible:outline-kepala-teks";
 // jadwal dirender per bagian: ribuan baris sekaligus membuat DOM besar dan animasi tersendat
 const BATAS_DAFTAR = 60;
 
-// panel bawah di HP menumpang di atas peta: satu baris info, setengah layar (peta + detail), atau penuh
-const TINGGI_PANEL: Record<Panel, string> = {
-  mini: "h-[calc(4.75rem+env(safe-area-inset-bottom))]",
-  separuh: "h-[50dvh]",
-  penuh: "h-dvh pt-[env(safe-area-inset-top)]",
+// Lembar bawah di HP: setinggi layar dan hanya digeser naik-turun, jadi isinya tidak ditata ulang selama bergerak.
+// Yang terlihat: satu baris info, separuh layar (peta + detail), atau penuh. Ukuran 7,25rem dan 56dvh juga dipakai di
+// useLembar, Peta, dan kontrol peta.
+const LETAK_PANEL: Record<Panel, string> = {
+  mini: "translate-y-[calc(100dvh_-_7.25rem_-_env(safe-area-inset-bottom))]",
+  separuh: "translate-y-[44dvh]",
+  penuh: "translate-y-0",
 };
 
 export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => void; onSiap: () => void; wilayah: IdWilayah }) {
-  const { judul, atribusi, RUTE, TRIPS: trips, SEMUA_STASIUN, stasiunRute, relRute, intervalRute, tripRute, layananDi, CCTV, cctvDekat, tarifRute, berlaku } = useData();
+  const { judul, atribusi, RUTE, TRIPS: trips, SEMUA_STASIUN, stasiunRute, relRute, intervalRute, tripRute, layananDi, gayaRute, CCTV, cctvDekat, tarifRute, berlaku } = useData();
   const ruteDari = (id: string) => RUTE.find((r) => r.id === id)!;
   const bahasa = useBahasa();
   const [now, setNow] = useState<number | null>(null);
   // pencarian perjalanan disimpan di sini, supaya tidak hilang saat melihat detail kereta
   const rencana = useRencana(wilayah, SEMUA_STASIUN);
   // tautan hasil cari rute langsung membuka tab Rute
-  const [tab, setTab] = useState<(typeof TAB)[number]>(rencana.dariTautan ? "Rute" : "Kereta");
+  const [tab, setTab] = useState<Tab>(rencana.dariTautan ? "Rute" : "Kereta");
   const [q, setQ] = useState("");
   // filter arah: tujuan akhir kereta ("semua" = tanpa filter)
   const [tujuanF, setTujuanF] = useState("semua");
@@ -77,6 +84,9 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
   const [pilihKamera, setPilihKamera] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>(rencana.dariTautan ? "penuh" : "mini");
   const { lembar, pegangan } = useLembar(setPanel);
+  // tipe kereta yang modelnya sedang dilihat di penampil 3D
+  const [model, setModel] = useState<KunciGaya | null>(null);
+  const tipeWilayah = useMemo(() => [...new Set(RUTE.map((r) => gayaRute(r.id)))], [RUTE, gayaRute]);
   // tema dibaca dari penyimpanan/sistem; saat render server dianggap terang
   const tema = useSyncExternalStore(langgananTema, temaEfektif, (): Tema => "terang");
 
@@ -117,6 +127,23 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
     setPilihRute(null);
     setFokus({ lat: s.lat, lng: s.lng });
   }, [SEMUA_STASIUN]);
+  // lepas semua pilihan dan saringan, supaya semua kereta terlihat lagi
+  const lepasPilihan = useCallback(() => {
+    setPilih(null);
+    setPilihStasiun(null);
+    setPilihRute(null);
+    setPilihKamera(null);
+    setSistem("semua");
+    setFokus(null);
+    setPanel("mini");
+  }, []);
+  const bukaTab = (t: Tab) => {
+    setTab(t);
+    setPilih(null);
+    setPilihStasiun(null);
+    setPilihRute(null);
+    setPilihKamera(null);
+  };
   const kameraPilih = CCTV.find((k) => k.id === pilihKamera);
   // stasiun yang sedang dibuka tetap diingat, jadi menutup kamera kembali ke stasiun itu
   const bukaKamera = useCallback((id: string) => {
@@ -181,245 +208,249 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
   // ganti tab atau buka detail = konten masuk ulang dengan animasi
   const kunciKonten = `${tab}-${pilih ?? ""}-${pilihStasiun ?? ""}-${pilihRute ?? ""}-${pilihKamera ?? ""}`;
 
+  const namaTab = (t: Tab) => (bahasa === "en" ? TAB_EN[t] : t);
+
   return (
     <div className="group/app relative h-dvh overflow-hidden md:flex" data-lembar={panel}>
       <aside
         ref={lembar}
-        className={`group/lembar absolute inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden rounded-t-3xl bg-latar pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_24px_rgb(0_0_0/0.18)] transition-[height] duration-300 ease-out motion-reduce:transition-none data-[seret]:transition-none md:static md:h-full md:w-[400px] md:shrink-0 md:overflow-visible md:rounded-none md:p-0 md:shadow-none ${TINGGI_PANEL[panel]}`}
+        className={`group/lembar absolute inset-x-0 top-0 z-30 flex h-dvh flex-col overflow-hidden rounded-t-[1.75rem] bg-latar shadow-[0_-8px_30px_-6px_rgb(60_36_8/0.28)] transition-[translate] duration-300 ease-out will-change-[translate] motion-reduce:transition-none data-[seret]:transition-none md:static md:h-full md:w-[416px] md:shrink-0 md:translate-none md:rounded-none md:border-r md:border-garis md:shadow-none md:will-change-auto ${LETAK_PANEL[panel]}`}
       >
-        <div className="h-1 shrink-0 bg-gradient-to-r from-amber-500 via-orange-400 to-rose-500 max-md:hidden" aria-hidden="true" />
         {/* pegangan (HP): seret atau ketuk untuk mengubah tinggi; saat ringkas sekaligus menampilkan satu baris info */}
         <button
           type="button"
           {...pegangan}
           aria-label={panel === "mini" ? undefined : panel === "penuh" ? tx("Ciutkan panel") : tx("Naikkan panel")}
           aria-expanded={panel !== "mini"}
-          className={`flex w-full shrink-0 touch-none flex-col items-center px-5 pt-2.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teks md:hidden ${panel === "mini" ? "h-[4.75rem]" : "h-9"}`}
+          className={`flex w-full shrink-0 touch-none flex-col items-center bg-kepala px-5 pt-2 text-kepala-teks focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-kepala-teks md:hidden ${panel === "mini" ? "h-[3.75rem]" : panel === "separuh" ? "h-7" : "h-[calc(1.75rem_+_env(safe-area-inset-top))] justify-end pb-3"}`}
         >
-          <span className="h-1.5 w-10 shrink-0 rounded-full bg-garis" aria-hidden="true" />
+          <span className="h-1.5 w-11 shrink-0 rounded-full bg-kepala-teks/30" aria-hidden="true" />
           {panel === "mini" && (
-            <span className="flex w-full flex-1 items-center justify-between gap-3 text-left">
-              <span className="shrink-0 text-[16px] font-semibold tabular-nums text-teks">
-                {now !== null ? `${jamDari(now)} WIB` : tx("Memuat jam…")}
-              </span>
-              <span className="truncate text-[14px] text-teks-redup">
+            <span className="flex w-full flex-1 items-center gap-3 text-left">
+              <span className="shrink-0 text-[17px] font-semibold tabular-nums">{now !== null ? jamDari(now) : "--:--"}</span>
+              <span className="min-w-0 flex-1 truncate text-[14px] text-kepala-redup">
                 {kameraPilih
                   ? `CCTV ${tx(kameraPilih.nama)}`
                   : tripPilih
-                  ? tx("Kereta {0} → {1}", { 0: tripPilih.no, 1: tripPilih.tujuan })
-                  : stasiunTerpilih
-                    ? stasiunTerpilih.nama
-                    : berikut
-                      ? tx("{0} · {1} ke {2}", { 0: namaStasiunku, 1: berikut.jam, 2: berikut.trip.tujuan })
-                      : tx("{0} kereta berjalan", { 0: kereta.length })}
+                    ? tx("Kereta {0} → {1}", { 0: tripPilih.no, 1: tripPilih.tujuan })
+                    : stasiunTerpilih
+                      ? stasiunTerpilih.nama
+                      : berikut
+                        ? tx("{0} · {1} ke {2}", { 0: namaStasiunku, 1: berikut.jam, 2: berikut.trip.tujuan })
+                        : tx("{0} kereta berjalan", { 0: kereta.length })}
               </span>
-              <ChevronUp className="h-5 w-5 shrink-0 text-teks-redup" aria-hidden="true" />
+              <ChevronUp className="h-5 w-5 shrink-0 text-kepala-redup" aria-hidden="true" />
             </span>
           )}
         </button>
+
         <div className={`flex min-h-0 flex-1 flex-col ${panel === "mini" ? "max-md:invisible max-md:group-data-[seret]/lembar:visible" : ""}`}>
-        <header className="flex items-center gap-2 px-5 md:gap-3 md:pt-5">
-          <button
-            type="button"
-            onClick={() => {
-              // detail terbuka: panah menutup detail dulu, baru kembali ke pilihan wilayah
-              if (kameraPilih) setPilihKamera(null);
-              else if (adaDetail) {
-                setPilih(null);
-                setPilihStasiun(null);
-                setPilihRute(null);
-              } else onKembali();
-            }}
-            aria-label={adaDetail ? tx("Tutup detail") : tx("Kembali ke pilihan wilayah")}
-            className="-ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-teks transition-colors hover:bg-kartu focus-visible:outline-2 focus-visible:outline-teks"
-          >
-            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-[18px] font-semibold tracking-tight text-teks max-md:truncate md:text-[22px]">{judul}</h1>
-            <p className="mt-0.5 flex items-center gap-2 text-[14px] text-teks-redup">
-              <span className="relative flex h-2 w-2" aria-hidden="true">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-aksen opacity-75 motion-reduce:animate-none" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-aksen" />
-              </span>
-              {now !== null ? (
-                <time className="font-semibold tabular-nums text-teks" aria-label={tx("Jam sekarang")}>
-                  {jamDari(now)} WIB
-                </time>
-              ) : (
-                tx("Memuat jam…")
-              )}
+          <div className={`shrink-0 bg-kepala pb-3.5 text-kepala-teks md:pb-4 ${adaDetail ? "max-md:hidden" : ""}`}>
+            <header className="flex items-center gap-0.5 px-3 md:px-4 md:pt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  // detail terbuka: panah menutup detail dulu, baru kembali ke pilihan wilayah
+                  if (kameraPilih) setPilihKamera(null);
+                  else if (adaDetail) bukaTab(tab);
+                  else onKembali();
+                }}
+                aria-label={adaDetail ? tx("Tutup detail") : tx("Kembali ke pilihan wilayah")}
+                className={TOMBOL_KEPALA}
+              >
+                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <div className="min-w-0 flex-1 px-1">
+                <h1 className="truncate text-[18px] font-semibold leading-tight tracking-tight md:text-[20px]">{judul}</h1>
+                <p className="truncate text-[13px] tabular-nums text-kepala-redup">
+                  {now !== null ? `${jamDari(now)} WIB · ${tx("{0} kereta berjalan", { 0: kereta.length })}` : tx("Memuat jam…")}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={gantiTema}
+                aria-label={tema === "gelap" ? tx("Pakai tema terang") : tx("Pakai tema gelap")}
+                aria-pressed={tema === "gelap"}
+                title={tema === "gelap" ? tx("Tema terang") : tx("Tema gelap")}
+                className={TOMBOL_KEPALA}
+              >
+                {tema === "gelap" ? <Sun className="h-5 w-5" aria-hidden="true" /> : <Moon className="h-5 w-5" aria-hidden="true" />}
+              </button>
+            </header>
+
+            <div role="group" aria-label={tx("Tampilan")} className="mx-4 mt-3.5 grid h-11 grid-cols-3 gap-1 max-md:hidden">
+              {TAB.map((t) => {
+                const Ikon = IKON_TAB[t];
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    aria-pressed={tab === t}
+                    onClick={() => bukaTab(t)}
+                    className="flex items-center justify-center gap-2 rounded-2xl text-[14px] font-medium text-kepala-redup transition-colors hover:bg-kepala-teks/10 hover:text-kepala-teks focus-visible:outline-2 focus-visible:outline-kepala-teks aria-pressed:bg-kepala-teks aria-pressed:font-semibold aria-pressed:text-kepala"
+                  >
+                    <Ikon className="h-4 w-4" aria-hidden="true" />
+                    {namaTab(t)}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className={`${adaDetail ? "hidden" : "relative"} mx-4 mt-2.5`}>
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-teks-redup" aria-hidden="true" />
+              <input
+                type="search"
+                value={q}
+                onChange={(e) => cariBaru(e.target.value)}
+                onFocus={() => setPanel("penuh")}
+                placeholder={tx("Cari kereta atau stasiun")}
+                aria-label={tx("Cari kereta atau stasiun")}
+                className="h-12 w-full min-w-0 rounded-2xl bg-latar pl-11 pr-3 text-base text-teks outline-none placeholder:text-teks-redup focus-visible:ring-2 focus-visible:ring-kepala-teks md:h-11 md:text-[15px]"
+              />
+            </div>
+          </div>
+
+          {pengumuman && !adaDetail && (
+            <div role="status" className="mx-4 mt-3 flex items-start gap-2 rounded-2xl bg-aksen/12 py-2.5 pl-4 pr-1.5 text-[14px] leading-snug text-teks">
+              <p className="min-w-0 flex-1 py-1">{tx(pengumuman.teks)}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  taruh(`pengumuman-${pengumuman.id}`, "1");
+                  setPengumuman(null);
+                }}
+                aria-label={tx("Tutup pengumuman")}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-teks-redup transition-colors hover:bg-hover hover:text-teks focus-visible:outline-2 focus-visible:outline-teks"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          <div key={kunciKonten} className={`masuk panel-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 md:pb-5 ${panel === "penuh" ? "max-md:pb-[calc(5rem_+_env(safe-area-inset-bottom))]" : "max-md:pb-[calc(44dvh_+_5rem_+_env(safe-area-inset-bottom))]"}`}>
+            {tripPilih && (
+              <Detail
+                key={tripPilih.no}
+                trip={tripPilih}
+                rute={ruteDari(tripPilih.rute)}
+                stasiun={stasiunRute(tripPilih.rute)}
+                now={now}
+                aktif={kereta.find((k) => k.no === tripPilih.no)}
+                tarif={tarifRute(ruteDari(tripPilih.rute))}
+                stasiunku={stasiunku}
+                salin={salin}
+                onBagikan={bagikan}
+                onModel={() => setModel(gayaRute(tripPilih.rute))}
+                onTutup={() => setPilih(null)}
+                onStasiun={(s) => {
+                  ke(s.lat, s.lng);
+                  setPanel("separuh");
+                }}
+              />
+            )}
+            {/* di HP panel ringkas menyembunyikan isi: pemutar dilepas supaya siaran tidak terus diunduh */}
+            {kameraPilih && panel !== "mini" && <DetailCctv key={kameraPilih.id} kamera={kameraPilih} onTutup={() => setPilihKamera(null)} />}
+            {stasiunTerpilih && !kameraPilih && (
+              <DetailStasiun
+                stasiun={stasiunTerpilih}
+                layanan={layananDi(stasiunTerpilih.kode).join(" · ")}
+                berangkat={
+                  now === null
+                    ? []
+                    : keberangkatan(trips, stasiunRute, stasiunTerpilih.kode, now).map((b) => ({ ...b, rute: ruteDari(b.trip.rute) }))
+                }
+                kamera={cctvDekat(stasiunTerpilih)}
+                favorit={favorit.includes(stasiunTerpilih.kode)}
+                salin={salin}
+                onBagikan={bagikan}
+                onFavorit={() => gantiFavorit(stasiunTerpilih.kode)}
+                onStasiun={bukaStasiun}
+                onKereta={bukaDetail}
+                onKamera={bukaKamera}
+                onTutup={() => setPilihStasiun(null)}
+              />
+            )}
+            {rutePilih && !tripPilih && !stasiunTerpilih && (
+              <DetailRute
+                rute={rutePilih}
+                info={infoRute(rutePilih)}
+                ringkas={ringkasRute(rutePilih)}
+                onModel={() => setModel(gayaRute(rutePilih.id))}
+                onTutup={() => setPilihRute(null)}
+                onJadwal={() => {
+                  setPilihRute(null);
+                  setTab("Kereta");
+                  cariBaru(rutePilih.id); // daftar kereta langsung tersaring ke rute ini (Kutoarjo & Kebumen sama-sama "PMK")
+                }}
+              />
+            )}
+            {!adaDetail && tab === "Kereta" && (
+              <>
+                {!q.trim() && (
+                  <>
+                    <Stasiunku stasiunku={stasiunku} setStasiunku={setStasiunku} namaStasiunku={namaStasiunku} favorit={favorit} now={now} onKereta={bukaDetail} />
+                    <Frekuensi now={now} />
+                  </>
+                )}
+                <ChipSistem sistem={sistem} setSistem={setSistem} />
+                <DaftarKereta
+                  now={now}
+                  kereta={kereta}
+                  q={q}
+                  sistem={sistem}
+                  tujuan={tujuanF}
+                  setTujuan={setTujuanF}
+                  batas={batas}
+                  onTambah={() => setBatas((b) => b + BATAS_DAFTAR)}
+                  onKereta={bukaDetail}
+                />
+              </>
+            )}
+            {!adaDetail && tab === "Rute" && <TabRute q={q} sistem={sistem} setSistem={setSistem} infoRute={infoRute} onRute={setPilihRute} perencana={<CariPerjalanan now={now} asalBawaan={stasiunku} rencana={rencana} onKereta={bukaDetail} />} />}
+            {!adaDetail && tab === "Stasiun" && <TabStasiun q={q} onStasiun={bukaStasiun} />}
+            <p className="mt-6 text-[12px] leading-relaxed text-teks-redup">
+              {tx("Posisi kereta adalah perkiraan menurut jadwal, bukan lokasi GPS. Jadwal berlaku sejak")} {tx(berlaku)}
+              {tx(". Data peta © kontributor OpenStreetMap ·")} {tx(atribusi)} {tx("· Tidak berafiliasi dengan KAI Commuter ·")}{" "}
+              <Link href="/tentang" className="underline underline-offset-2 hover:text-teks">
+                {tx("Tentang")}
+              </Link>{" "}
+              · <TombolBahasa />
             </p>
           </div>
-          {(tripPilih || stasiunTerpilih) && (
-            <button
-              type="button"
-              onClick={bagikan}
-              aria-label={salin ? tx("Tautan disalin") : tx("Bagikan tautan")}
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full border md:h-10 md:w-10 border-garis bg-kartu text-teks transition-all hover:scale-105 hover:bg-garis focus-visible:outline-2 focus-visible:outline-teks"
-            >
-              {salin ? <Check className="h-[18px] w-[18px]" /> : <Share2 className="h-[18px] w-[18px]" />}
-            </button>
-          )}
-            <button
-              type="button"
-              onClick={gantiTema}
-              aria-label={tema === "gelap" ? tx("Pakai tema terang") : tx("Pakai tema gelap")}
-              aria-pressed={tema === "gelap"}
-              title={tema === "gelap" ? tx("Tema terang") : tx("Tema gelap")}
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full border md:h-10 md:w-10 border-garis bg-kartu text-teks transition-all hover:scale-105 hover:bg-garis focus-visible:outline-2 focus-visible:outline-teks"
-            >
-              {tema === "gelap" ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
-            </button>
-        </header>
-
-        {pengumuman && (
-          <div role="status" className="mx-5 mt-3 flex items-start gap-3 rounded-2xl bg-kartu md:mt-4 px-4 py-3 text-[14px] leading-snug text-teks">
-            <p className="min-w-0 flex-1">{tx(pengumuman.teks)}</p>
-            <button
-              type="button"
-              onClick={() => {
-                taruh(`pengumuman-${pengumuman.id}`, "1");
-                setPengumuman(null);
-              }}
-              aria-label={tx("Tutup pengumuman")}
-              className="-mr-2 -mt-1.5 grid h-11 w-11 shrink-0 md:-mr-1 md:-mt-0.5 md:h-7 md:w-7 place-items-center rounded-full text-teks-redup transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        )}
-
-        <div role="group" aria-label={tx("Tampilan")} className={`mx-5 mt-3 grid h-11 shrink-0 grid-cols-3 rounded-xl bg-kartu p-1 md:mt-4 ${adaDetail ? "max-md:hidden" : ""}`}>
-          {TAB.map((t) => (
-            <button
-              key={t}
-              type="button"
-              aria-pressed={tab === t}
-              onClick={() => {
-                setTab(t);
-                setPilih(null);
-                setPilihStasiun(null);
-                setPilihRute(null);
-                setPilihKamera(null);
-              }}
-              className={`rounded-lg text-[15px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-teks ${tab === t ? "bg-latar text-teks shadow-md" : "text-teks-redup hover:text-teks"}`}
-            >
-              {bahasa === "en" ? TAB_EN[t] : t}
-            </button>
-          ))}
-        </div>
-
-        <div className={`${adaDetail ? "hidden" : "relative"} mx-5 mt-3 md:mt-4`}>
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-teks-redup" aria-hidden="true" />
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => cariBaru(e.target.value)}
-            onFocus={() => setPanel("penuh")}
-            placeholder={tx("Cari kereta atau stasiun")}
-            aria-label={tx("Cari kereta atau stasiun")}
-            className="h-11 w-full min-w-0 rounded-xl border border-garis bg-kartu py-1 pl-10 pr-3 text-base text-teks md:text-[15px] outline-none placeholder:text-teks-redup focus-visible:ring-[3px] focus-visible:ring-aksen/40"
-          />
-        </div>
-
-        <div key={kunciKonten} className="masuk panel-scroll mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 md:mt-4">
-          {tripPilih && (
-            <Detail
-              key={tripPilih.no}
-              trip={tripPilih}
-              rute={ruteDari(tripPilih.rute)}
-              stasiun={stasiunRute(tripPilih.rute)}
-              now={now}
-              aktif={kereta.find((k) => k.no === tripPilih.no)}
-              tarif={tarifRute(ruteDari(tripPilih.rute))}
-              stasiunku={stasiunku}
-              onTutup={() => setPilih(null)}
-              onStasiun={(s) => {
-                ke(s.lat, s.lng);
-                setPanel("separuh");
-              }}
-            />
-          )}
-          {/* di HP panel ringkas menyembunyikan isi: pemutar dilepas supaya siaran tidak terus diunduh */}
-          {kameraPilih && panel !== "mini" && <DetailCctv key={kameraPilih.id} kamera={kameraPilih} onTutup={() => setPilihKamera(null)} />}
-          {stasiunTerpilih && !kameraPilih && (
-            <DetailStasiun
-              stasiun={stasiunTerpilih}
-              layanan={layananDi(stasiunTerpilih.kode).join(" · ")}
-              berangkat={
-                now === null
-                  ? []
-                  : keberangkatan(trips, stasiunRute, stasiunTerpilih.kode, now).map((b) => ({ ...b, rute: ruteDari(b.trip.rute) }))
-              }
-              kamera={cctvDekat(stasiunTerpilih)}
-              favorit={favorit.includes(stasiunTerpilih.kode)}
-              onFavorit={() => gantiFavorit(stasiunTerpilih.kode)}
-              onStasiun={bukaStasiun}
-              onKereta={bukaDetail}
-              onKamera={bukaKamera}
-              onTutup={() => setPilihStasiun(null)}
-            />
-          )}
-          {rutePilih && !tripPilih && !stasiunTerpilih && (
-            <DetailRute
-              rute={rutePilih}
-              info={infoRute(rutePilih)}
-              ringkas={ringkasRute(rutePilih)}
-              onTutup={() => setPilihRute(null)}
-              onJadwal={() => {
-                setPilihRute(null);
-                setTab("Kereta");
-                cariBaru(rutePilih.id); // daftar kereta langsung tersaring ke rute ini (Kutoarjo & Kebumen sama-sama "PMK")
-              }}
-            />
-          )}
-          {!adaDetail && tab === "Kereta" && (
-            <>
-              {!q.trim() && (
-                <>
-                  <Terdekat now={now} onKereta={bukaDetail} onStasiun={bukaStasiun} />
-                </>
-              )}
-              <Stasiunku stasiunku={stasiunku} setStasiunku={setStasiunku} namaStasiunku={namaStasiunku} favorit={favorit} now={now} onKereta={bukaDetail} />
-              {!q.trim() && <Frekuensi now={now} />}
-              <ChipSistem sistem={sistem} setSistem={setSistem} />
-              <DaftarKereta
-                now={now}
-                kereta={kereta}
-                q={q}
-                sistem={sistem}
-                tujuan={tujuanF}
-                setTujuan={setTujuanF}
-                batas={batas}
-                onTambah={() => setBatas((b) => b + BATAS_DAFTAR)}
-                onKereta={bukaDetail}
-              />
-            </>
-          )}
-          {!adaDetail && tab === "Rute" && <TabRute q={q} sistem={sistem} setSistem={setSistem} infoRute={infoRute} onRute={setPilihRute} perencana={<CariPerjalanan now={now} asalBawaan={stasiunku} rencana={rencana} onKereta={bukaDetail} />} />}
-          {!adaDetail && tab === "Stasiun" && <TabStasiun q={q} onStasiun={bukaStasiun} />}
-          {/* di HP footer disembunyikan; disclaimer tetap terlihat di bagian bawah daftar */}
-          <p className="mt-4 text-[12px] leading-snug text-teks-redup md:hidden">
-            {tx("Posisi kereta adalah perkiraan menurut jadwal, bukan lokasi GPS. Jadwal berlaku sejak")} {tx(berlaku)}{tx(". Data peta © kontributor OpenStreetMap ·")} {tx(atribusi)} ·{" "}
-            <Link href="/tentang" className="underline underline-offset-2">
-              {tx("Tentang")}
-            </Link>{" "}
-            · <TombolBahasa />
-          </p>
-        </div>
-
-        <footer className="hidden border-t border-garis px-5 py-3 text-[12px] leading-snug text-teks-redup md:block">
-          {tx("Posisi kereta adalah perkiraan menurut jadwal, bukan lokasi GPS. Jadwal berlaku sejak")} {tx(berlaku)}{tx(". Data peta © kontributor OpenStreetMap ·")} {tx(atribusi)} {tx("· Tidak berafiliasi dengan KAI Commuter ·")}{" "}
-          <Link href="/tentang" className="underline underline-offset-2 hover:text-teks">
-            {tx("Tentang")}
-          </Link>{" "}
-          · <TombolBahasa />
-        </footer>
         </div>
       </aside>
 
-      <main className="absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] top-0 isolate md:static md:min-h-0 md:flex-1">
+      <nav aria-label={tx("Tampilan")} className="absolute inset-x-0 bottom-0 z-40 grid h-[calc(3.5rem_+_env(safe-area-inset-bottom))] grid-cols-4 border-t border-garis bg-latar pb-[env(safe-area-inset-bottom)] md:hidden">
+        {[
+          { kunci: "Peta", nama: tx("Peta"), Ikon: IkonPeta, aktif: panel === "mini", buka: () => setPanel("mini") },
+          ...TAB.map((t) => ({
+            kunci: t,
+            nama: namaTab(t),
+            Ikon: IKON_TAB[t],
+            aktif: panel !== "mini" && tab === t,
+            buka: () => {
+              bukaTab(t);
+              setPanel((x) => (x === "mini" ? "separuh" : x));
+            },
+          })),
+        ].map(({ kunci, nama, Ikon, aktif, buka }) => (
+          <button
+            key={kunci}
+            type="button"
+            aria-pressed={aktif}
+            onClick={buka}
+            className="group/nav flex flex-col items-center justify-center gap-0.5 text-[12px] font-medium text-teks-redup focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teks aria-pressed:font-semibold aria-pressed:text-teks"
+          >
+            <span className="grid h-7 w-14 place-items-center rounded-full transition-colors group-aria-pressed/nav:bg-aksen group-aria-pressed/nav:text-stone-950">
+              <Ikon className="h-5 w-5" aria-hidden="true" />
+            </span>
+            {nama}
+          </button>
+        ))}
+      </nav>
+
+      {/* di HP peta diteruskan 1,5rem ke bawah lembar, supaya sudut lembar yang membulat tidak menyisakan celah */}
+      <main className="absolute inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] top-0 isolate md:static md:min-h-0 md:flex-1">
         <Peta
           gelap={tema === "gelap"}
           fokus={fokus}
@@ -427,13 +458,17 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
           onPilih={bukaDetail}
           onPilihStasiun={bukaStasiun}
           onPilihKamera={bukaKamera}
+          onModel={setModel}
+          onLepas={lepasPilihan}
           sistem={sistem}
           stasiun={pilihStasiun}
           onSiap={onSiap}
           tertutup={panel !== "mini"}
           tersembunyi={panel === "penuh"}
+          berhenti={model !== null}
         />
       </main>
+      {model && <PamerKereta awal={model} daftar={tipeWilayah} onTutup={() => setModel(null)} />}
     </div>
   );
 }

@@ -1,10 +1,11 @@
 import { XE, BAHAN, type Cetak, aturRinci, instans, instansBersama, selesai } from "./rakit";
 import { PROFIL } from "./profil";
-import { BAHAN_BAYANG, DIESEL, gerbong, kunciGerbong } from "./kereta";
-import { bahanStasiun, papanStasiun, VARIAN_PERON, peronBagian, LAMPU_PERON, LAMPU_PERON_GEO, LANTAI, GEDUNG } from "./stasiun";
-import { BAYANGAN, SOROT, TIANG, JARAK_TIANG, TIANG_MAKS, TINGGI_KAWAT, PALANG, KILAU, BAHAN_POHON, POHON } from "./properti";
+import { BAHAN_BAYANG, gerbong, kunciGerbong } from "./kereta";
+import { bahanStasiun, papanStasiun, VARIAN_PERON, peronBagian, BERKAS_PERON, LAMPU_PERON, LAMPU_PERON_GEO, LANTAI, GANTRI, GEDUNG, GEDUNG_KECIL } from "./stasiun";
+import { BAHAN_BERKAS, BAYANGAN, BERKAS_KERETA, DETIK, SOROT, TIANG, JARAK_TIANG, TIANG_MAKS, TINGGI_KAWAT, PALANG, KILAU, BAHAN_POHON, POHON } from "./properti";
 import { buatCahaya, langitPantul, LAPIS_BAYANG } from "./cahaya";
 import { HEMAT } from "./interior";
+import { GPU_LEMAH } from "@/lib/peta/mutu";
 import * as THREE from "three";
 import { MercatorCoordinate, type CustomLayerInterface, type Map as MaplibreMap } from "maplibre-gl";
 import { waktu } from "@/lib/jam";
@@ -14,7 +15,7 @@ import { mpp, ZOOM_3D } from "@/lib/peta/konstanta";
 import { JANGKAU_POHON, mercX, mercY, ZOOM_POHON } from "@/lib/langit";
 
 // Custom layer three.js di atas peta: kereta, stasiun, palang, dan pohon.
-export type Peron = { lng: number; lat: number; arah: number; nama: string; besar: boolean };
+export type Peron = { lng: number; lat: number; arah: number; nama: string; besar: boolean; modern: boolean; listrik: boolean };
 export type Perlintasan = { lng: number; lat: number; jalan: number; rel: number };
 export type Pohon = { mx: number; my: number; jenis: number; besar: number; putar: number; rona: number };
 type Tiang = { mx: number; my: number; arah: number; garis: number; urut: number };
@@ -23,15 +24,15 @@ const PALANG_MAKS = 48;
 const JANGKAU_PALANG = 1500;
 const DEKAT_PALANG = 170;
 const KILAU_MAKS = 512;
-const ASAP_MAKS = 400;
 // Di bawah zoom ini roda, atap, dan sambungan terlalu kecil untuk terlihat.
 const ZOOM_RINCI = 16.3;
 // Bingkai jendela, pegangan, isi bogie, dan pegas baru terlihat dari sedekat ini.
 const ZOOM_HALUS = 18;
-// Orang, bangku, pagar, dan perabot stasiun.
-const ZOOM_ISI_STASIUN = 17.2;
+// Rangka atap stasiun, lalu orang, bangku, pagar, dan perabotnya. Kelipatan 0,5 + 0,25 supaya sejalan dengan kunci di render().
+const ZOOM_RANGKA_STASIUN = 16.75;
+const ZOOM_ISI_STASIUN = 17.25;
 const SOROT_MAKS = 64;
-const UMUR_ASAP = 2.4;
+const LAMPU_MATI = 0.05; // di bawah ini tidak ada pendar lampu sama sekali
 const PERON_MAKS = 40;
 const SETENGAH_PERON = 84;
 const JANGKAU_PERON = 1500;
@@ -55,18 +56,21 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
   const { arahMatahari } = cahaya;
   let mendung = 0;
   let hemat = false;
+  let tampil = true;
   const tambah = <T extends THREE.Object3D>(o: T) => {
     scene.add(o);
     return o;
   };
   const { kaca, nyala } = BAHAN();
-  const TEMBUS = new Set<THREE.Material>([kaca, nyala, bahanStasiun(kaca), LAMPU_PERON]); // tidak menjatuhkan bayangan
+  const bening = bahanStasiun(BAHAN().bening);
+  const TEMBUS = new Set<THREE.Material>([kaca, nyala, bening, bahanStasiun(kaca), LAMPU_PERON, BAHAN_BERKAS]); // tidak menjatuhkan bayangan
   // Satu benda dari beberapa bahan: matriksnya bersama, jadi cukup diisi lewat ims[0].
   const susunan = (c: Omit<Cetak[number], "batas">[], n: number) => {
     const ims = instansBersama(c, n);
     for (const im of ims) {
       im.castShadow = !TEMBUS.has(im.material as THREE.Material);
       im.receiveShadow = true;
+      if (im.material === bening) im.renderOrder = 1; // sesudah lukisan badan kereta, yang juga transparan
       tambah(im);
     }
     return ims;
@@ -80,9 +84,10 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
   const kawat = tambah(new THREE.LineSegments(kawatGeo, new THREE.LineBasicMaterial({ color: "#2f3338" })));
   kawat.frustumCulled = false;
   // Stasiun dirakit dicicil lewat antrean (lihat siapkan), jadi bisa belum ada.
-  const peronIm: { c: Cetak; ims: THREE.InstancedMesh[] }[] = [];
-  let gedungIm: { c: Cetak; ims: THREE.InstancedMesh[] } | null = null;
-  let lantaiIm: THREE.InstancedMesh[] = []; // permukaan bertekstur dan lampu, sama untuk semua varian
+  type Susunan = { c: Cetak; ims: THREE.InstancedMesh[] };
+  const peronIm: Susunan[] = [];
+  const bangunanIm: Partial<Record<"besar" | "kecil" | "gantri", Susunan>> = {};
+  const lapisIm: THREE.InstancedMesh[][] = []; // [klasik, modern]: lampu, permukaan bertekstur, dan berkas cahaya lampunya
   const tiangPalang = susunan(PALANG().tiang, PALANG_MAKS * 2);
   const garduPalang = susunan(PALANG().gardu, PALANG_MAKS);
   const pohonIm = POHON().map((g) => tambah(instans(g, BAHAN_POHON, POHON_MAKS)));
@@ -97,15 +102,10 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
   };
   let bayanganIm = buatBayangan(64);
   const sorotIm = tambah(instans(SOROT().geo, SOROT().mat, SOROT_MAKS));
-  const asap = tambah(
-    instans(
-      new THREE.IcosahedronGeometry(1, 1),
-      new THREE.MeshStandardMaterial({ color: "#8e9197", roughness: 1, transparent: true, opacity: 0.3, depthWrite: false }),
-      ASAP_MAKS,
-    ),
-  );
+  const berkasIm = tambah(instans(BERKAS_KERETA(), BAHAN_BERKAS, SOROT_MAKS));
+  berkasIm.renderOrder = 1; // sesudah stiker muka kereta, yang juga transparan
   const kilauIm = tambah(instans(KILAU().geo, KILAU().mat, KILAU_MAKS));
-  kilauIm.renderOrder = 1; // sesudah stiker muka kereta, yang juga transparan
+  kilauIm.renderOrder = 1;
   // instanceColor dibuat dari awal supaya shader yang dikompilasi di muka sudah varian yang benar.
   for (const im of [lampuPalang, kilauIm, ...pohonIm]) im.setColorAt(0, new THREE.Color());
   type SetGerbong = { bagian: ReturnType<typeof gerbong>; ims: THREE.InstancedMesh[]; buka: THREE.InstancedBufferAttribute; jarak: number; kode: number };
@@ -120,14 +120,16 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
   let skala: Skala = { panjang: 1, lebar: 1 };
   let pantulan: THREE.WebGLCubeRenderTarget | null = null;
   let perluKompil = false;
+  let mengompilasi = 0;
   let antre: (() => void)[] = [];
+  let nAntre = 0;
   const tekstur: THREE.Texture[] = []; // belum dikirim ke GPU
+  let nTekstur = 0;
   let siap: (() => void) | null = null;
   let versiData = 0;
   const bukaPalang = new WeakMap<Perlintasan, number>();
   const palangDekat: { p: DataPalang; dasar: [THREE.Matrix4, THREE.Matrix4] }[] = [];
   let nPalangDekat = 0;
-  const kepul: { mx: number; my: number; z: number; umur: number; sl: number }[] = [];
   const kelompok = new Map<string, Pose[]>();
   const matGerbong: THREE.Matrix4[] = [];
   const titikKereta: number[] = [];
@@ -207,9 +209,9 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
     kawatGeo.attributes.position.needsUpdate = true;
     kawat.visible = nKawat > 0;
 
-    const nPeron = Array<number>(VARIAN_PERON).fill(0);
-    let nGedung = 0;
-    let nLantai = 0;
+    const nPeron = Array<number>(VARIAN_PERON + 1).fill(0);
+    const nBangunan = { besar: 0, kecil: 0, gantri: 0 };
+    const nLapis = [0, 0];
     let papanBaru = false;
     let tunda = false;
     for (let i = 0; i < peronData.length; i++) {
@@ -221,7 +223,7 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
         papan.buang();
         papan = papanObj[i] = undefined;
       }
-      const k = i % VARIAN_PERON;
+      const k = p.modern ? VARIAN_PERON : i % VARIAN_PERON;
       if (zoom < 16 || jauh > JANGKAU_PERON || nPeron[k] >= PERON_MAKS) {
         if (papan) papan.mesh.visible = false;
         continue;
@@ -229,8 +231,16 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
       bantu.compose(ke(p.mx, p.my), putar.setFromAxisAngle(sumbuZ, p.arah), ukuran.set(1, lebar, lebar));
       peronIm[k]?.ims[0].setMatrixAt(nPeron[k], bantu);
       nPeron[k]++;
-      lantaiIm[0]?.setMatrixAt(nLantai++, bantu);
-      if (p.besar && nGedung < PERON_MAKS) gedungIm?.ims[0].setMatrixAt(nGedung++, bantu);
+      lapisIm[+p.modern]?.[0].setMatrixAt(nLapis[+p.modern], bantu);
+      nLapis[+p.modern]++;
+      const jenis = p.modern ? "modern" : p.besar ? "besar" : "kecil";
+      const dirikan = (b: keyof typeof nBangunan) => {
+        if (nBangunan[b] >= PERON_MAKS) return;
+        bangunanIm[b]?.ims[0].setMatrixAt(nBangunan[b], bantu);
+        nBangunan[b]++;
+      };
+      if (jenis !== "modern") dirikan(jenis);
+      if (p.listrik) dirikan("gantri");
       if (jauh > PAPAN_JANGKAU) {
         if (papan) papan.mesh.visible = false;
         continue;
@@ -242,19 +252,22 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
           continue;
         }
         papanBaru = true;
-        scene.add((papan = papanObj[i] = papanStasiun(p.nama, p.besar)).mesh);
+        scene.add((papan = papanObj[i] = papanStasiun(p.nama, jenis)).mesh);
       }
       papan.letak(bantu, lebar);
     }
-    const isi = +(zoom >= ZOOM_ISI_STASIUN && !hemat);
-    const tampilkan = ({ c, ims }: { c: Cetak; ims: THREE.InstancedMesh[] }, n: number) =>
+    const isi = hemat ? 0 : +(zoom >= ZOOM_RANGKA_STASIUN) + +(zoom >= ZOOM_ISI_STASIUN);
+    const tampilkan = ({ c, ims }: Susunan, n: number) =>
       ims.forEach((im, j) => {
         aturRinci(im, c[j].batas, isi);
         selesai(im, n);
       });
     peronIm.forEach((x, k) => tampilkan(x, nPeron[k]));
-    if (gedungIm) tampilkan(gedungIm, nGedung);
-    for (const im of lantaiIm) selesai(im, nLantai);
+    for (const b of ["besar", "kecil", "gantri"] as const) {
+      const x = bangunanIm[b];
+      if (x) tampilkan(x, nBangunan[b]);
+    }
+    lapisIm.forEach((ims, k) => ims.forEach((im) => selesai(im, nLapis[k])));
     if (tunda) {
       kunciStatis = "";
       map?.triggerRepaint();
@@ -308,7 +321,7 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
       scene.remove(im);
       im.dispose();
     }
-    const bagian = gerbong(ps.gaya, ps.jenis, ps.warna, k);
+    const bagian = gerbong(ps.gaya, ps.jenis);
     const n = Math.max(8, perlu * 2);
     // Matriks dan data pintu dipakai bersama semua bahan: satu kiriman ke GPU per tipe gerbong.
     const buka = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
@@ -325,35 +338,42 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
     return set;
   };
   const daftarTekstur = (m: THREE.MeshStandardMaterial) => {
-    for (const t of [m.map, m.emissiveMap]) if (t) tekstur.push(t);
+    for (const t of [m.map, m.emissiveMap, m.normalMap, m.roughnessMap]) if (t) {
+        tekstur.push(t);
+        nTekstur++;
+      }
   };
-  // Bagian stasiun, dirakit satu per satu dari antrean.
+  // Bagian stasiun, dirakit satu per satu dari antrean; yang tidak dipakai wilayah ini dilewati.
+  const bila = (perlu: (p: Peron) => boolean, rakit: () => void) => () => {
+    if (peronData.some(perlu)) rakit();
+  };
+  const jadikan = (c: Cetak): Susunan => ({ c, ims: susunan(c, PERON_MAKS) });
+  const rakitLapis = (modern: boolean) => () => {
+    const lantai = LANTAI(!modern);
+    const ims = susunan([{ geo: LAMPU_PERON_GEO(), mat: LAMPU_PERON }, lantai, { geo: BERKAS_PERON(), mat: BAHAN_BERKAS }], PERON_MAKS * (modern ? 1 : VARIAN_PERON));
+    ims[1].castShadow = false; // hanya lapisan tipis di atas peron dan atap yang sudah menjatuhkan bayangan
+    lapisIm[+modern] = ims;
+    daftarTekstur(lantai.mat);
+  };
   const tugasStasiun = [
-    () => {
-      gedungIm = { c: GEDUNG(), ims: susunan(GEDUNG(), PERON_MAKS) };
-    },
-    ...Array.from({ length: VARIAN_PERON }, (_, k) => () => {
-      peronIm[k] = { c: peronBagian(k), ims: susunan(peronBagian(k), PERON_MAKS) };
-    }),
-    () => {
-      lantaiIm = susunan([{ geo: LAMPU_PERON_GEO(), mat: LAMPU_PERON }, LANTAI()], PERON_MAKS * VARIAN_PERON);
-      lantaiIm[1].castShadow = false; // hanya lapisan tipis di atas peron dan atap yang sudah menjatuhkan bayangan
-      daftarTekstur(LANTAI().mat as THREE.MeshStandardMaterial);
-    },
+    bila((p) => !p.modern && p.besar, () => (bangunanIm.besar = jadikan(GEDUNG()))),
+    bila((p) => !p.modern && !p.besar, () => (bangunanIm.kecil = jadikan(GEDUNG_KECIL()))),
+    bila((p) => p.listrik, () => (bangunanIm.gantri = jadikan(GANTRI()))),
+    ...Array.from({ length: VARIAN_PERON + 1 }, (_, k) => bila((p) => p.modern === (k === VARIAN_PERON), () => (peronIm[k] = jadikan(peronBagian(k))))),
+    bila((p) => p.modern, rakitLapis(true)),
+    bila((p) => !p.modern, rakitLapis(false)),
   ];
-  // Dicicil ±8 ms per jeda, hanya saat peta diam.
+  // Satu bagian per jeda, supaya layar persiapan yang menutupi peta sempat diperbarui. Berhenti bila pengguna batal.
   const cicil = () =>
     setTimeout(() => {
-      if (!map) return;
-      const batas = performance.now() + 8;
-      while (antre.length && !map.isMoving() && performance.now() < batas) antre.pop()!();
+      if (!map || !tampil) return;
+      antre.pop()?.();
       if (antre.length) cicil();
       map.triggerRepaint();
-    }, 16);
+    });
 
   // Benda bergerak, ditulis ulang tiap frame.
-  const gambarKereta = (kini: number, dt: number, f: number, zoom: number) => {
-      const malam = 1 - f;
+  const gambarKereta = (kini: number, f: number, malam: number, zoom: number) => {
       titikKereta.length = 0;
       // Dengan peta bayangan noda di bawah kereta tinggal teduh kolongnya; mode hemat menggesernya searah matahari.
       const geserBay = hemat && f > 0.05 ? Math.min(3.5, 1.6 / Math.tan(Math.max(0.2, Math.asin(arahMatahari.z)))) * skala.lebar : 0;
@@ -413,17 +433,18 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
             .compose(v.set(x, y, 0), putar.setFromAxisAngle(sumbuZ, ps.arah), ukuran.set(skala.panjang, skala.lebar, skala.lebar))
             .multiply(T.compose(v.set(lx / 2, ly / 2, 0.03), tanpaPutar, ukuran.set(1 + Math.abs(lx) / (PANJANG + 2.5), 1 + Math.abs(ly) / 4.6, 1)));
           bayanganIm.setMatrixAt(nBay++, bantu);
-          if (ps.jenis === "depan" && nSorot < SOROT_MAKS) sorotIm.setMatrixAt(nSorot++, bantu.copy(M).multiply(T.makeTranslation(XE + 23, 0, 0.06)));
-          if (DIESEL[ps.gaya] && kepul.length < ASAP_MAKS && Math.random() < (0.8 + 6 * ps.gas) * dt)
-            kepul.push({ mx, my, z: (PROFIL[ps.gaya].puncak + 0.3) * skala.lebar, umur: 0, sl: skala.lebar });
-          if (ps.jenis === "depan" || ps.jenis === "belakang") {
+          if (ps.jenis === "depan" && nSorot < SOROT_MAKS) {
+            berkasIm.setMatrixAt(nSorot, M);
+            sorotIm.setMatrixAt(nSorot++, bantu.copy(M).multiply(T.makeTranslation(XE + 23, 0, 0.06)));
+          }
+          if (malam > LAMPU_MATI && (ps.jenis === "depan" || ps.jenis === "belakang")) {
             const depan = ps.jenis === "depan";
             for (let sy = -1; sy <= 1; sy += 2)
               tambahKilau(
                 v.set(depan ? XE + 0.5 : -XE - 0.5, sy * (depan ? 0.8 : 1), 1.55).applyMatrix4(M),
                 (depan ? 1.8 : 1.1) * skala.lebar,
                 depan ? KILAU_PUTIH : KILAU_MERAH,
-                0.3 + 0.7 * malam,
+                malam,
               );
           }
           bantu.copy(M);
@@ -441,22 +462,7 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
       for (const { ims } of instansGerbong.values()) if (ims[0].userData.bingkai !== bingkai) for (const im of ims) im.visible = false;
       selesai(bayanganIm, nBay);
       selesai(sorotIm, nSorot);
-  };
-
-  const gambarAsap = (dt: number, s: number) => {
-      let nAsap = 0;
-      for (const k of kepul) {
-        k.umur += dt;
-        if (k.umur > UMUR_ASAP) continue;
-        k.z += 1.8 * k.sl * dt;
-        k.mx += 0.6 * dt * s;
-        const t = k.umur / UMUR_ASAP;
-        const r = k.sl * (0.5 + 2.2 * t) * (t > 0.75 ? (1 - t) / 0.25 : 1);
-        asap.setMatrixAt(nAsap, bantu.compose(ke(k.mx, k.my, k.z), tanpaPutar, ukuran.setScalar(Math.max(0.01, r))));
-        kepul[nAsap++] = k;
-      }
-      kepul.length = nAsap;
-      selesai(asap, nAsap);
+      selesai(berkasIm, nSorot);
   };
 
   const gambarPalang = (kini: number, dt: number, s: number, malam: number) => {
@@ -483,7 +489,7 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
             const hidup = nyala && k === kedip;
             lampuPalang.setMatrixAt(nLampu, bantu.copy(D).multiply(T.makeTranslation(0.31, -4.2 + dy, 2.45)));
             lampuPalang.setColorAt(nLampu++, hidup ? LAMPU_MERAH : LAMPU_REDUP);
-            if (hidup) tambahKilau(v.set(0.6, -4.2 + dy, 2.45).applyMatrix4(D), 1.6 * skala.lebar, KILAU_MERAH, 0.5 + 0.5 * malam);
+            if (hidup && malam > LAMPU_MATI) tambahKilau(v.set(0.6, -4.2 + dy, 2.45).applyMatrix4(D), 1.6 * skala.lebar, KILAU_MERAH, malam);
           }
         }
       }
@@ -502,6 +508,7 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
       renderer.toneMapping = THREE.NeutralToneMapping;
       renderer.shadowMap.enabled = true;
       rentang = 0;
+      mengompilasi = 0;
       if (antre.length) cicil();
     },
     onRemove() {
@@ -513,7 +520,7 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
       map = null;
     },
     render(gl, args) {
-      if (!renderer || !map) return;
+      if (!renderer || !map || !tampil) return;
       if (!pantulan) {
         const pm = new THREE.PMREMGenerator(renderer);
         pantulan = pm.fromScene(langitPantul());
@@ -521,22 +528,33 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
         pm.dispose();
         perluKompil = true;
       }
-      // Shader dan tekstur dikirim ke driver di muka, bukan saat benda pertama kali muncul di tengah zoom.
-      if (perluKompil || tekstur.length) {
-        renderer.resetState();
-        if (perluKompil) renderer.compile(scene, camera);
+      // Shader dan tekstur dikirim ke driver di muka, bukan saat benda pertama kali muncul di tengah zoom. Shadernya
+      // dikompilasi driver di latar belakang: peta tetap bergerak, dan benda 3D baru digambar setelah semuanya siap.
+      if (perluKompil) {
         perluKompil = false;
+        mengompilasi++;
+        const r = renderer;
+        r.resetState();
+        void r.compileAsync(scene, camera).then(() => {
+          if (renderer !== r) return;
+          mengompilasi--;
+          map?.triggerRepaint();
+        });
+      } else if (tekstur.length) {
+        renderer.resetState();
         for (let i = 0; i < 4 && tekstur.length; i++) renderer.initTexture(tekstur.pop()!);
         map.triggerRepaint();
-      } else if (siap && !antre.length) {
+      } else if (siap && !antre.length && !mengompilasi) {
         siap();
         siap = null;
       }
+      if (mengompilasi) return;
       const zoom = map.getZoom();
       if (zoom < ZOOM_3D) return; // dari sejauh ini tidak ada benda 3D yang tampak
       const pusat = MercatorCoordinate.fromLngLat(map.getCenter(), 0);
       const s = pusat.meterInMercatorCoordinateUnits();
       if (Math.abs(pusat.x - jangkar.x) > GESER_JANGKAR * s || Math.abs(pusat.y - jangkar.y) > GESER_JANGKAR * s) {
+        if (jangkar.versi) cahaya.geserAwan((pusat.x - jangkar.x) / jangkar.s, (jangkar.y - pusat.y) / jangkar.s);
         jangkar.x = pusat.x;
         jangkar.y = pusat.y;
         jangkar.s = s;
@@ -550,9 +568,11 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
       camera.matrixWorld.makeTranslation(mataV.x, mataV.y, mataV.z);
       camera.matrixWorldInverse.makeTranslation(-mataV.x, -mataV.y, -mataV.z);
 
-      const menit = menitDari(waktu());
-      const f = cahaya.atur(menit, mendung, hemat);
-      renderer.shadowMap.autoUpdate = !hemat;
+      const kini = performance.now();
+      DETIK.value = (kini / 1000) % 3600;
+      const { f, malam } = cahaya.atur(menitDari(waktu()), mendung, hemat, kini / 1000);
+      // GPU lemah: peta bayangan dibuat ulang tiap dua frame
+      renderer.shadowMap.autoUpdate = !hemat && (!GPU_LEMAH || bingkai % 2 === 0);
       if (!hemat) {
         // getParameter menunggu GPU, jadi cukup sesekali: nilainya hanya berubah saat jumlah layer peta berubah.
         if (!rentang || bingkai % 60 === 0) rentang = gl.getParameter(gl.DEPTH_RANGE)[1];
@@ -563,7 +583,6 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
         const jari = ((0.55 * Math.max(gl.drawingBufferWidth, gl.drawingBufferHeight)) / map.getPixelRatio()) * mpp(zoom, map.getCenter().lat);
         cahaya.aturBayangan(cx + (mataV.x - cx) * geser, cy + (mataV.y - cy) * geser, jari, skala.lebar, rentang);
       }
-      const kini = performance.now();
       const dt = waktuLalu ? Math.min(0.1, (kini - waktuLalu) / 1000) : 0;
       waktuLalu = kini;
 
@@ -577,9 +596,8 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
       }
 
       nKilau = 0;
-      gambarKereta(kini, dt, f, zoom);
-      gambarAsap(dt, s);
-      gambarPalang(kini, dt, s, 1 - f);
+      gambarKereta(kini, f, malam, zoom);
+      gambarPalang(kini, dt, s, malam);
       selesai(kilauIm, nKilau);
 
       renderer.resetState();
@@ -602,11 +620,14 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
         }),
         ...tipe.map((ps) => () => {
           if (!instansGerbong.size) perluKompil = true;
-          for (const im of setGerbong(kunciGerbong(ps), ps, 1).ims) daftarTekstur(im.material as THREE.MeshStandardMaterial);
+          for (const { mat } of setGerbong(kunciGerbong(ps), ps, 1).bagian) daftarTekstur(mat as THREE.MeshStandardMaterial);
         }),
       ];
+      nAntre = antre.length;
       if (map) cicil();
     },
+    // kemajuan siapkan(), 0..1: merakit semua bagian, lalu mengirim tekstur dan mengompilasi shader
+    progres: () => (nAntre ? 0.8 * (1 - antre.length / nAntre) + (antre.length ? 0 : 0.18 * (1 - tekstur.length / Math.max(1, nTekstur))) : 0),
     atur(p: Pose[], s: Skala) {
       pose = p;
       skala = s;
@@ -668,6 +689,13 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
       hemat = x;
       HEMAT.value = +x;
       versiData++;
+    },
+    // tampilan 2D: layer tetap terpasang, tetapi tidak menggambar apa pun
+    aturTampil(x: boolean) {
+      if (x === tampil) return;
+      tampil = x;
+      if (x && antre.length) cicil();
+      map?.triggerRepaint();
     },
     aturMendung(m: number) {
       mendung = m;
