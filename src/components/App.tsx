@@ -38,7 +38,7 @@ type Tab = (typeof TAB)[number];
 const TAB_EN: Record<Tab, string> = { Kereta: "Trains", Rute: "Routes", Stasiun: "Stations" };
 const IKON_TAB = { Kereta: TrainFront, Rute: Route, Stasiun: MapPin };
 const TOMBOL_KEPALA =
-  "grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-kepala-teks/10 focus-visible:outline-2 focus-visible:outline-kepala-teks md:h-8 md:w-8";
+  "grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-kartu focus-visible:outline-2 focus-visible:outline-teks md:h-8 md:w-8";
 const TOMBOL_SISI =
   "flex h-12 w-12 flex-col items-center justify-center gap-0.5 rounded-xl text-mini font-medium text-teks-redup transition-colors hover:bg-kartu hover:text-teks focus-visible:outline-2 focus-visible:outline-teks aria-pressed:bg-aksen aria-pressed:text-stone-950";
 // jadwal dirender per bagian: ribuan baris sekaligus membuat DOM besar dan animasi tersendat
@@ -234,13 +234,13 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
           {...pegangan}
           aria-label={panel === "mini" ? undefined : panel === "penuh" ? tx("Ciutkan panel") : tx("Naikkan panel")}
           aria-expanded={panel !== "mini"}
-          className={`flex w-full shrink-0 touch-none flex-col items-center bg-kepala px-5 pt-2 text-kepala-teks focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-kepala-teks md:hidden ${panel === "mini" ? "h-[3.75rem]" : panel === "separuh" ? "h-7" : "h-[calc(1.75rem_+_env(safe-area-inset-top))] justify-end pb-3"}`}
+          className={`flex w-full shrink-0 touch-none flex-col items-center px-5 pt-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teks md:hidden ${panel === "mini" ? "h-[3.75rem]" : panel === "separuh" ? "h-7" : "h-[calc(1.75rem_+_env(safe-area-inset-top))] justify-end pb-3"}`}
         >
-          <span className="h-1.5 w-11 shrink-0 rounded-full bg-kepala-teks/30" aria-hidden="true" />
+          <span className="h-1.5 w-11 shrink-0 rounded-full bg-[#5a5a5a]" aria-hidden="true" />
           {panel === "mini" && (
             <span className="flex w-full flex-1 items-center gap-3 text-left">
-              <span className="shrink-0 text-sub font-semibold tabular-nums">{now !== null ? jamDari(now) : "--:--"}</span>
-              <span className="min-w-0 flex-1 truncate text-isi text-kepala-redup">
+              <span className="shrink-0 text-sub font-semibold tabular-nums text-aksen">{now !== null ? jamDari(now) : "--:--"}</span>
+              <span className="min-w-0 flex-1 truncate text-isi text-teks">
                 {kameraPilih
                   ? `CCTV ${tx(kameraPilih.nama)}`
                   : tripPilih
@@ -251,14 +251,14 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
                         ? tx("{0} · {1} ke {2}", { 0: namaStasiunku, 1: berikut.jam, 2: berikut.trip.tujuan })
                         : tx("{0} kereta berjalan", { 0: kereta.length })}
               </span>
-              <ChevronUp className="h-5 w-5 shrink-0 text-kepala-redup" aria-hidden="true" />
+              <ChevronUp className="h-5 w-5 shrink-0 text-teks-redup" aria-hidden="true" />
             </span>
           )}
         </button>
 
         <div className={`flex min-h-0 flex-1 flex-col ${panel === "mini" ? "max-md:invisible max-md:group-data-[seret]/lembar:visible" : ""}`}>
-          <div className={`shrink-0 bg-kepala text-kepala-teks ${adaDetail ? "max-md:hidden" : ""}`}>
-            <header className="flex items-center gap-0.5 px-2 max-md:group-data-[lembar=separuh]/app:pb-1.5 md:pt-2">
+          <div className={`shrink-0 ${adaDetail ? "max-md:hidden" : ""}`}>
+            <header className="flex items-center gap-0.5 px-2 pb-1.5 md:pt-2">
               <button
                 type="button"
                 onClick={() => {
@@ -274,8 +274,14 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
               </button>
               <div className="min-w-0 flex-1 px-1">
                 <h1 className="truncate text-judul font-semibold leading-tight tracking-tight">{judul}</h1>
-                <p className="truncate text-kecil tabular-nums text-kepala-redup">
-                  {now !== null ? `${jamDari(now)} WIB · ${tx("{0} kereta berjalan", { 0: kereta.length })}` : tx("Memuat jam…")}
+                <p className="truncate text-kecil tabular-nums text-teks-redup">
+                  {now !== null ? (
+                    <>
+                      <span className="font-semibold text-aksen">{jamDari(now)} WIB</span> · {tx("{0} kereta berjalan", { 0: kereta.length })}
+                    </>
+                  ) : (
+                    tx("Memuat jam…")
+                  )}
                 </p>
               </div>
               <button
@@ -292,8 +298,7 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
                 <PanelLeftClose className="h-[18px] w-[18px]" aria-hidden="true" />
               </button>
             </header>
-            {/* langitnya menyelip sedikit ke bawah baris judul */}
-            <Pemandangan wilayah={wilayah} className="pointer-events-none -mt-2.5 aspect-[60/13] max-md:group-data-[lembar=separuh]/app:hidden" />
+            <Pemandangan wilayah={wilayah} className="aspect-[60/13] max-md:group-data-[lembar=separuh]/app:hidden" />
           </div>
 
           <div role="group" aria-label={tx("Tampilan")} className="mx-3 mt-2.5 grid h-9 shrink-0 grid-cols-3 gap-1 max-md:hidden">

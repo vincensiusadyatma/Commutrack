@@ -103,7 +103,7 @@ const Bidang = ({ className = "", children }: { className?: string; children: Re
 
 export default function Pemandangan({ wilayah, className = "" }: { wilayah: IdWilayah; className?: string }) {
   return (
-    <div aria-hidden="true" className={`relative overflow-hidden ${className}`}>
+    <div aria-hidden="true" className={`relative overflow-hidden bg-aksen ${className}`}>
       <Bidang>
         {wilayah === "jateng" ? JOGJA : JAKARTA}
         {/* kawat listrik dan tanah; tanahnya menyatu dengan panel hitam di bawahnya */}

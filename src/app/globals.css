@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* Hitam, abu-abu netral, dan satu oranye pekat, tanpa gradasi. Sama di kedua tema: tema hanya mengubah petanya.
-   --kepala: kepala panel; --papan: papan keberangkatan, hitam bertulisan oranye seperti layar LED di peron. */
+   --papan: papan keberangkatan, hitam bertulisan oranye seperti layar LED di peron. */
 :root {
   color-scheme: dark;
   --latar: #121212;
@@ -12,9 +12,6 @@
   --teks-redup: #b5b5b5;
   --aksen: #ff8a00;
   --aksen-teks: #ff8a00;
-  --kepala: #ff8a00;
-  --kepala-teks: #121212;
-  --kepala-redup: #3a2000;
   --papan: #000000;
   --papan-garis: #2b2b2b;
   --papan-redup: #b5b5b5;
@@ -74,9 +71,6 @@
   --color-teks-redup: var(--teks-redup);
   --color-aksen: var(--aksen);
   --color-aksen-teks: var(--aksen-teks);
-  --color-kepala: var(--kepala);
-  --color-kepala-teks: var(--kepala-teks);
-  --color-kepala-redup: var(--kepala-redup);
   --color-papan: var(--papan);
   --color-papan-garis: var(--papan-garis);
   --color-papan-redup: var(--papan-redup);

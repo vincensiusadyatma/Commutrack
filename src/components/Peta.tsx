@@ -138,8 +138,9 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
     setTiga(nyala);
   };
   // Peta datar selalu seperti siang hari (atau malam di tema gelap); tampilan 3D mengikuti jam. Berubahnya bertahap, karena
-  // warna yang bergantung pada kelas lahan dan jalan menyusun ulang petaknya.
-  const malam = gelap ? 1 : tiga ? Math.round(3 * (1 - faktorSiang(menitLangit))) / 3 : 0;
+  // warna yang bergantung pada kelas lahan dan jalan menyusun ulang petaknya. Selama matahari masih tampak petanya tetap
+  // terang keemasan; mencampur warna malam sejak sore membuatnya cokelat keruh.
+  const malam = gelap ? 1 : tiga ? Math.round(3 * Math.max(0, 1 - 2 * faktorSiang(menitLangit))) / 3 : 0;
   const senja = gelap || !tiga ? 0 : Math.round(2 * faktorSenja(menitLangit) * (1 - mendung)) / 2;
   const suasana = useMemo(() => ({ malam, senja }), [malam, senja]);
   const pal = malam > 0.5 ? PALET.gelap : PALET.terang;
