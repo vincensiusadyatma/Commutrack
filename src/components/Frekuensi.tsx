@@ -25,7 +25,7 @@ export default function Frekuensi({ now }: { now: number | null }) {
         {jam.map((h) => (
           <div key={h} className="flex h-full flex-1 flex-col justify-end" aria-hidden="true" title={tx("{0}:00 — {1} kereta", { 0: String(h).padStart(2, "0"), 1: FREKUENSI[h] })}>
             <div
-              className={`w-full rounded-t ${h === jamNow ? "bg-aksen" : "bg-aksen/35"}`}
+              className={`w-full rounded-t ${h === jamNow ? "bg-aksen" : "bg-[#5a5a5a]"}`}
               style={{ height: `${(FREKUENSI[h] / maks) * 100}%` }}
             />
           </div>

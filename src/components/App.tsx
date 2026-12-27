@@ -214,7 +214,7 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
     <div className="group/app relative h-dvh overflow-hidden md:flex" data-lembar={panel}>
       <aside
         ref={lembar}
-        className={`group/lembar absolute inset-x-0 top-0 z-30 flex h-dvh flex-col overflow-hidden rounded-t-[1.75rem] bg-latar shadow-[0_-8px_30px_-6px_rgb(60_36_8/0.28)] transition-[translate] duration-300 ease-out will-change-[translate] motion-reduce:transition-none data-[seret]:transition-none md:static md:h-full md:w-[416px] md:shrink-0 md:translate-none md:rounded-none md:border-r md:border-garis md:shadow-none md:will-change-auto ${LETAK_PANEL[panel]}`}
+        className={`group/lembar absolute inset-x-0 top-0 z-30 flex h-dvh flex-col overflow-hidden rounded-t-[1.75rem] bg-latar shadow-[0_-8px_30px_-6px_rgb(0_0_0/0.28)] transition-[translate] duration-300 ease-out will-change-[translate] motion-reduce:transition-none data-[seret]:transition-none md:static md:h-full md:w-[416px] md:shrink-0 md:translate-none md:rounded-none md:border-r md:border-garis md:shadow-none md:will-change-auto ${LETAK_PANEL[panel]}`}
       >
         {/* pegangan (HP): seret atau ketuk untuk mengubah tinggi; saat ringkas sekaligus menampilkan satu baris info */}
         <button
@@ -269,9 +269,9 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
               <button
                 type="button"
                 onClick={gantiTema}
-                aria-label={tema === "gelap" ? tx("Pakai tema terang") : tx("Pakai tema gelap")}
+                aria-label={tema === "gelap" ? tx("Pakai peta terang") : tx("Pakai peta gelap")}
                 aria-pressed={tema === "gelap"}
-                title={tema === "gelap" ? tx("Tema terang") : tx("Tema gelap")}
+                title={tema === "gelap" ? tx("Peta terang") : tx("Peta gelap")}
                 className={TOMBOL_KEPALA}
               >
                 {tema === "gelap" ? <Sun className="h-5 w-5" aria-hidden="true" /> : <Moon className="h-5 w-5" aria-hidden="true" />}
@@ -311,7 +311,7 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
           </div>
 
           {pengumuman && !adaDetail && (
-            <div role="status" className="mx-4 mt-3 flex items-start gap-2 rounded-2xl bg-aksen/12 py-2.5 pl-4 pr-1.5 text-[14px] leading-snug text-teks">
+            <div role="status" className="mx-4 mt-3 flex items-start gap-2 rounded-2xl bg-kartu py-2.5 pl-4 pr-1.5 text-[14px] leading-snug text-teks">
               <p className="min-w-0 flex-1 py-1">{tx(pengumuman.teks)}</p>
               <button
                 type="button"

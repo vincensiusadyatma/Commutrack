@@ -16,7 +16,7 @@ export default function Legenda({ isi, pilih, onPilih, minggir }: Props) {
   return (
     <details
       open={awalTerbuka}
-      className={`group absolute bottom-9 left-3 max-w-[60%] rounded-2xl bg-latar text-[13px] leading-snug text-teks shadow-[0_4px_16px_-4px_rgb(60_36_8/0.35)] md:bottom-4 md:left-4 ${minggir ? "max-md:hidden" : ""}`}
+      className={`group absolute bottom-9 left-3 max-w-[60%] rounded-2xl bg-latar text-[13px] leading-snug text-teks shadow-[0_4px_16px_-4px_rgb(0_0_0/0.35)] md:bottom-4 md:left-4 ${minggir ? "max-md:hidden" : ""}`}
     >
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-2xl px-4 text-[14px] font-medium focus-visible:outline-2 focus-visible:outline-teks [&::-webkit-details-marker]:hidden">
         {tx("Legenda")}

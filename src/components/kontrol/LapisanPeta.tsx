@@ -3,9 +3,9 @@ import type { ExpressionSpecification, FilterSpecification, GeoJSONSourceSpecifi
 import { memo } from "react";
 import { Layer, Source } from "react-map-gl/maplibre";
 import { skalaZoom } from "@/lib/gerbong";
-import { campur } from "@/lib/langit";
+import type { arahCahaya } from "@/lib/langit";
 import type { lahanStasiun } from "@/lib/peta/geo";
-import { warnaGedung } from "@/lib/peta/gaya";
+import { bayangGedung, geserBayangan, gradasi, type Suasana } from "@/lib/peta/gaya";
 import { GPU_LEMAH } from "@/lib/peta/mutu";
 
 // Semua sumber dan layer MapLibre milik aplikasi. Urutan di sini = urutan gambar.
@@ -26,8 +26,8 @@ type Props = {
   pal: (typeof PALET)["terang" | "gelap"];
   tiga: boolean;
   lahan: ReturnType<typeof lahanStasiun> | null; // lahan stasiun yang terlihat, bebas dari gedung peta dasar
-  siang: number;
-  senja: number;
+  suasana: Suasana;
+  cahaya: ReturnType<typeof arahCahaya> | null; // arah matahari atau bulan; null di peta datar
   jangkauan: GeoJSONSourceSpecification["data"];
   garisRute: GeoJSONSourceSpecification["data"];
   garisRel: GeoJSONSourceSpecification["data"];
@@ -38,14 +38,29 @@ type Props = {
 };
 
 // memo: Peta dirender ulang tiap detik saat kereta dipilih, sedangkan lapisan hampir tidak pernah berubah.
-export default memo(function LapisanPeta({ pal, tiga, lahan, siang, senja, jangkauan, garisRute, garisRel, titikStasiun, rutePilih, lebarFrek, jalur }: Props) {
+export default memo(function LapisanPeta({ pal, tiga, lahan, suasana, cahaya, jangkauan, garisRute, garisRel, titikStasiun, rutePilih, lebarFrek, jalur }: Props) {
   const saring: FilterSpecification = jalur ? ["==", ["get", "kunci"], jalur] : ["has", "kunci"];
-  const gedung = (hex: string) => warnaGedung(hex, siang, senja);
+  const warna = (jenis: "gedung" | "atap", i: 0 | 1 | 2) => gradasi(PALET.terang[jenis][i], PALET.gelap[jenis][i], suasana);
   // atap peron di data OSM kalau diekstrusi menutupi kereta, dan gedungnya bertumpuk dengan model stasiun
   const diLuarStasiun: FilterSpecification = lahan ? [">", ["distance", lahan], JARAK_LAHAN_M] : ["all"];
   const dipilih: ExpressionSpecification = ["in", `|${rutePilih}|`, ["get", "rute"]];
   return (
     <>
+      <Layer
+        id="bayang-gedung"
+        type="fill"
+        source="openmaptiles"
+        source-layer="building"
+        minzoom={14.5}
+        beforeId="bangunan"
+        paint={{
+          "fill-antialias": false,
+          "fill-color": gradasi(PALET.terang.bayang, PALET.gelap.bayang, suasana),
+          "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 15.2, 0.2 + 0.2 * suasana.malam],
+          "fill-translate": geserBayangan(bayangGedung(cahaya)),
+          "fill-translate-anchor": "map",
+        }}
+      />
       {tiga && (
         <>
           <Layer
@@ -57,8 +72,8 @@ export default memo(function LapisanPeta({ pal, tiga, lahan, siang, senja, jangk
             beforeId="rute-tepi"
             filter={diLuarStasiun}
             paint={{
-              // dinding krem untuk rumah, makin kelabu untuk gedung tinggi
-              "fill-extrusion-color": ["interpolate", ["linear"], TINGGI_GEDUNG, 4, gedung(pal.gedung[0]), 22, gedung(pal.gedung[1]), 90, gedung(pal.gedung[2])],
+              // dinding krem untuk rumah, makin kebiruan seperti kaca untuk gedung tinggi
+              "fill-extrusion-color": ["interpolate", ["linear"], TINGGI_GEDUNG, 4, warna("gedung", 0), 22, warna("gedung", 1), 90, warna("gedung", 2)],
               "fill-extrusion-vertical-gradient": true,
               "fill-extrusion-height": TINGGI_GEDUNG,
               "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
@@ -76,7 +91,7 @@ export default memo(function LapisanPeta({ pal, tiga, lahan, siang, senja, jangk
               beforeId="rute-tepi"
               filter={diLuarStasiun}
               paint={{
-                "fill-extrusion-color": ["step", TINGGI_GEDUNG, gedung(pal.atap[0]), 11, gedung(pal.atap[1]), 26, gedung(pal.atap[2])],
+                "fill-extrusion-color": ["step", TINGGI_GEDUNG, warna("atap", 0), 11, warna("atap", 1), 26, warna("atap", 2)],
                 "fill-extrusion-height": ["+", TINGGI_GEDUNG, TEBAL_ATAP],
                 "fill-extrusion-base": TINGGI_GEDUNG,
                 "fill-extrusion-opacity": 1,
@@ -85,18 +100,13 @@ export default memo(function LapisanPeta({ pal, tiga, lahan, siang, senja, jangk
           )}
         </>
       )}
-      <Layer
-        id="malam"
-        type="background"
-        paint={{ "background-color": campur("#1f1408", "#ff8a3d", 0.7 * senja), "background-opacity": pal.malam * (1 - siang) + 0.06 * senja }}
-      />
       <Source id="jangkauan" type="geojson" data={jangkauan}>
-        <Layer id="jangkauan-isi" type="fill" filter={["==", ["geometry-type"], "Polygon"]} paint={{ "fill-color": "#e08a00", "fill-opacity": 0.1 }} />
+        <Layer id="jangkauan-isi" type="fill" filter={["==", ["geometry-type"], "Polygon"]} paint={{ "fill-color": pal.labelTeks, "fill-opacity": 0.08 }} />
         <Layer
           id="jangkauan-garis"
           type="line"
           filter={["==", ["geometry-type"], "Polygon"]}
-          paint={{ "line-color": "#e08a00", "line-width": 1.5, "line-dasharray": [2, 2], "line-opacity": 0.8 }}
+          paint={{ "line-color": pal.labelTeks, "line-width": 1.5, "line-dasharray": [2, 2], "line-opacity": 0.7 }}
         />
         <Layer
           id="jangkauan-label"

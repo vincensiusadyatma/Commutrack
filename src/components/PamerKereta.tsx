@@ -7,6 +7,7 @@ import type { KunciGaya } from "@/lib/gerbong";
 import { kirimGalat } from "@/lib/galat";
 import type { Pamer, SudutKamera } from "@/lib/model3d/pamer";
 import { Foto, FOTO } from "./Detail";
+import LayarBangun from "./kontrol/LayarBangun";
 
 const SUDUT: [SudutKamera, string][] = [
   ["luar", "Keseluruhan"],
@@ -39,7 +40,8 @@ export default function PamerKereta({ awal, daftar, onTutup }: { awal: KunciGaya
   const [pamer, setPamer] = useState<Pamer | null>(null);
   const [gagal, setGagal] = useState(false);
   const [tipe, setTipe] = useState(awal);
-  const [siap, setSiap] = useState<KunciGaya | null>(null); // tipe yang sudah tampil di kanvas
+  const [maju, setMaju] = useState(0); // kemajuan menyiapkan tipe yang dipilih; 1: sudah tampil di kanvas
+  const siap = maju === 1;
   const [sudut, setSudut] = useState<SudutKamera | null>("luar");
   const [pintu, setPintu] = useState(false);
   const [malam, setMalam] = useState(false);
@@ -57,6 +59,7 @@ export default function PamerKereta({ awal, daftar, onTutup }: { awal: KunciGaya
           setPutar(false);
           setSudut(null);
         });
+        setMaju(0.15);
         setPamer(mesin);
       })
       .catch((e) => {
@@ -70,19 +73,11 @@ export default function PamerKereta({ awal, daftar, onTutup }: { awal: KunciGaya
     };
   }, []);
 
-  // Merakit model menahan thread utama sebentar, jadi tulisan "Menyiapkan" diberi satu frame untuk tampil dulu.
   useEffect(() => {
-    if (!pamer) return;
-    const id = setTimeout(() => {
-      try {
-        pamer.tampilkan(tipe);
-        setSiap(tipe);
-      } catch (e) {
-        setGagal(true);
-        kirimGalat(e);
-      }
-    }, 40);
-    return () => clearTimeout(id);
+    pamer?.tampilkan(tipe, (m) => setMaju(1 - 0.85 * (1 - m))).catch((e) => {
+      setGagal(true);
+      kirimGalat(e);
+    });
   }, [pamer, tipe]);
   useEffect(() => {
     if (sudut && siap) pamer?.sudut(sudut);
@@ -98,12 +93,14 @@ export default function PamerKereta({ awal, daftar, onTutup }: { awal: KunciGaya
       ref={dialog}
       aria-label={tx("Model 3D {0}", { 0: nama })}
       onClose={onTutup}
-      className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-[#f1dfc2] p-0 text-teks backdrop:bg-black"
+      className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-latar p-0 text-teks backdrop:bg-black"
     >
       <div ref={wadah} className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing" />
-      {(gagal || siap !== tipe) && (
-        <p role="status" className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-latar px-5 py-3 text-center text-[15px] font-medium shadow-lg">
-          {gagal ? tx("Model 3D tidak bisa ditampilkan di perangkat ini.") : tx("Menyiapkan model…")}
+      {/* di bawah judul dan tombol, supaya tipe lain tetap bisa dipilih atau jendelanya ditutup selama menunggu */}
+      <LayarBangun tampil={!siap && !gagal} maju={maju} judul="Menyiapkan model 3D" className="gap-5 pb-44 pt-24 [--u:min(1px,0.14dvh)] md:gap-8 md:[--u:min(1.5px,0.16dvh)]" />
+      {gagal && (
+        <p role="alert" className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-latar px-5 py-3 text-center text-[15px] font-medium shadow-lg">
+          {tx("Model 3D tidak bisa ditampilkan di perangkat ini.")}
         </p>
       )}
 
@@ -169,7 +166,11 @@ export default function PamerKereta({ awal, daftar, onTutup }: { awal: KunciGaya
                 key={g}
                 type="button"
                 aria-pressed={tipe === g}
-                onClick={() => setTipe(g)}
+                onClick={() => {
+                  if (g === tipe) return;
+                  setMaju(0.15);
+                  setTipe(g);
+                }}
                 className="min-h-11 shrink-0 rounded-2xl bg-latar px-4 text-[14px] font-medium text-teks shadow-md hover:bg-kartu focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white aria-pressed:bg-aksen aria-pressed:text-stone-950"
               >
                 {TIPE[g].nama.replace("KRL ", "")}

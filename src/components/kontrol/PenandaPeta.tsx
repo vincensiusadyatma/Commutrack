@@ -58,7 +58,7 @@ export default memo(function PenandaPeta({ berikut, warna, zoomDekat, terlihat, 
             <button
               type="button"
               aria-label={tx("Stasiun {0}", { 0: s.nama }) + (papan ? `, ${papan.trip.tujuan} ${formatLagi(papan.lagi)}` : "")}
-              className="group relative grid h-7 w-7 cursor-pointer place-items-center rounded-xl border-2 border-aksen bg-latar text-teks shadow-md focus-visible:outline-2 focus-visible:outline-teks"
+              className="group relative grid h-7 w-7 cursor-pointer place-items-center rounded-xl border-2 border-white bg-latar text-teks shadow-md focus-visible:outline-2 focus-visible:outline-teks"
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <rect x="5" y="2.5" width="14" height="13" rx="3" />
@@ -89,7 +89,7 @@ export default memo(function PenandaPeta({ berikut, warna, zoomDekat, terlihat, 
         })}
       {saya && (
         <Marker longitude={saya.lng} latitude={saya.lat} anchor="center" style={{ pointerEvents: "none" }}>
-          <span role="img" aria-label={tx("Lokasi Anda")} className="block h-4 w-4 rounded-full border-2 border-white bg-aksen ring-4 ring-aksen/30" />
+          <span role="img" aria-label={tx("Lokasi Anda")} className="block h-4 w-4 rounded-full border-2 border-white bg-[#1a73e8] ring-4 ring-[#1a73e8]/30" />
         </Marker>
       )}
       {kamera.map((k) => (
@@ -110,7 +110,7 @@ export default memo(function PenandaPeta({ berikut, warna, zoomDekat, terlihat, 
             className="grid h-11 w-11 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-aksen-teks"
           >
             {/* lingkaran 32px di dalam area sentuh 44px */}
-            <span className="grid h-8 w-8 place-items-center rounded-full border-2 border-latar bg-aksen text-stone-950 shadow-md">
+            <span className="grid h-8 w-8 place-items-center rounded-full border-2 border-white bg-latar text-teks shadow-md">
               <Cctv className="h-4 w-4" aria-hidden="true" />
             </span>
           </button>

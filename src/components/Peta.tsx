@@ -1,7 +1,7 @@
 "use client";
 import { tx, useBahasa } from "@/lib/bahasa";
 import { ZOOM_IKON_STASIUN, ZOOM_CCTV, ZOOM_LABEL_DETAIL, KOSONG, ZOOM_LAPANG, LABEL_LAIN, PALET } from "@/lib/peta/konstanta";
-import { gayaPeta, gradasiPeta } from "@/lib/peta/gaya";
+import { gayaPeta } from "@/lib/peta/gaya";
 import { geoWilayah, lahanStasiun } from "@/lib/peta/geo";
 import { GPU_LEMAH } from "@/lib/peta/mutu";
 import { mulaiAnimasi, type ModeKamera } from "@/lib/peta/animasi";
@@ -27,7 +27,7 @@ import { jejak, keberangkatan, menitDari, menitTrip, posisi, type Keberangkatan,
 import type { KunciGaya } from "@/lib/gerbong";
 import { TINGGI_SEPARUH } from "@/components/panel/useLembar";
 import { X } from "lucide-react";
-import { faktorSenja, faktorSiang, langitPada, cahayaPada, redup } from "@/lib/langit";
+import { arahCahaya, cahayaPada, faktorSenja, faktorSiang, langitPada } from "@/lib/langit";
 import { cuacaPada, suasanaDari, useCuaca } from "@/lib/cuaca";
 import { ambil, taruh } from "@/lib/simpan";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -120,11 +120,6 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
   mendungRef.current = mendung;
   const langit = useMemo(() => langitPada(menitLangit, gelap, mendung, kabut), [menitLangit, gelap, mendung, kabut]);
   const cahaya = useMemo(() => cahayaPada(gelap ? 0 : menitLangit, mendung), [gelap, menitLangit, mendung]);
-  // per menit, bukan per detik: tiap perubahan menggambar ulang warna gedung dan lapisan malam
-  const siang = faktorSiang(menitLangit) * redup(mendung);
-  const senja = faktorSenja(menitLangit) * (1 - mendung);
-  const gradasiRef = useRef("");
-  gradasiRef.current = gradasiPeta(gelap ? 0 : siang, gelap ? 0 : senja);
   const ref = useRef<MapRef>(null);
   const sistemRef = useRef(sistem);
   sistemRef.current = sistem;
@@ -134,8 +129,6 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
   gelapRef.current = gelap;
   const kartuRef = useRef<HTMLDivElement>(null);
   const cariRef = useRef<(x: number, y: number) => string | undefined>(() => undefined);
-  const pal = gelap ? PALET.gelap : PALET.terang;
-  const [gaya] = useState(() => gayaPeta(gelap ? "gelap" : "terang", KORIDOR));
   // Peta mulai datar. Tampilan 3D hanya bila diminta; kamera kabin dan sinema menyalakannya sementara.
   const [tiga, setTiga] = useState(false);
   const tigaRef = useRef(false);
@@ -144,18 +137,26 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
     tigaRef.current = nyala;
     setTiga(nyala);
   };
+  // Peta datar selalu seperti siang hari (atau malam di tema gelap); tampilan 3D mengikuti jam. Berubahnya bertahap, karena
+  // warna yang bergantung pada kelas lahan dan jalan menyusun ulang petaknya.
+  const malam = gelap ? 1 : tiga ? Math.round(3 * (1 - faktorSiang(menitLangit))) / 3 : 0;
+  const senja = gelap || !tiga ? 0 : Math.round(2 * faktorSenja(menitLangit) * (1 - mendung)) / 2;
+  const suasana = useMemo(() => ({ malam, senja }), [malam, senja]);
+  const pal = malam > 0.5 ? PALET.gelap : PALET.terang;
+  const arahSinar = useMemo(() => (tiga ? arahCahaya(gelap ? 0 : menitLangit) : null), [tiga, gelap, menitLangit]);
+  const [gaya] = useState(() => gayaPeta(suasana, KORIDOR));
   const [maju3d, setMaju3d] = useState(0); // lihat onMaju3d di animasi.ts
   const [siap, setSiap] = useState(false);
   const [gagal, setGagal] = useState(false);
   useEffect(() => {
     if (siap || gagal) onSiap();
   }, [siap, gagal, onSiap]);
-  // Ganti tema hanya mengganti warna layer. Memuat ulang gayanya membuat semua petak dan jalur hilang sesaat.
+  // Ganti tema dan suasana hanya mengganti warna layer. Memuat ulang gayanya membuat semua petak dan jalur hilang sesaat.
   useEffect(() => {
     const map = ref.current?.getMap();
     if (!map || !siap) return;
-    for (const { id, paint } of gayaPeta(gelap ? "gelap" : "terang", []).layers) for (const [sifat, nilai] of Object.entries(paint ?? {})) map.setPaintProperty(id, sifat as never, nilai as never);
-  }, [gelap, siap]);
+    for (const { id, paint } of gayaPeta(suasana, []).layers) for (const [sifat, nilai] of Object.entries(paint ?? {})) map.setPaintProperty(id, sifat as never, nilai as never);
+  }, [suasana, siap]);
   const tersembunyiRef = useRef(tersembunyi);
   tersembunyiRef.current = tersembunyi;
   const berhentiRef = useRef(berhenti);
@@ -302,7 +303,7 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
 
   useEffect(
     () =>
-      mulaiAnimasi(d, { ref, sistemRef, jalurRef, pilihRef, gelapRef, tigaRef, mendungRef, tersembunyiRef, berhentiRef, gradasiRef, onMaju3d: setMaju3d, modeRef, ikut, cariRef, kartuRef, labelRef, kompasRef, miniRef, miniPandangRef, miniKeretaRef, miniPilihRef }),
+      mulaiAnimasi(d, { ref, sistemRef, jalurRef, pilihRef, gelapRef, tigaRef, mendungRef, tersembunyiRef, berhentiRef, onMaju3d: setMaju3d, modeRef, ikut, cariRef, kartuRef, labelRef, kompasRef, miniRef, miniPandangRef, miniKeretaRef, miniPilihRef }),
     [d],
   );
 
@@ -427,8 +428,8 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
           pal={pal}
           tiga={tiga}
           lahan={lahan}
-          siang={siang}
-          senja={senja}
+          suasana={suasana}
+          cahaya={arahSinar}
           jangkauan={jangkauan}
           garisRute={GARIS_RUTE}
           garisRel={GARIS_REL}
@@ -444,7 +445,7 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
         {Array.from({ length: LABEL_LAIN }, (_, i) => (
           <span
             key={i}
-            className="absolute left-0 top-0 whitespace-nowrap will-change-transform rounded-full bg-latar px-2.5 py-1 text-[12px] font-medium text-teks shadow-[0_4px_14px_-4px_rgb(60_36_8/0.45)]"
+            className="absolute left-0 top-0 whitespace-nowrap will-change-transform rounded-full bg-latar px-2.5 py-1 text-[12px] font-medium text-teks shadow-[0_4px_14px_-4px_rgb(0_0_0/0.45)]"
             style={{ display: "none" }}
           />
         ))}
@@ -469,14 +470,14 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
         <button
           type="button"
           onClick={lihatSemua}
-          className={`masuk absolute inset-x-0 mx-auto flex min-h-12 w-fit items-center gap-2 rounded-full bg-aksen pl-4 pr-5 text-[15px] font-semibold text-stone-950 shadow-[0_10px_28px_-8px_rgb(60_36_8/0.6)] hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teks max-md:bottom-[4.25rem] max-md:group-data-[lembar=separuh]/app:bottom-[calc(56dvh_-_5rem_-_env(safe-area-inset-bottom))] md:min-h-11 ${mode ? "md:top-28" : "md:top-4"}`}
+          className={`masuk absolute inset-x-0 mx-auto flex min-h-12 w-fit items-center gap-2 rounded-full bg-aksen pl-4 pr-5 text-[15px] font-semibold text-stone-950 shadow-[0_10px_28px_-8px_rgb(0_0_0/0.6)] hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teks max-md:bottom-[4.25rem] max-md:group-data-[lembar=separuh]/app:bottom-[calc(56dvh_-_5rem_-_env(safe-area-inset-bottom))] md:min-h-11 ${mode ? "md:top-28" : "md:top-4"}`}
         >
           <X className="h-[18px] w-[18px]" aria-hidden="true" />
           {tx("Lihat semua kereta")}
         </button>
       )}
       {pesanLokasi && (
-        <p role="alert" className="absolute left-3 top-20 max-w-[15rem] rounded-2xl bg-latar px-4 py-3 text-[13px] text-teks shadow-[0_8px_28px_-8px_rgb(60_36_8/0.45)] md:bottom-16 md:left-4 md:top-auto">
+        <p role="alert" className="absolute left-3 top-20 max-w-[15rem] rounded-2xl bg-latar px-4 py-3 text-[13px] text-teks shadow-[0_8px_28px_-8px_rgb(0_0_0/0.45)] md:bottom-16 md:left-4 md:top-auto">
           {pesanLokasi}
         </p>
       )}
@@ -504,7 +505,16 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
       />
       {geserBuka && <PanelWaktu kini={kini} digeser={digeser} />}
       <PetaMini miniRef={miniRef} miniPandangRef={miniPandangRef} miniKeretaRef={miniKeretaRef} miniPilihRef={miniPilihRef} jalur={JALUR_MINI} warnaPilih={info.warnaKepala} />
-      {(tiga || maju3d > 0) && <LayarBangun tampil={tiga && maju3d < 1} maju={maju3d} onBatal={toggle3d} />}
+      {(tiga || maju3d > 0) && (
+        <LayarBangun
+          tampil={tiga && maju3d < 1}
+          maju={maju3d}
+          judul="Menyiapkan tampilan 3D"
+          peron
+          onBatal={toggle3d}
+          className="z-20 gap-5 [--u:1px] max-md:group-data-[lembar=separuh]/app:gap-2 max-md:group-data-[lembar=separuh]/app:pb-[calc(56dvh_-_5.75rem)] max-md:group-data-[lembar=separuh]/app:[--u:0.6px] md:gap-8 md:[--u:1.7px]"
+        />
+      )}
     </div>
   );
 });

@@ -29,8 +29,8 @@ const antara = (z: number, t: [number, number][]) => {
   return x + (y - x) * Math.min(1, Math.max(0, (z - a) / (b - a)));
 };
 const KELILING = 40_075_016.686;
-const TEPI: [string, number][] = [["rgba(36,23,7,0.4)", 6.5], ["#ffffff", 4.5]];
-const TEPI_PILIH: [string, number][] = [["#241707", 11], ["#ffb02e", 8], ["#ffffff", 3]];
+const TEPI: [string, number][] = [["rgba(0,0,0,0.4)", 6.5], ["#ffffff", 4.5]];
+const TEPI_PILIH: [string, number][] = [["#121212", 11], ["#ff8a00", 8], ["#ffffff", 3]];
 
 // sudut: per gerbong 4 titik merkator (belakang kiri, depan kiri, depan kanan, belakang kanan); px: hal yang sama di layar
 type Rangkaian = { k: Aktif; warna: string; sudut: Float64Array; px: Float64Array; tampak: boolean };
@@ -155,13 +155,13 @@ export function kanvasKereta(map: MaplibreMap, d: Data) {
       g.fill();
       g.beginPath();
       petak(p, 0, 0.8, 0.96, 0.16, 0.84);
-      g.fillStyle = "#1d1812";
+      g.fillStyle = "#15181c";
       g.fill();
       if (lebar < 12) continue;
       // cukup dekat: unit AC di atap
       g.beginPath();
       for (let i = 0; i < p.length; i += 8) for (const u of i ? [0.24, 0.6] : [0.2, 0.46]) petak(p, i, u, u + 0.16, 0.36, 0.64);
-      g.fillStyle = "rgba(70,58,42,0.42)";
+      g.fillStyle = "rgba(60,66,74,0.42)";
       g.fill();
     }
     g.globalAlpha = 1;

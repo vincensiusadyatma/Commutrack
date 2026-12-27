@@ -1,37 +1,93 @@
 import type { ExpressionSpecification, FilterSpecification, StyleSpecification } from "maplibre-gl";
 import { campur } from "@/lib/langit";
+import { mpp } from "./konstanta";
 
 // Gaya peta sendiri di atas petak OpenFreeMap (skema OpenMapTiles). Tiap layer digambar per petak di setiap frame, jadi
-// jumlah layerlah yang menentukan mulusnya peta saat digeser: di sini 12, sedangkan gaya Bright 119.
+// jumlah layerlah yang menentukan mulusnya peta saat digeser: di sini belasan, sedangkan gaya Bright 119.
 const ASAL = "https://tiles.openfreemap.org";
+// [siang, malam]. Netral seperti peta pada umumnya, dengan air biru terang dan lahan yang dibedakan menurut gunanya.
 const WARNA = {
-  terang: { tanah: "#f7f1e5", permukiman: "#f0e7d7", industri: "#ebe3d8", umum: "#f8e8c4", hutan: "#aed691", rumput: "#cfe8b1", sawah: "#eaeec6", pasir: "#f6e8b8", taman: "#c6e3a6", air: "#cbe3e4", gedung: "#eadfcb", tepi: "#e0d3bb", jalan: "#ffffff", sedang: "#ffefb8", besar: "#ffd778", tol: "#ffb649", rel: "#b7aa97", teks: "#5b4a32", halo: "#fffaf0" },
-  gelap: { tanah: "#1b1610", permukiman: "#231c14", industri: "#262018", umum: "#2b2215", hutan: "#1f2a18", rumput: "#232c1a", sawah: "#25271a", pasir: "#2f281a", taman: "#222c1a", air: "#1a2627", gedung: "#2d251b", tepi: "#14100b", jalan: "#3a3024", sedang: "#4b3c28", besar: "#614a29", tol: "#805d28", rel: "#51473a", teks: "#dccbaa", halo: "#1b1610" },
-};
+  tanah: ["#f5f5f2", "#1d2127"],
+  permukiman: ["#eeeeea", "#22272e"],
+  industri: ["#e3e4ea", "#282c35"],
+  niaga: ["#fbf2d2", "#2f2e2b"],
+  sekolah: ["#e4edf5", "#24303b"],
+  sakit: ["#fbe0e3", "#37292f"],
+  hutan: ["#98d29c", "#1c3f2d"],
+  rumput: ["#c4eab2", "#214130"],
+  sawah: ["#e0f0bc", "#28382b"],
+  rawa: ["#b4e2d2", "#1d3e3c"],
+  pasir: ["#fbeebd", "#3b3729"],
+  taman: ["#abe39f", "#1f4834"],
+  lapangan: ["#8ad69a", "#25563c"],
+  makam: ["#cce2c1", "#253b2f"],
+  laut: ["#74c5f8", "#0e3253"],
+  danau: ["#55b3f6", "#123f69"],
+  sungai: ["#379ff0", "#1b5f9e"],
+  tepiAir: ["#2a8ddd", "#2b79bf"],
+  bandara: ["#dde4ef", "#2a313b"],
+  landasan: ["#b5c1d4", "#414b5a"],
+  gedung: ["#e4e2dd", "#2c323b"],
+  tepiGedung: ["#cdcac2", "#3c4550"],
+  jalan: ["#ffffff", "#3d444e"],
+  sedang: ["#ffffff", "#4b545f"],
+  besar: ["#ffeaa3", "#6f6650"],
+  tol: ["#ffd166", "#978051"],
+  tepi: ["#cfd4da", "#14171b"],
+  tepiBesar: ["#e3c869", "#1a1b1b"],
+  tepiTol: ["#dda534", "#1b1a17"],
+  rel: ["#878d96", "#69717c"],
+  teks: ["#3c4043", "#d5dae1"],
+  teksJalan: ["#5f6368", "#a7afba"],
+  teksAir: ["#1261b0", "#86bff5"],
+  halo: ["#ffffff", "#1a1e23"],
+} as const;
+
+// malam: 0 siang .. 1 malam; senja: 0..1, kuat cahaya keemasan. Gradasinya dihitung ke warna tiap layer, jadi gratis di
+// GPU dan air tetap biru; lapisan warna selayar penuh membuat semuanya keruh.
+export type Suasana = { malam: number; senja: number };
+export const gradasi = (siang: string, malam: string, s: Suasana) => campur(campur(siang, malam, s.malam), "#ffc9a0", 0.09 * s.senja);
 
 const KELAS: ExpressionSpecification = ["get", "class"];
 const kelas = (...k: string[]): FilterSpecification => ["in", KELAS, ["literal", k]];
-// Lebar jalan per kelas: [tol, jalan besar, jalan sedang, jalan kecil] di beberapa zoom; mulai zoom 16 mendekati lebar aslinya.
-const LEBAR: [number, number, number, number, number][] = [
-  [9, 1.7, 1.2, 0.7, 0],
-  [13, 4.4, 3.6, 2.5, 1.2],
-  [16, 12, 10.5, 8, 4.6],
-  [20, 130, 115, 88, 56],
+// Lebar jalan [zoom, tambahan tepi, tol, jalan besar, jalan sedang, jalan kecil]; mulai zoom 16 mendekati lebar aslinya.
+const LEBAR: [number, number, number, number, number, number][] = [
+  [9, 0.5, 1.1, 0.8, 0.4, 0],
+  [13, 1.3, 4, 3.2, 2.3, 1.2],
+  [16, 2, 12, 10.5, 8, 4.6],
+  [20, 3, 130, 115, 88, 56],
 ];
-const lebarJalan = (tambah: number) =>
+const lebarJalan = (tepi: 0 | 1, kali = 1) =>
   [
     "interpolate",
     ["exponential", 1.75],
     ["zoom"],
-    ...LEBAR.flatMap(([z, tol, besar, sedang, kecil]) => [z, ["match", KELAS, ["motorway", "trunk"], tol + tambah, "primary", besar + tambah, ["secondary", "tertiary"], sedang + tambah, kecil + tambah]]),
+    ...LEBAR.flatMap(([z, t, ...lebar]) => {
+      const [tol, besar, sedang, kecil] = lebar.map((l) => l * kali + tepi * t);
+      return [z, ["match", KELAS, "motorway", tol, ["trunk", "primary"], besar, ["secondary", "tertiary"], sedang, kecil]];
+    }),
   ] as unknown as ExpressionSpecification;
 const URUT_JALAN: ExpressionSpecification = ["match", KELAS, "motorway", 5, "trunk", 4, "primary", 3, "secondary", 2, "tertiary", 1, 0];
 
+const lebarAir: ExpressionSpecification = [
+  "interpolate",
+  ["exponential", 1.5],
+  ["zoom"],
+  9,
+  ["match", KELAS, "river", 0.9, 0],
+  13,
+  ["match", KELAS, "river", 3, "canal", 1.6, 0.8],
+  18,
+  ["match", KELAS, "river", 20, "canal", 11, 5],
+];
+const NAMA: ExpressionSpecification = ["coalesce", ["get", "name:latin"], ["get", "name"]];
+
 // koridor: poligon di sekitar jalur; nama tempat di luarnya disembunyikan
-export function gayaPeta(tema: "terang" | "gelap", koridor: [number, number][][]): StyleSpecification {
-  const w = WARNA[tema];
+export function gayaPeta(suasana: Suasana, koridor: [number, number][][]): StyleSpecification {
+  const w = Object.fromEntries(Object.entries(WARNA).map(([k, [siang, malam]]) => [k, gradasi(siang, malam, suasana)])) as Record<keyof typeof WARNA, string>;
   const petak = { source: "openmaptiles" } as const;
   const jalan = { ...petak, "source-layer": "transportation" } as const;
+  const BESAR = ["motorway", "trunk", "primary", "secondary", "tertiary"];
   return {
     version: 8,
     glyphs: `${ASAL}/fonts/{fontstack}/{range}.pbf`,
@@ -46,7 +102,25 @@ export function gayaPeta(tema: "terang" | "gelap", koridor: [number, number][][]
         minzoom: 10,
         paint: {
           "fill-antialias": false,
-          "fill-color": ["match", KELAS, ["industrial", "railway", "quarry", "garages", "military"], w.industri, ["school", "university", "college", "kindergarten", "hospital", "commercial", "retail", "stadium"], w.umum, ["cemetery", "pitch", "playground", "zoo", "theme_park"], w.rumput, w.permukiman],
+          "fill-color": [
+            "match",
+            KELAS,
+            ["industrial", "railway", "quarry", "garages", "military", "bus_station", "dam"],
+            w.industri,
+            ["commercial", "retail"],
+            w.niaga,
+            ["school", "university", "college", "kindergarten", "library"],
+            w.sekolah,
+            "hospital",
+            w.sakit,
+            ["pitch", "stadium", "track"],
+            w.lapangan,
+            ["playground", "zoo", "theme_park", "grass"],
+            w.rumput,
+            "cemetery",
+            w.makam,
+            w.permukiman,
+          ],
         },
       },
       {
@@ -54,28 +128,61 @@ export function gayaPeta(tema: "terang" | "gelap", koridor: [number, number][][]
         type: "fill",
         ...petak,
         "source-layer": "landcover",
-        paint: { "fill-antialias": false, "fill-color": ["match", KELAS, "wood", w.hutan, "farmland", w.sawah, "sand", w.pasir, w.rumput], "fill-opacity": 0.85 },
+        paint: { "fill-antialias": false, "fill-color": ["match", KELAS, "wood", w.hutan, "farmland", w.sawah, "wetland", w.rawa, "sand", w.pasir, w.rumput] },
       },
-      { id: "taman", type: "fill", ...petak, "source-layer": "park", paint: { "fill-antialias": false, "fill-color": w.taman, "fill-opacity": 0.5 } },
-      { id: "air", type: "fill", ...petak, "source-layer": "water", paint: { "fill-color": w.air } },
+      { id: "taman", type: "fill", ...petak, "source-layer": "park", paint: { "fill-antialias": false, "fill-color": w.taman, "fill-opacity": 0.75 } },
+      {
+        id: "air",
+        type: "fill",
+        ...petak,
+        "source-layer": "water",
+        paint: { "fill-color": ["match", KELAS, "ocean", w.laut, "river", w.sungai, w.danau], "fill-outline-color": w.tepiAir },
+      },
       {
         id: "sungai",
         type: "line",
         ...petak,
         "source-layer": "waterway",
-        minzoom: 12,
-        filter: kelas("river", "canal"),
-        paint: { "line-color": w.air, "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 12, 1, 18, 14] },
+        minzoom: 9,
+        filter: ["all", ["!=", ["get", "brunnel"], "tunnel"], ["any", ["==", KELAS, "river"], [">=", ["zoom"], 13]]],
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": w.sungai, "line-width": lebarAir },
       },
-      { id: "bangunan", type: "fill", ...petak, "source-layer": "building", minzoom: 14.5, paint: { "fill-color": w.gedung, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 15.2, 1] } },
+      { id: "bandara", type: "fill", ...petak, "source-layer": "aeroway", minzoom: 11, filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": ["match", KELAS, ["runway", "taxiway"], w.landasan, w.bandara] } },
+      {
+        id: "landasan",
+        type: "line",
+        ...petak,
+        "source-layer": "aeroway",
+        minzoom: 11,
+        filter: ["all", ["==", ["geometry-type"], "LineString"], kelas("runway", "taxiway")] as unknown as FilterSpecification,
+        paint: { "line-color": w.landasan, "line-width": ["interpolate", ["exponential", 1.8], ["zoom"], 11, ["match", KELAS, "runway", 2.5, 0.8], 17, ["match", KELAS, "runway", 60, 18]] },
+      },
+      {
+        id: "bangunan",
+        type: "fill",
+        ...petak,
+        "source-layer": "building",
+        minzoom: 14.5,
+        paint: { "fill-color": w.gedung, "fill-outline-color": w.tepiGedung, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 15.2, 1] },
+      },
+      // pendar lampu jalan besar, hanya di malam hari
+      {
+        id: "cahaya-jalan",
+        type: "line",
+        ...jalan,
+        minzoom: 11,
+        filter: kelas("motorway", "trunk", "primary"),
+        paint: { "line-color": "#ffd9a0", "line-width": lebarJalan(1, 3), "line-blur": lebarJalan(0, 1.5), "line-opacity": 0.2 * suasana.malam },
+      },
       {
         id: "jalan-tepi",
         type: "line",
         ...jalan,
-        minzoom: 13.5,
-        filter: kelas("motorway", "trunk", "primary", "secondary", "tertiary", "minor"),
-        layout: { "line-join": "round" },
-        paint: { "line-color": w.tepi, "line-width": lebarJalan(1.8) },
+        minzoom: 11,
+        filter: ["any", kelas(...BESAR), ["all", ["==", KELAS, "minor"], [">=", ["zoom"], 13]]] as unknown as FilterSpecification,
+        layout: { "line-join": "round", "line-cap": "round", "line-sort-key": URUT_JALAN },
+        paint: { "line-color": ["match", KELAS, "motorway", w.tepiTol, ["trunk", "primary"], w.tepiBesar, w.tepi], "line-width": lebarJalan(1) },
       },
       {
         id: "jalan-kecil",
@@ -90,9 +197,9 @@ export function gayaPeta(tema: "terang" | "gelap", koridor: [number, number][][]
         id: "jalan-besar",
         type: "line",
         ...jalan,
-        filter: kelas("motorway", "trunk", "primary", "secondary", "tertiary"),
+        filter: kelas(...BESAR),
         layout: { "line-join": "round", "line-cap": "round", "line-sort-key": URUT_JALAN },
-        paint: { "line-color": ["match", KELAS, ["motorway", "trunk"], w.tol, "primary", w.besar, w.sedang], "line-width": lebarJalan(0) },
+        paint: { "line-color": ["match", KELAS, "motorway", w.tol, ["trunk", "primary"], w.besar, w.sedang], "line-width": lebarJalan(0) },
       },
       // rel memudar (bukan disembunyikan) saat rel milik aplikasi muncul, supaya tetap bisa dikueri untuk mencari rel layang
       {
@@ -104,13 +211,32 @@ export function gayaPeta(tema: "terang" | "gelap", koridor: [number, number][][]
         paint: { "line-color": w.rel, "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.6, 15, 1.4], "line-opacity": ["interpolate", ["linear"], ["zoom"], 15, 1, 15.5, 0] },
       },
       {
+        id: "nama-air",
+        type: "symbol",
+        ...petak,
+        "source-layer": "waterway",
+        minzoom: 12.5,
+        layout: { "symbol-placement": "line", "symbol-spacing": 420, "text-field": NAMA, "text-font": ["Noto Sans Italic"], "text-size": 12, "text-letter-spacing": 0.08, "text-max-angle": 32 },
+        paint: { "text-color": w.teksAir, "text-halo-color": w.halo, "text-halo-width": 1.2 },
+      },
+      {
+        id: "nama-jalan",
+        type: "symbol",
+        ...petak,
+        "source-layer": "transportation_name",
+        minzoom: 14,
+        filter: ["any", kelas(...BESAR), ["all", ["==", KELAS, "minor"], [">=", ["zoom"], 16]]] as unknown as FilterSpecification,
+        layout: { "symbol-placement": "line", "symbol-spacing": 380, "text-field": NAMA, "text-font": ["Noto Sans Regular"], "text-size": 11.5, "text-max-angle": 32, "text-padding": 6 },
+        paint: { "text-color": w.teksJalan, "text-halo-color": w.halo, "text-halo-width": 1.4 },
+      },
+      {
         id: "nama-tempat",
         type: "symbol",
         ...petak,
         "source-layer": "place",
         filter: ["all", kelas("city", "town", "suburb"), ["any", ...koridor.map((c) => ["within", { type: "Polygon", coordinates: [c] }])]] as unknown as FilterSpecification,
         layout: {
-          "text-field": ["coalesce", ["get", "name:latin"], ["get", "name"]],
+          "text-field": NAMA,
           "text-font": ["match", KELAS, "suburb", ["literal", ["Noto Sans Regular"]], ["literal", ["Noto Sans Bold"]]],
           "text-size": ["match", KELAS, "city", 15, "town", 13, 11.5],
           "symbol-sort-key": ["coalesce", ["get", "rank"], 99],
@@ -122,12 +248,15 @@ export function gayaPeta(tema: "terang" | "gelap", koridor: [number, number][][]
     ],
   };
 }
+// Bayangan gedung di tanah: tapak gedung yang sama, digeser [ke kanan, ke bawah] meter menjauhi cahaya. Panjangnya untuk
+// gedung setinggi 5 m. Tanpa arah cahaya (peta datar): dari kiri atas, seperti bayangan peta pada umumnya.
+export const bayangGedung = (a: { x: number; y: number; z: number } | null): [number, number] => {
+  if (!a) return [1.9, 2.3];
+  const l = Math.min(13, (5 * Math.hypot(a.x, a.y)) / a.z) / Math.hypot(a.x, a.y);
+  return [-a.x * l, a.y * l];
+};
+export const geserBayangan = ([x, y]: [number, number]) =>
+  ["interpolate", ["exponential", 2], ["zoom"], ...[14, 21].flatMap((z) => [z, ["literal", [x / mpp(z, -7), y / mpp(z, -7)]]])] as unknown as ExpressionSpecification;
+
 // Untuk pindaian perlintasan sebidang (pindai.ts).
 export const LAPIS_DASAR = { jalan: ["jalan-kecil", "jalan-besar"], rel: ["rel-dasar"] };
-
-// Gradasi warna seluruh kanvas di tampilan 3D: siang cerah, senja hangat.
-export const gradasiPeta = (siang: number, senja: number) =>
-  `saturate(${(1.06 + 0.1 * siang + 0.12 * senja).toFixed(2)}) contrast(${(1.07 - 0.03 * siang).toFixed(2)}) sepia(${(0.1 * senja).toFixed(2)})`;
-
-// Gedung 3D diredupkan di malam hari dan dihangatkan saat senja.
-export const warnaGedung = (hex: string, siang: number, senja: number) => campur(campur(hex, "#2a2016", 0.6 * (1 - siang)), "#f3b98a", 0.3 * senja);

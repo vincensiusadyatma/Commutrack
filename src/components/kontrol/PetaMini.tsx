@@ -16,7 +16,7 @@ export default memo(function PetaMini({ miniRef, miniPandangRef, miniKeretaRef, 
     <div
       ref={miniRef}
       aria-hidden="true"
-      className="pointer-events-none absolute bottom-10 right-3 overflow-hidden rounded-2xl bg-latar shadow-[0_4px_16px_-4px_rgb(60_36_8/0.35)] max-md:hidden md:bottom-12 md:right-4"
+      className="pointer-events-none absolute bottom-10 right-3 overflow-hidden rounded-2xl bg-latar shadow-[0_4px_16px_-4px_rgb(0_0_0/0.35)] max-md:hidden md:bottom-12 md:right-4"
       style={{ display: "none" }}
     >
       <svg width={MINI.w} height={MINI.h} viewBox={`0 0 ${MINI.w} ${MINI.h}`}>

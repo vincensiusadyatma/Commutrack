@@ -19,10 +19,10 @@ export const EN: Record<string, string> = {
   "Kembali ke pilihan wilayah": "Back to region choice",
   "Jam sekarang": "Current time",
   "Tautan disalin": "Link copied",
-  "Pakai tema terang": "Use light theme",
-  "Pakai tema gelap": "Use dark theme",
-  "Tema terang": "Light theme",
-  "Tema gelap": "Dark theme",
+  "Pakai peta terang": "Use the light map",
+  "Pakai peta gelap": "Use the dark map",
+  "Peta terang": "Light map",
+  "Peta gelap": "Dark map",
   "Tutup pengumuman": "Dismiss announcement",
   Tampilan: "View",
   "Cari kereta atau stasiun": "Search train or station",
@@ -152,6 +152,7 @@ export const EN: Record<string, string> = {
 
   // layar persiapan tampilan 3D
   "Menyiapkan tampilan 3D": "Preparing the 3D view",
+  "Menyiapkan model 3D": "Preparing the 3D model",
   "Mengunduh model 3D…": "Downloading the 3D model…",
   "Merakit kereta…": "Assembling the trains…",
   "Membangun stasiun…": "Building the stations…",
@@ -161,7 +162,6 @@ export const EN: Record<string, string> = {
   // penampil model 3D
   "Model 3D {0}": "3D model of {0}",
   "Tutup model 3D": "Close 3D model",
-  "Menyiapkan model…": "Preparing model…",
   "Model 3D tidak bisa ditampilkan di perangkat ini.": "The 3D model cannot be shown on this device.",
   "Malam hari": "Night",
   "Buka pintu": "Open doors",

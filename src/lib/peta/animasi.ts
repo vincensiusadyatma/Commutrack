@@ -3,7 +3,7 @@ import { KOSONG, ZOOM_3D, ZOOM_LABEL_DETAIL, mpp, LABEL_LAIN } from "./konstanta
 import { LAPIS_DASAR } from "./gaya";
 import { ruteDipilih, geoWilayah } from "./geo";
 import { badanKereta, kanvasKereta, type KanvasKereta } from "./kereta2d";
-import { GPU_LEMAH, penjagaMutu } from "./mutu";
+import { penjagaMutu } from "./mutu";
 import { cariPerlintasan, cariPohon } from "./pindai";
 import type { Pilihan } from "@/components/Peta";
 import { LngLat, type GeoJSONSource, type Map as MaplibreMap } from "maplibre-gl";
@@ -71,7 +71,6 @@ export type RefPeta = {
   mendungRef: RefObject<number>;
   tersembunyiRef: RefObject<boolean>;
   berhentiRef: RefObject<boolean>;
-  gradasiRef: RefObject<string>;
   onMaju3d: (maju: number) => void; // kemajuan menyiapkan model 3D, 0..1; -1: unduhannya gagal, dicoba lagi
   modeRef: RefObject<ModeKamera>;
   ikut: RefObject<boolean>;
@@ -87,7 +86,7 @@ export type RefPeta = {
 
 // Loop per frame di luar React: kamera, efek, ikon/model kereta, dan peta mini. Mengembalikan fungsi berhenti.
 export function mulaiAnimasi(d: Data, r: RefPeta) {
-  const { ref, sistemRef, jalurRef, pilihRef, gelapRef, tigaRef, mendungRef, tersembunyiRef, berhentiRef, gradasiRef, onMaju3d, modeRef, ikut, cariRef, kartuRef, labelRef, kompasRef, miniRef, miniPandangRef, miniKeretaRef, miniPilihRef } = r;
+  const { ref, sistemRef, jalurRef, pilihRef, gelapRef, tigaRef, mendungRef, tersembunyiRef, berhentiRef, onMaju3d, modeRef, ikut, cariRef, kartuRef, labelRef, kompasRef, miniRef, miniPandangRef, miniKeretaRef, miniPilihRef } = r;
   let id = 0;
   let peta: MaplibreMap | null = null;
   let kanvas: KanvasKereta | null = null;
@@ -259,7 +258,6 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
     const dekat = zoom >= ZOOM_3D;
     const model3d = pakai3d(map);
     jagaMutu(map, t, model3d || ikut.current || map.isMoving());
-    setel(map.getCanvas(), "filter", tiga && !GPU_LEMAH && !ringan ? gradasiRef.current : "none");
     if (tripPilih?.no !== pilih?.no) tripPilih = pilih ? d.TRIPS.find((x) => x.no === pilih.no) : undefined;
     const trip = tripPilih;
     const k = trip ? posisi(trip, d.stasiunRute(trip.rute), sekarang, d.relRute(trip.rute)) : null;

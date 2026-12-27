@@ -9,11 +9,11 @@ export default function PanelWaktu({ kini, digeser }: { kini: number; digeser: b
     setelWaktu(w.getTime() + (m - menitDari(w)) * 60_000);
   };
   return (
-    <div className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 w-[calc(100%-5rem)] md:bottom-4 md:left-1/2 md:top-auto md:w-[min(26rem,calc(100%-1.5rem))] md:-translate-x-1/2 rounded-2xl bg-latar px-4 py-3 shadow-[0_8px_28px_-8px_rgb(60_36_8/0.45)]">
+    <div className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 w-[calc(100%-5rem)] md:bottom-4 md:left-1/2 md:top-auto md:w-[min(26rem,calc(100%-1.5rem))] md:-translate-x-1/2 rounded-2xl bg-latar px-4 py-3 shadow-[0_8px_28px_-8px_rgb(0_0_0/0.45)]">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[18px] font-semibold tabular-nums text-teks">{jamDari(kini)}</span>
         {digeser ? (
-          <span className="truncate rounded-full bg-aksen/15 px-2 py-0.5 text-[12px] font-medium text-aksen-teks">{tx("Bukan jam sekarang")}</span>
+          <span className="truncate rounded-full bg-aksen px-2 py-0.5 text-[12px] font-medium text-stone-950">{tx("Bukan jam sekarang")}</span>
         ) : (
           <span className="text-[12px] text-teks-redup">{tx("Jam sekarang")}</span>
         )}

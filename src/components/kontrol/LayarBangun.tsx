@@ -1,7 +1,8 @@
 import { tx } from "@/lib/bahasa";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
-// Layar persiapan tampilan 3D: rancangan kereta yang terurai lalu dirakit menurut kemajuan yang sebenarnya.
+// Layar persiapan 3D, dipakai peta dan penampil model: rancangan kereta yang terurai lalu dirakit menurut kemajuan yang
+// sebenarnya.
 // Seperti LayarMuat, semua gerak hanya transform dan opacity: thread utama sedang sibuk merakit model aslinya.
 const [P, L, T] = [260, 54, 50]; // panjang, lebar, dan tinggi badan kereta; semua ukuran dikalikan --u
 const u = (n: number) => `calc(${n} * var(--u))`;
@@ -51,9 +52,19 @@ const LANTAI = 494;
 const KISI = Array.from({ length: 20 }, (_, i) => `M${i * 26} 0V${LANTAI}M0 ${i * 26}H${LANTAI}`).join("");
 const BANTALAN = Array.from({ length: 31 }, (_, i) => `M${22 + i * 15} ${LANTAI / 2 - 21}v42`).join("");
 
-export default function LayarBangun({ tampil, maju, onBatal }: { tampil: boolean; maju: number; onBatal: () => void }) {
-  const gagal = maju < 0; // unduhan modelnya gagal dan sedang dicoba lagi
-  const langkah = gagal ? "Unduhan gagal, mencoba lagi…" : maju < 0.1 ? "Mengunduh model 3D…" : maju < 0.55 ? "Merakit kereta…" : maju < 0.75 ? "Membangun stasiun…" : "Mengecat dan memasang lampu…";
+type Props = {
+  tampil: boolean;
+  maju: number; // 0..1; negatif: unduhan gagal dan sedang dicoba lagi
+  judul: string;
+  peron?: boolean; // stasiun ikut dibangun
+  onBatal?: () => void;
+  className: string; // ukuran gambar (--u) dan ruang di tepinya
+};
+
+export default function LayarBangun({ tampil, maju, judul, peron = false, onBatal, className }: Props) {
+  const idPudar = useId();
+  const gagal = maju < 0;
+  const langkah = gagal ? "Unduhan gagal, mencoba lagi…" : maju < 0.1 ? "Mengunduh model 3D…" : maju < (peron ? 0.55 : 0.75) ? "Merakit kereta…" : maju < 0.75 ? "Membangun stasiun…" : "Mengecat dan memasang lampu…";
   const persen = Math.round(Math.max(0, maju) * 100);
   // batas: kemajuan saat bagian ini terpasang; dari: letaknya selagi masih terurai
   const bagian = (batas: number, dari: string, isi: ReactNode, samar = true) => (
@@ -63,17 +74,17 @@ export default function LayarBangun({ tampil, maju, onBatal }: { tampil: boolean
   );
   return (
     <div
-      className={`bangun-kertas absolute inset-0 z-20 flex-col items-center justify-center gap-5 overflow-hidden bg-papan px-6 text-center text-white [--u:1px] transition-[opacity,display] transition-discrete duration-500 motion-reduce:transition-none max-md:group-data-[lembar=separuh]/app:pb-[calc(56dvh_-_5.75rem)] max-md:group-data-[lembar=separuh]/app:gap-2 max-md:group-data-[lembar=separuh]/app:[--u:0.6px] md:gap-8 md:[--u:1.7px] ${tampil ? "flex starting:opacity-0" : "pointer-events-none hidden opacity-0"}`}
+      className={`bangun-kertas absolute inset-0 flex-col items-center justify-center overflow-hidden bg-papan px-6 text-center text-white transition-[opacity,display] transition-discrete motion-reduce:transition-none ${tampil ? "flex duration-200 starting:opacity-0" : "pointer-events-none hidden opacity-0 duration-500"} ${className}`}
     >
       <div aria-hidden="true" className="relative h-[calc(230*var(--u))] w-full text-papan-lampu perspective-[1100px]">
         <div className="bangun-putar">
           <div className="bangun-bagian" data-jadi="true">
             <Muka w={LANTAI} h={LANTAI} letak={`rotateX(90deg) translateZ(${u(-45)})`}>
-              <radialGradient id="bangun-pudar" gradientUnits="userSpaceOnUse" cx={LANTAI / 2} cy={LANTAI / 2} r={LANTAI / 2}>
+              <radialGradient id={idPudar} gradientUnits="userSpaceOnUse" cx={LANTAI / 2} cy={LANTAI / 2} r={LANTAI / 2}>
                 <stop offset="0.4" stopColor="currentColor" />
                 <stop offset="1" stopColor="currentColor" stopOpacity="0" />
               </radialGradient>
-              <g stroke="url(#bangun-pudar)">
+              <g stroke={`url(#${idPudar})`}>
                 <path d={KISI} strokeOpacity="0.28" strokeWidth="0.8" />
                 <path d={BANTALAN} strokeOpacity="0.5" strokeWidth="2.4" />
                 <path d={`M0 ${LANTAI / 2 - 13}H${LANTAI}M0 ${LANTAI / 2 + 13}H${LANTAI}`} strokeWidth="1.8" />
@@ -145,8 +156,8 @@ export default function LayarBangun({ tampil, maju, onBatal }: { tampil: boolean
               </Muka>
             </>,
           )}
-          {bagian(0.58, geser(0, 40, 0), <Balok w={330} h={20} d={44} di={[0, 35, -62]} />, false)}
-          {bagian(
+          {peron && bagian(0.58, geser(0, 40, 0), <Balok w={330} h={20} d={44} di={[0, 35, -62]} />, false)}
+          {peron && bagian(
             0.64,
             geser(0, -50, 0),
             <>
@@ -164,26 +175,26 @@ export default function LayarBangun({ tampil, maju, onBatal }: { tampil: boolean
               {SAMPING.map((letak) => (
                 <Muka key={letak} w={P} h={T} letak={`${letak} translateZ(0.6px)`}>
                   <g stroke="none">
-                    <rect width={P} height={T} rx="3" fill="#fff4e0" />
-                    <rect y="30" width={P} height="5" fill="#ffb02e" />
-                    <rect y="35" width={P} height="7" fill="#f58a07" />
-                    <path d={JENDELA} fill="#2b1a07" />
+                    <rect width={P} height={T} rx="3" fill="#f4f4f4" />
+                    <rect y="30" width={P} height="4" fill="#121212" />
+                    <rect y="34" width={P} height="8" fill="#ff8a00" />
+                    <path d={JENDELA} fill="#121212" />
                   </g>
-                  <path d={PINTU} stroke="#a34700" />
+                  <path d={PINTU} stroke="#8a8a8a" />
                 </Muka>
               ))}
               {UJUNG.map((letak) => (
                 <Muka key={letak} w={L} h={T} letak={`${letak} translateZ(0.6px)`}>
                   <g stroke="none">
-                    <rect width={L} height={T} rx="5" fill="#f58a07" />
-                    <path d={`${KACA_DEPAN}M23 11h8v17h-8zM12 3h30v6H12z`} fill="#2b1a07" />
-                    <circle cx="10" cy="39" r="4" fill="#fff4e0" />
-                    <circle cx="44" cy="39" r="4" fill="#fff4e0" />
+                    <rect width={L} height={T} rx="5" fill="#ff8a00" />
+                    <path d={`${KACA_DEPAN}M23 11h8v17h-8zM12 3h30v6H12z`} fill="#121212" />
+                    <circle cx="10" cy="39" r="4" fill="#ffffff" />
+                    <circle cx="44" cy="39" r="4" fill="#ffffff" />
                   </g>
                 </Muka>
               ))}
               <Muka w={P} h={L} letak={`${ATAP} translateZ(0.6px)`}>
-                <rect width={P} height={L} rx="3" fill="#dcbf97" stroke="none" />
+                <rect width={P} height={L} rx="3" fill="#b9bcc0" stroke="none" />
               </Muka>
             </>,
             false,
@@ -193,20 +204,22 @@ export default function LayarBangun({ tampil, maju, onBatal }: { tampil: boolean
       </div>
 
       <div className="flex w-full max-w-72 flex-col items-center">
-        <p className="text-[19px] font-semibold leading-tight md:text-[22px]">{tx("Menyiapkan tampilan 3D")}</p>
+        <p className="text-[19px] font-semibold leading-tight md:text-[22px]">{tx(judul)}</p>
         <p role="status" className="mt-1.5 text-[14px] text-papan-redup">
           {tx(langkah)}
         </p>
-        <div role="progressbar" aria-label={tx("Menyiapkan tampilan 3D")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={persen} className="mt-3.5 h-2 w-full overflow-hidden rounded-full bg-papan-garis">
+        <div role="progressbar" aria-label={tx(judul)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={persen} className="mt-3.5 h-2 w-full overflow-hidden rounded-full bg-papan-garis">
           <div className="h-full origin-left rounded-full bg-papan-lampu transition-transform duration-500 ease-out" style={{ transform: `scaleX(${persen / 100})` }} />
         </div>
-        <button
-          type="button"
-          onClick={onBatal}
-          className="mt-4 min-h-11 rounded-full px-5 text-[14px] font-medium text-papan-redup ring-1 ring-papan-garis transition-colors hover:bg-papan-garis hover:text-white focus-visible:outline-2 focus-visible:outline-papan-lampu"
-        >
-          {tx("Batal, tetap 2D")}
-        </button>
+        {onBatal && (
+          <button
+            type="button"
+            onClick={onBatal}
+            className="mt-4 min-h-11 rounded-full px-5 text-[14px] font-medium text-papan-redup ring-1 ring-papan-garis transition-colors hover:bg-papan-garis hover:text-white focus-visible:outline-2 focus-visible:outline-papan-lampu"
+          >
+            {tx("Batal, tetap 2D")}
+          </button>
+        )}
       </div>
     </div>
   );

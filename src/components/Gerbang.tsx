@@ -121,14 +121,14 @@ export default function Gerbang() {
   return (
     <>
     {layar}
-    <main inert={tampil} className="flex min-h-dvh flex-col justify-center gap-6 bg-kepala px-[max(1rem,calc(50%_-_30rem))] py-8 text-kepala-teks md:gap-8 md:px-[max(2rem,calc(50%_-_30rem))]">
+    <main inert={tampil} className="flex min-h-dvh flex-col justify-center gap-6 bg-latar px-[max(1rem,calc(50%_-_30rem))] py-8 text-teks md:gap-8 md:px-[max(2rem,calc(50%_-_30rem))]">
       <header>
         <h1 className="text-[32px] font-semibold leading-tight tracking-tight md:text-[44px]">Commuter Live</h1>
-        <p className="mt-1.5 max-w-[46ch] text-[16px] leading-relaxed text-kepala-redup">{tx("Jadwal dan posisi perkiraan kereta commuter line. Pilih wilayah untuk membuka petanya.")}</p>
+        <p className="mt-1.5 max-w-[46ch] text-[16px] leading-relaxed text-teks-redup">{tx("Jadwal dan posisi perkiraan kereta commuter line. Pilih wilayah untuk membuka petanya.")}</p>
       </header>
 
       {gagal && idAktif && (
-        <p role="alert" className="rounded-2xl bg-latar px-4 py-3 text-[14px] text-teks">
+        <p role="alert" className="rounded-2xl bg-kartu px-4 py-3 text-[14px] text-teks">
           {tx("Jadwal gagal diunduh. Periksa koneksi internet.")}{" "}
           <button type="button" onClick={() => pilih(idAktif)} className="min-h-11 font-semibold underline underline-offset-2">
             {tx("Coba lagi")}
@@ -142,29 +142,32 @@ export default function Gerbang() {
             key={w.id}
             type="button"
             onClick={() => pilih(w.id)}
-            className="group relative isolate flex min-h-[14.5rem] flex-col items-start justify-end overflow-hidden rounded-[1.75rem] bg-papan p-5 text-left text-white shadow-[0_18px_40px_-18px_rgb(60_36_8/0.6)] focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-kepala-teks md:min-h-[25rem] md:p-7"
+            className="group flex flex-col overflow-hidden rounded-[1.75rem] bg-kartu text-left focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-aksen"
           >
-            <Image
-              src={w.foto}
-              alt=""
-              fill
-              loading="eager"
-              sizes="(min-width: 768px) 30rem, 100vw"
-              className="-z-20 object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04] motion-reduce:transition-none"
-            />
-            <span aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,rgb(28_16_4/0.94)_10%,rgb(28_16_4/0.6)_45%,transparent_82%)]" />
-            <span className="text-[25px] font-semibold leading-tight tracking-tight md:text-[30px]">{tx(w.nama)}</span>
-            <span className="mt-1 max-w-[34ch] text-[15px] leading-snug text-white/85">{tx(w.ket)}</span>
-            <span className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-aksen px-5 text-[15px] font-semibold text-stone-950">
-              {tx("Buka peta")}
-              <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
+            <span className="relative block aspect-[16/9] w-full overflow-hidden md:aspect-[3/2]">
+              <Image
+                src={w.foto}
+                alt=""
+                fill
+                loading="eager"
+                sizes="(min-width: 768px) 30rem, 100vw"
+                className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04] motion-reduce:transition-none"
+              />
+            </span>
+            <span className="flex flex-1 flex-col items-start p-5 md:p-6">
+              <span className="text-[24px] font-semibold leading-tight tracking-tight md:text-[28px]">{tx(w.nama)}</span>
+              <span className="mt-1 max-w-[36ch] text-[15px] leading-snug text-teks-redup">{tx(w.ket)}</span>
+              <span className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-aksen px-5 text-[15px] font-semibold text-stone-950">
+                {tx("Buka peta")}
+                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
+              </span>
             </span>
           </button>
         ))}
       </div>
 
-      <footer className="flex flex-wrap items-center gap-x-5 text-[13px] text-kepala-redup">
-        <Link href="/tentang" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-kepala-teks">
+      <footer className="flex flex-wrap items-center gap-x-5 text-[13px] text-teks-redup">
+        <Link href="/tentang" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-teks">
           {tx("Tentang aplikasi")}
         </Link>
         <TombolBahasa className="min-h-11" />
@@ -173,7 +176,7 @@ export default function Gerbang() {
           {PILIHAN.map((w, i) => (
             <span key={w.id}>
               {i > 0 && ", "}
-              <a href={w.sumber} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-kepala-teks">
+              <a href={w.sumber} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-teks">
                 {w.pembuat}
               </a>
             </span>

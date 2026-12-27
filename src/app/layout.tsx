@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 };
 
 // cover: supaya env(safe-area-inset-*) terisi di HP berponi
-export const viewport: Viewport = { viewportFit: "cover", themeColor: "#d97706" };
+export const viewport: Viewport = { viewportFit: "cover", themeColor: "#121212" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

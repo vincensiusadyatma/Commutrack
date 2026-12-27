@@ -76,8 +76,8 @@ export function papanStasiun(nama: string, jenis: JenisStasiun) {
   c.height = T_PAPAN;
   const g = c.getContext("2d")!;
   const teks = nama.toUpperCase();
-  tulis(g, teks, "utama", "#bf5200", "#ffffff");
-  tulis(g, teks, "klasik", "#ffffff", "#111111", "#bf5200");
+  tulis(g, teks, "utama", "#1f4e9c", "#ffffff");
+  tulis(g, teks, "klasik", "#ffffff", "#111111", "#1f2a63");
   tulis(g, "JALUR 1", "jalur1", "#f2c230", "#1b1b1b", "#1b1b1b");
   tulis(g, "JALUR 2", "jalur2", "#f2c230", "#1b1b1b", "#1b1b1b");
   const [lx, ly, ll, lt] = WILAYAH.led;
@@ -232,7 +232,7 @@ const semak = (r: Rakit, x: number, y: number, z: number, besar: number) => {
 
 // ---- peron
 export const VARIAN_PERON = 3;
-const AKSEN = ["#e07b16", "#c8452f", "#2c8a57"];
+const AKSEN = ["#1f5fa8", "#c8452f", "#2c8a57"];
 const X_UJUNG = 80;
 // penampang atap (sisi y > 0): sayap dengan talang di atas deretan kolom
 const PENAMPANG: [number, number][] = [[1.4, 5.74], [2.6, 5.5], [3.97, 5.36], [5.0, 5.5], [5.8, 5.68]];
@@ -375,7 +375,7 @@ function isiPeron(benih: number, aksen: string, atap: (y: number) => number) {
         r.silinder(HITAM, 0.18, 0.05, x + k * 0.42, s * 4.82, 1.545, "z");
       });
     mesinJual(r, 32, y, "#c62828", acak);
-    mesinJual(r, 33.1, y, "#f0a020", acak);
+    mesinJual(r, 33.1, y, "#1565c0", acak);
     r.kotak(BAJA_GELAP, -28.6, -26.4, ...y(4.92, 4.99), 1.35, 3.05);
     r.kotak(["cat", "#f3f5f7"], -28.5, -26.5, ...y(4.9, 4.93), 1.45, 2.95);
     ["#e23b3b", "#2f7de1", "#f0a020", "#2e9e5b"].forEach((w, k) => {
@@ -383,7 +383,7 @@ function isiPeron(benih: number, aksen: string, atap: (y: number) => number) {
       r.kotak(["cat", w], -28.3, -26.7, ...y(4.885, 4.9), z, z + 0.05);
       for (let i = 0; i < 5; i++) r.kotak(HITAM, -28.2 + i * 0.34, -28.12 + i * 0.34, ...y(4.875, 4.9), z - 0.015, z + 0.065);
     });
-    kios(r, 15.2, s, pilih(["#c8452f", "#2c8a57", "#8a4b1f", "#d98a1f"], acak), acak);
+    kios(r, 15.2, s, pilih(["#c8452f", "#2c8a57", "#1f5fa8", "#d98a1f"], acak), acak);
     // mesin tiket berderet dan papan iklan menyala
     for (const x of [-16.1, -15.2, -14.3]) {
       r.kotak(["cat", "#e8ebee"], x - 0.36, x + 0.36, ...y(4.5, 5.05), 0.9, 2.5);
@@ -483,7 +483,7 @@ const peronCetak: Cetak[] = [];
 export const peronBagian = (varian: number) =>
   (peronCetak[varian] ??=
     varian === VARIAN_PERON
-      ? jadi([modernKasar("#d96a08"), modernRinci("#d96a08"), isiPeron(varian, "#d96a08", zKubah)])
+      ? jadi([modernKasar("#1f4e9c"), modernRinci("#1f4e9c"), isiPeron(varian, "#1f4e9c", zKubah)])
       : jadi([peronKasar(AKSEN[varian]), rangkaKlasik(AKSEN[varian]), isiPeron(varian, AKSEN[varian], () => 5.42)]));
 
 // ---- portal kisi penyangga kawat listrik di kedua ujung peron, dengan tiang sinyal

@@ -21,7 +21,7 @@ export default function KartuKereta({ kartuRef, pilihan, info }: Props) {
         <div className="absolute bottom-4 left-0 h-14 w-0.5 -translate-x-1/2 rounded-full bg-aksen" />
         <div
           role="status"
-          className="absolute bottom-[4.5rem] left-0 w-64 -translate-x-1/2 rounded-2xl bg-latar px-3.5 py-2.5 text-[12px] shadow-[0_10px_30px_-10px_rgb(60_36_8/0.5)] max-md:w-52 max-md:px-3 max-md:py-2"
+          className="absolute bottom-[4.5rem] left-0 w-64 -translate-x-1/2 rounded-2xl bg-latar px-3.5 py-2.5 text-[12px] shadow-[0_10px_30px_-10px_rgb(0_0_0/0.5)] max-md:w-52 max-md:px-3 max-md:py-2"
         >
           <div className="flex items-baseline justify-between gap-2">
             <span className="truncate text-[12px] font-medium text-teks-redup">

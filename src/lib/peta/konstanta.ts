@@ -17,6 +17,6 @@ export const LABEL_LAIN = 6;
 export const MINI = { w: 168, h: 120 };
 // Warna lapisan aplikasi di atas gaya peta (gaya.ts). gedung dan atap: [rumah, gedung sedang, gedung tinggi].
 export const PALET = {
-  terang: { labelTeks: "#54452f", labelHalo: "#fffaf0", stasiunIsi: "#ffffff", stasiunGaris: "#4a3c28", rutePinggir: "#ffffff", gedung: ["#f3e6d0", "#e9dfcf", "#e2dacb"], atap: ["#d08a66", "#cbb9a4", "#cfc6b8"], kerikil: "#d3c8b4", bantalan: "#93846f", rel: "#6a5f50", ruteLewat: "#9b8f7d", malam: 0.3 },
-  gelap: { labelTeks: "#e6d8bf", labelHalo: "#1b1610", stasiunIsi: "#1b1610", stasiunGaris: "#e6d8bf", rutePinggir: "#1b1610", gedung: ["#3b3123", "#382f22", "#41362a"], atap: ["#5a3f2a", "#463a2b", "#4a4034"], kerikil: "#3b342a", bantalan: "#5c5344", rel: "#b3a68f", ruteLewat: "#84785f", malam: 0.1 },
+  terang: { labelTeks: "#3c4043", labelHalo: "#ffffff", stasiunIsi: "#ffffff", stasiunGaris: "#3c4043", rutePinggir: "#ffffff", gedung: ["#f6f1e8", "#e9edf1", "#cfdfee"], atap: ["#c97b63", "#bcbab5", "#a9bacd"], bayang: "#1c2c4a", kerikil: "#cfcac0", bantalan: "#8f857a", rel: "#5f656c", ruteLewat: "#8b9097" },
+  gelap: { labelTeks: "#d5dae1", labelHalo: "#1a1e23", stasiunIsi: "#1d2127", stasiunGaris: "#d5dae1", rutePinggir: "#14171b", gedung: ["#4a4a4a", "#454b53", "#404d5e"], atap: ["#5f4a46", "#4f565f", "#4a596a"], bayang: "#05070b", kerikil: "#3b3e42", bantalan: "#5b5a58", rel: "#a3a9b0", ruteLewat: "#717780" },
 } as const;

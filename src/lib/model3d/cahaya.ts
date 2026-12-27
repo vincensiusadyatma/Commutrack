@@ -41,7 +41,7 @@ float bayangAwan() {
 }
 `;
 
-// Langit buatan untuk pantulan di badan kereta: biru pucat di atas, cakrawala terang dengan awan tipis, tanah hangat di bawah.
+// Langit buatan untuk pantulan di badan kereta: biru di atas, cakrawala terang dengan awan tipis, tanah hangat di bawah.
 export function langitPantul() {
   const s = new THREE.Scene();
   s.add(
@@ -55,7 +55,7 @@ export function langitPantul() {
 void main() {
   vec3 d = normalize(arah);
   float awan = 0.5 + 0.5 * sin(d.x * 5.0 + 2.0 * d.y) * sin(d.y * 4.0 - d.x * 3.0 + 1.0);
-  vec3 langit = mix(vec3(1.2, 1.25, 1.3), vec3(0.52, 0.66, 0.82), sqrt(max(d.z, 0.0))) + 0.4 * awan * smoothstep(0.04, 0.5, d.z);
+  vec3 langit = mix(vec3(1.2, 1.25, 1.3), vec3(0.32, 0.56, 0.96), sqrt(max(d.z, 0.0))) + 0.4 * awan * smoothstep(0.04, 0.5, d.z);
   langit += vec3(7.0, 6.2, 5.0) * smoothstep(0.985, 0.998, dot(d, normalize(vec3(0.45, -0.4, 0.8)))); // matahari untuk kilap cat
   vec3 tanah = mix(vec3(0.34, 0.31, 0.28), vec3(0.62, 0.58, 0.52), smoothstep(-0.9, 0.0, d.z));
   gl_FragColor = vec4(mix(tanah, langit, smoothstep(-0.03, 0.03, d.z)), 1.0);
@@ -74,25 +74,25 @@ export function buatCahaya(scene: THREE.Scene, gelap: boolean) {
   scene.add(langit, matahari, matahari.target);
   let temaGelap = gelap;
   const C = (hex: string) => new THREE.Color(hex);
-  const SIANG = C("#fff1dc");
-  const SENJA = C("#ffa35c");
-  const BULAN = C("#e8d3b2");
-  const LANGIT_SIANG = C("#eaf0f2");
-  const LANGIT_SENJA = C("#ffc9a0");
-  const LANGIT_MALAM = C("#4d3f2d");
-  const TANAH_SIANG = C("#7d725f");
-  const TANAH_MALAM = C("#1b1611");
-  const KACA_SIANG = C("#141d22");
+  const SIANG = C("#fff2dd");
+  const SENJA = C("#ffab73");
+  const BULAN = C("#a9c0ff");
+  const LANGIT_SIANG = C("#cfe1ff");
+  const LANGIT_SENJA = C("#ffcdb0");
+  const LANGIT_MALAM = C("#2d3f62");
+  const TANAH_SIANG = C("#8b8577");
+  const TANAH_MALAM = C("#171a21");
+  const KACA_SIANG = C("#10273d");
   const KACA_MALAM = C("#ffbf66");
   // warna pengali interior gerbong: redup di siang hari, lampu hangat di malam hari
   const DALAM_SIANG = C("#b4bac0");
   const DALAM_MALAM = C("#ffe6c2");
   const LAMPU_MATI = C("#9aa0a6");
   const LAMPU_NYALA = C("#ffe2a8");
-  // cahaya tepi (fresnel): putih hangat, keemasan saat senja, jingga lampu kota di malam hari
-  const TEPI_SIANG = C("#ffeed2");
-  const TEPI_SENJA = C("#ff9a55");
-  const TEPI_MALAM = C("#c08a4a");
+  // cahaya tepi (fresnel): biru langit, keemasan saat senja, biru bulan di malam hari
+  const TEPI_SIANG = C("#bdd7ff");
+  const TEPI_SENJA = C("#ffa266");
+  const TEPI_MALAM = C("#6d8fd0");
   const arahMatahari = new THREE.Vector3();
 
   const { shadow } = matahari;
@@ -109,7 +109,7 @@ export function buatCahaya(scene: THREE.Scene, gelap: boolean) {
     shadow.matrix.premultiply(skalaDalam);
   };
   // penerima bayangan di atas peta
-  const tanah = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.ShadowMaterial({ color: "#1f1408", depthWrite: false }));
+  const tanah = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.ShadowMaterial({ color: "#101d36", depthWrite: false }));
   tanah.receiveShadow = true;
   tanah.frustumCulled = false;
   tanah.matrixAutoUpdate = false;

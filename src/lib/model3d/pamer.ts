@@ -16,7 +16,7 @@ import { buangBahan, SKALA_PETA } from "./stiker";
 // orbit, dan pascaproses (oklusi ambien layar, pendar lampu, gradasi warna) yang tidak mungkin dipasang di kanvas peta.
 const SKALA = SKALA_PETA * 2;
 const JARAK_GERBONG = PANJANG + 1.2;
-const SIANG = 7.25 * 60; // menit; matahari pagi yang rendah menerangi muka dan sisi kereta
+const SIANG = 8.25 * 60; // menit; matahari pagi menerangi muka dan sisi kereta
 const MALAM = 19.5 * 60;
 const MS_LAMBAT = 26;
 const PIKSEL_MAKS = GPU_LEMAH ? 1_100_000 : 2_600_000; // lebih dari ini sampel ganda dan pascaprosesnya terlalu berat
@@ -321,8 +321,8 @@ void main() {
   vec3 c = clamp(gl_FragColor.rgb, 0.0, 1.0);
   float terang = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = mix(vec3(terang), c, 1.12);
-  // bayangan netral dan sorotan hangat; malam hari seluruhnya sedikit jingga
-  c *= mix(mix(vec3(1.0), vec3(1.04, 0.99, 0.93), malam), vec3(1.04, 1.01, 0.95), smoothstep(0.05, 0.75, terang));
+  // bayangan sejuk dan sorotan hangat; malam hari lebih sejuk
+  c *= mix(mix(vec3(0.95, 0.99, 1.06), vec3(0.91, 0.97, 1.12), malam), vec3(1.04, 1.01, 0.96), smoothstep(0.05, 0.75, terang));
   c = clamp(c, 0.0, 1.0);
   c = mix(c, c * c * (3.0 - 2.0 * c), 0.28);
   vec2 q = vUv - 0.5;
@@ -363,6 +363,9 @@ void main() {
 
   // ---- rangkaian yang sedang ditampilkan
   let kereta: THREE.InstancedMesh[] = [];
+  let giliran = 0; // naik tiap ganti tipe; perakitan yang tertinggal berhenti
+  let menyiapkan = true; // belum ada yang boleh digambar
+  let saatTampil: (() => void) | null = null; // dipanggil sesudah tipe yang baru pertama kali tergambar
   let buka: THREE.InstancedBufferAttribute[] = [];
   let tipe: KunciGaya = "krl";
   let pintu = 0;
@@ -386,6 +389,7 @@ void main() {
   let jumlahMs = 0;
   const gambar = (kini: number) => {
     id = requestAnimationFrame(gambar);
+    if (menyiapkan) return;
     const ms = kini - lalu;
     const dt = Math.min(0.1, ms / 1000);
     lalu = kini;
@@ -442,16 +446,25 @@ void main() {
         lulus(bahanKabur, pendar[1 - i]);
       }
     lulus(bahanAkhir, null);
+    saatTampil?.();
+    saatTampil = null;
   };
   id = requestAnimationFrame(gambar);
 
   return {
-    tampilkan(g: KunciGaya) {
+    // Rakit satu tipe kereta. Pekerjaannya dipecah per gerbong dan per tekstur, dan shadernya dikompilasi driver di latar
+    // belakang, supaya layar persiapan sempat diperbarui. onMaju: 0..1, dan 1 baru sesudah keretanya tergambar.
+    async tampilkan(g: KunciGaya, onMaju: (maju: number) => void) {
+      const ini = ++giliran;
+      const jeda = () => new Promise((r) => setTimeout(r));
+      menyiapkan = true;
       bongkar();
       tipe = g;
       latar.listrik.visible = KRL.includes(g) || g === "mrt";
       const jenis: JenisGerbong[] = g === "lrtj" ? ["depan", "belakang"] : ["depan", "panto", "belakang"];
-      jenis.forEach((j, i) => {
+      for (const [i, j] of jenis.entries()) {
+        await jeda();
+        if (ini !== giliran) return;
         const b = new THREE.InstancedBufferAttribute(new Float32Array(4), 4);
         buka.push(b);
         const letak = new THREE.Matrix4().makeTranslation(-i * JARAK_GERBONG, 0, 0);
@@ -463,8 +476,21 @@ void main() {
           if (im.castShadow) im.layers.set(LAPIS_BAYANG);
           kereta.push(im);
         }
-      });
-      lalu = performance.now(); // perakitan yang lama tidak dihitung sebagai frame lambat
+        onMaju((0.7 * (i + 1)) / jenis.length);
+      }
+      const tekstur = new Set(kereta.flatMap((im) => Object.values(im.material).filter((x): x is THREE.Texture => x instanceof THREE.Texture)));
+      for (const t of tekstur) {
+        await jeda();
+        if (ini !== giliran) return;
+        renderer.initTexture(t);
+      }
+      onMaju(0.8);
+      renderer.setRenderTarget(sasaran); // varian shader yang sama dengan yang dipakai saat menggambar
+      await renderer.compileAsync(scene, kamera);
+      if (ini !== giliran) return;
+      lalu = performance.now(); // persiapan yang lama tidak dihitung sebagai frame lambat
+      saatTampil = () => onMaju(1);
+      menyiapkan = false;
     },
     sudut(nama: SudutKamera, langsung = false) {
       const [dari, ke] = SUDUT[nama].map((x) => new THREE.Vector3(...x));
@@ -488,6 +514,7 @@ void main() {
       kendali.autoRotate = putar;
     },
     lepas() {
+      giliran++;
       cancelAnimationFrame(id);
       pengamat.disconnect();
       kendali.dispose();

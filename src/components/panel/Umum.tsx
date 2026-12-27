@@ -6,7 +6,7 @@ export const BARIS =
 // baris papan keberangkatan (latar gelap di kedua tema)
 export const BARIS_PAPAN =
   "flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-papan-garis/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-papan-lampu";
-export const PAPAN = "overflow-hidden rounded-3xl bg-papan text-white shadow-[0_10px_30px_-12px_rgb(60_36_8/0.55)] ring-1 ring-papan-garis";
+export const PAPAN = "overflow-hidden rounded-3xl bg-papan text-white shadow-[0_10px_30px_-12px_rgb(0_0_0/0.55)] ring-1 ring-papan-garis";
 
 // pesan saat pencarian tidak menemukan apa pun
 export function KosongCari({ teks }: { teks: string }) {
