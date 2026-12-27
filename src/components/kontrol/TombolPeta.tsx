@@ -7,8 +7,8 @@ import { IkonKabin, IkonKurang, IkonLokasi, IkonTambah } from "@/components/Ikon
 
 // Tombol di atas peta, masing-masing berikon dan bernama. Desktop: kanan atas. HP: kanan bawah, dalam jangkauan ibu jari.
 const TOMBOL =
-  "relative flex h-[3.25rem] w-[3.75rem] flex-col items-center justify-center gap-1 text-[11px] font-medium leading-none text-teks transition-colors hover:bg-kartu focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teks aria-pressed:bg-aksen aria-pressed:text-stone-950";
-const KOTAK = "flex flex-col overflow-hidden rounded-2xl bg-latar shadow-[0_4px_16px_-4px_rgb(0_0_0/0.35)]";
+  "relative flex h-[3.25rem] w-[3.75rem] flex-col items-center justify-center gap-1 text-mini md:h-11 md:w-12 font-medium leading-none text-teks transition-colors hover:bg-kartu focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teks aria-pressed:bg-aksen aria-pressed:text-stone-950";
+const KOTAK = "flex flex-col overflow-hidden rounded-2xl bg-latar md:rounded-xl shadow-[0_4px_16px_-4px_rgb(0_0_0/0.35)]";
 // saat lembar HP terbuka separuh, tombol yang tidak menyangkut kereta terpilih disembunyikan
 const SAAT_RINGKAS = "max-md:group-data-[lembar=separuh]/app:hidden";
 
@@ -40,7 +40,7 @@ export default function TombolPeta({ petaRef, kompasRef, tiga, toggle3d, lokasik
       <button
         ref={kompasRef}
         type="button"
-        className="grid h-11 w-11 place-items-center rounded-full bg-latar text-teks shadow-[0_4px_16px_-4px_rgb(0_0_0/0.35)] hover:bg-kartu focus-visible:outline-2 focus-visible:outline-teks md:order-last"
+        className="grid h-11 w-11 place-items-center rounded-full bg-latar md:h-9 md:w-9 text-teks shadow-[0_4px_16px_-4px_rgb(0_0_0/0.35)] hover:bg-kartu focus-visible:outline-2 focus-visible:outline-teks md:order-last"
         style={{ display: "none" }}
         onClick={() => petaRef.current?.easeTo({ bearing: 0 })}
         aria-label={tx("Hadapkan peta ke utara")}
@@ -74,10 +74,10 @@ export default function TombolPeta({ petaRef, kompasRef, tiga, toggle3d, lokasik
       </div>
       {/* HP memakai cubit untuk zoom */}
       <div className={`${KOTAK} max-md:hidden`}>
-        <button type="button" className={`${TOMBOL} h-11`} onClick={() => petaRef.current?.zoomIn()} aria-label={tx("Perbesar peta")}>
+        <button type="button" className={`${TOMBOL} md:h-9`} onClick={() => petaRef.current?.zoomIn()} aria-label={tx("Perbesar peta")}>
           <IkonTambah />
         </button>
-        <button type="button" className={`${TOMBOL} h-11`} onClick={() => petaRef.current?.zoomOut()} aria-label={tx("Perkecil peta")}>
+        <button type="button" className={`${TOMBOL} md:h-9`} onClick={() => petaRef.current?.zoomOut()} aria-label={tx("Perkecil peta")}>
           <IkonKurang />
         </button>
       </div>

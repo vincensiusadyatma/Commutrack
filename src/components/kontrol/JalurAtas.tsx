@@ -26,7 +26,7 @@ export default function JalurAtas({ info }: { info: InfoKereta }) {
             style={{ left: `${progres * 100}%`, background: warnaKepala }}
           />
         </div>
-        <div className="mt-1 grid grid-cols-3 gap-2 text-[12px] text-teks-redup">
+        <div className="mt-1 grid grid-cols-3 gap-2 text-kecil text-teks-redup">
           <span className="truncate">{urutKepala[0].nama}</span>
           <span className="truncate text-center font-medium text-teks">{kepala.berikutnya}</span>
           <span className="truncate text-right">{urutKepala[urutKepala.length - 1].nama}</span>

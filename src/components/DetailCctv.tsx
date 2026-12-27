@@ -78,7 +78,7 @@ function PemutarHls({ url, judul }: { url: string; judul: string }) {
     <>
       <video ref={video} autoPlay muted playsInline controls onPlaying={() => setStatus("main")} aria-label={judul} className="aspect-video w-full" />
       {status !== "main" && (
-        <p role="status" className="pointer-events-none absolute inset-0 grid place-items-center px-4 text-center text-[14px] text-white">
+        <p role="status" className="pointer-events-none absolute inset-0 grid place-items-center px-4 text-center text-isi text-white">
           {status === "gagal" ? tx("Kamera tidak bisa diputar. Coba lagi nanti atau buka portal di bawah.") : tx("Memuat siaran…")}
         </p>
       )}
@@ -95,8 +95,8 @@ export default function DetailCctv({ kamera, onTutup }: { kamera: Kamera; onTutu
     <section aria-label={`CCTV ${nama}`}>
       <header className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-[20px] font-semibold leading-tight text-teks">{nama}</h2>
-          <p className="text-[14px] text-teks-redup">{tx("CCTV · siaran langsung")}</p>
+          <h2 className="text-judul font-semibold leading-tight text-teks">{nama}</h2>
+          <p className="text-isi text-teks-redup">{tx("CCTV · siaran langsung")}</p>
         </div>
         <TombolTutup onClick={onTutup} />
       </header>
@@ -105,16 +105,16 @@ export default function DetailCctv({ kamera, onTutup }: { kamera: Kamera; onTutu
         {kamera.youtube ? <PemutarYoutube id={kamera.youtube} judul={judul} /> : <PemutarHls url={kamera.url!} judul={judul} />}
       </div>
 
-      <p className="mt-3 text-[13px] leading-snug text-teks-redup">
+      <p className="mt-3 text-kecil leading-snug text-teks-redup">
         {tx("Siaran bisa tertunda beberapa detik dan memakai kuota data. Posisi kereta di peta dihitung dari jadwal, jadi bisa berbeda dengan yang terlihat di kamera.")}
       </p>
-      <p className="mt-2 text-[13px] text-teks-redup">
+      <p className="mt-2 text-kecil text-teks-redup">
         {tx("Sumber:")}{" "}
         <a href={kamera.youtube ? KANAL_JITV : PORTAL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-teks">
           {kamera.youtube ? tx("JITV Pemda DIY di YouTube") : tx("CCTV Pemerintah Kota Yogyakarta")}
         </a>
       </p>
-      {kamera.youtube && <p className="mt-1 text-[13px] text-teks-redup">{tx("Kalau siaran sudah berakhir, buka kanalnya.")}</p>}
+      {kamera.youtube && <p className="mt-1 text-kecil text-teks-redup">{tx("Kalau siaran sudah berakhir, buka kanalnya.")}</p>}
     </section>
   );
 }

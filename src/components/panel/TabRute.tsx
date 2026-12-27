@@ -27,8 +27,8 @@ export default function TabRute({ q, sistem, setSistem, infoRute, onRute, perenc
     <>
       {!cari && perencana}
       <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="text-[18px] font-semibold text-teks">{tx("Semua rute")}</h2>
-        <span className="text-[13px] text-teks-redup">{daftarRute.length} {tx("rute")}</span>
+        <h2 className="text-judul font-semibold text-teks">{tx("Semua rute")}</h2>
+        <span className="text-kecil text-teks-redup">{daftarRute.length} {tx("rute")}</span>
       </div>
       <ChipSistem sistem={sistem} setSistem={setSistem} />
       <ul className="-mx-2">
@@ -37,11 +37,11 @@ export default function TabRute({ q, sistem, setSistem, infoRute, onRute, perenc
             <button type="button" className={BARIS} onClick={() => onRute(r.id)}>
               <IkonRute rute={r} />
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-medium leading-snug text-teks">
+                <span className="block text-isi font-medium leading-snug text-teks">
                   {r.dari} → {r.ke}
                 </span>
-                <span className="block text-[13px] text-teks-redup">{r.layanan}</span>
-                <span className="block text-[13px] tabular-nums text-teks-redup">{infoRute(r)}</span>
+                <span className="block text-kecil text-teks-redup">{r.layanan}</span>
+                <span className="block text-kecil tabular-nums text-teks-redup">{infoRute(r)}</span>
               </span>
               <FotoThumb kunci={r.foto} />
             </button>

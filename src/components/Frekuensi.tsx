@@ -15,13 +15,13 @@ export default function Frekuensi({ now }: { now: number | null }) {
   const ringkasan = jam.map((h) => tx("{0}:00 {1} kereta", { 0: String(h).padStart(2, "0"), 1: FREKUENSI[h] })).join(", ");
 
   return (
-    <details className="group mb-5 rounded-2xl bg-kartu px-4">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 focus-visible:outline-2 focus-visible:outline-teks [&::-webkit-details-marker]:hidden">
-        <h2 className="flex-1 text-[15px] font-semibold text-teks">{tx("Keberangkatan per jam")}</h2>
-        <span className="text-[13px] text-teks-redup">{total} {tx("kereta")}</span>
+    <details className="group mb-4 rounded-xl bg-kartu px-3">
+      <summary className="flex min-h-11 cursor-pointer md:min-h-9 list-none items-center gap-2 focus-visible:outline-2 focus-visible:outline-teks [&::-webkit-details-marker]:hidden">
+        <h2 className="flex-1 text-isi font-semibold text-teks">{tx("Keberangkatan per jam")}</h2>
+        <span className="text-kecil text-teks-redup">{total} {tx("kereta")}</span>
         <ChevronDown className="h-4 w-4 text-teks-redup group-open:rotate-180" aria-hidden="true" />
       </summary>
-      <div className="flex h-16 items-end gap-1 md:h-24" role="img" aria-label={ringkasan}>
+      <div className="flex h-14 items-end gap-0.5" role="img" aria-label={ringkasan}>
         {jam.map((h) => (
           <div key={h} className="flex h-full flex-1 flex-col justify-end" aria-hidden="true" title={tx("{0}:00 — {1} kereta", { 0: String(h).padStart(2, "0"), 1: FREKUENSI[h] })}>
             <div
@@ -31,7 +31,7 @@ export default function Frekuensi({ now }: { now: number | null }) {
           </div>
         ))}
       </div>
-      <div className="mt-1.5 flex gap-1 pb-3 text-[12px] tabular-nums text-teks-redup" aria-hidden="true">
+      <div className="mt-1.5 flex gap-1 pb-3 text-kecil tabular-nums text-teks-redup" aria-hidden="true">
         {jam.map((h) => (
           <span key={h} className={`flex-1 text-center ${h % 3 === 0 ? "" : "invisible"}`}>
             {String(h).padStart(2, "0")}

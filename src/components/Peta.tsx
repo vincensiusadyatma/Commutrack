@@ -445,7 +445,7 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
         {Array.from({ length: LABEL_LAIN }, (_, i) => (
           <span
             key={i}
-            className="absolute left-0 top-0 whitespace-nowrap will-change-transform rounded-full bg-latar px-2.5 py-1 text-[12px] font-medium text-teks shadow-[0_4px_14px_-4px_rgb(0_0_0/0.45)]"
+            className="absolute left-0 top-0 whitespace-nowrap will-change-transform rounded-full bg-latar px-2.5 py-1 text-kecil font-medium text-teks shadow-[0_4px_14px_-4px_rgb(0_0_0/0.45)]"
             style={{ display: "none" }}
           />
         ))}
@@ -470,19 +470,19 @@ export default memo(function Peta({ gelap, fokus, pilihan, onPilih, onPilihStasi
         <button
           type="button"
           onClick={lihatSemua}
-          className={`masuk absolute inset-x-0 mx-auto flex min-h-12 w-fit items-center gap-2 rounded-full bg-aksen pl-4 pr-5 text-[15px] font-semibold text-stone-950 shadow-[0_10px_28px_-8px_rgb(0_0_0/0.6)] hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teks max-md:bottom-[4.25rem] max-md:group-data-[lembar=separuh]/app:bottom-[calc(56dvh_-_5rem_-_env(safe-area-inset-bottom))] md:min-h-11 ${mode ? "md:top-28" : "md:top-4"}`}
+          className={`masuk absolute inset-x-0 mx-auto flex min-h-12 w-fit items-center gap-1.5 rounded-full bg-aksen pl-3.5 pr-4 text-isi font-semibold text-stone-950 shadow-[0_10px_28px_-8px_rgb(0_0_0/0.6)] hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teks max-md:bottom-[4.25rem] max-md:group-data-[lembar=separuh]/app:bottom-[calc(56dvh_-_5rem_-_env(safe-area-inset-bottom))] md:min-h-9 ${mode ? "md:top-28" : "md:top-4"}`}
         >
           <X className="h-[18px] w-[18px]" aria-hidden="true" />
           {tx("Lihat semua kereta")}
         </button>
       )}
       {pesanLokasi && (
-        <p role="alert" className="absolute left-3 top-20 max-w-[15rem] rounded-2xl bg-latar px-4 py-3 text-[13px] text-teks shadow-[0_8px_28px_-8px_rgb(0_0_0/0.45)] md:bottom-16 md:left-4 md:top-auto">
+        <p role="alert" className="absolute left-3 top-20 max-w-[15rem] rounded-2xl bg-latar px-4 py-3 text-kecil text-teks shadow-[0_8px_28px_-8px_rgb(0_0_0/0.45)] md:bottom-16 md:left-4 md:top-auto">
           {pesanLokasi}
         </p>
       )}
       {gagal && (
-        <p role="alert" className="absolute bottom-4 left-4 right-4 rounded-xl bg-latar px-4 py-3 text-[14px] text-teks shadow-md">
+        <p role="alert" className="absolute bottom-4 left-4 right-4 rounded-xl bg-latar px-4 py-3 text-isi text-teks shadow-md">
           {tx("Peta dasar tidak bisa dimuat. Periksa koneksi internet, lalu muat ulang halaman.")}
         </p>
       )}

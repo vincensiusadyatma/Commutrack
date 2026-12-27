@@ -50,12 +50,12 @@ export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan
   return (
     <>
       {tujuanList.length > 1 && (
-        <label className="mb-4 flex items-center gap-3 text-[14px] text-teks-redup">
+        <label className="mb-3 flex items-center gap-2.5 text-kecil text-teks-redup">
           <span className="shrink-0">{tx("Arah")}</span>
           <select
             value={tujuanAktif}
             onChange={(e) => setTujuan(e.target.value)}
-            className="min-h-11 min-w-0 flex-1 rounded-xl bg-kartu px-3 text-base text-teks focus-visible:outline-2 focus-visible:outline-aksen-teks md:min-h-10 md:text-[14px]"
+            className="min-h-11 min-w-0 flex-1 rounded-xl bg-kartu px-3 text-base text-teks focus-visible:outline-2 focus-visible:outline-aksen-teks md:min-h-8 md:text-isi"
           >
             <option value="semua">{tx("Semua tujuan")}</option>
             {tujuanList.map((t) => (
@@ -67,8 +67,8 @@ export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan
         </label>
       )}
       <div className="mb-1 flex items-baseline justify-between gap-3">
-        <h2 className="text-[18px] font-semibold text-teks">{tx("Jadwal hari ini")}</h2>
-        <span className="text-[13px] tabular-nums text-teks-redup">
+        <h2 className="text-judul font-semibold text-teks">{tx("Jadwal hari ini")}</h2>
+        <span className="text-kecil tabular-nums text-teks-redup">
           {trips.length} {tx("kereta ·")} {kereta.length} {tx("berjalan")}
         </span>
       </div>
@@ -90,14 +90,14 @@ export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan
               return (
                 <li key={t.no} className="[contain-intrinsic-size:auto_4.5rem] [content-visibility:auto]">
                   <button type="button" className={`${BARIS} ${st === "selesai" ? "opacity-60" : ""}`} onClick={() => onKereta(t.no)}>
-                    <span className="w-11 shrink-0 tabular-nums">
-                      <span className="block text-[16px] font-semibold leading-tight text-teks">{t.jam[0]}</span>
-                      <span className="block text-[13px] text-teks-redup">{t.jam[t.jam.length - 1]}</span>
+                    <span className="w-11 shrink-0 tabular-nums md:w-9">
+                      <span className="block text-sub font-semibold leading-tight text-teks">{t.jam[0]}</span>
+                      <span className="block text-kecil text-teks-redup">{t.jam[t.jam.length - 1]}</span>
                     </span>
                     <IkonRute rute={ruteDari(t.rute)} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-medium text-teks">{t.tujuan}</span>
-                      <span className="block truncate text-[13px] text-teks-redup">
+                      <span className="block truncate text-isi font-medium text-teks">{t.tujuan}</span>
+                      <span className="block truncate text-kecil text-teks-redup">
                         {k
                           ? k.berhenti
                             ? tx("Berhenti di {0}, berangkat {1}", { 0: k.berikutnya, 1: k.tiba })
@@ -110,7 +110,7 @@ export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan
                         </span>
                       )}
                     </span>
-                    <span className={`shrink-0 text-[13px] font-semibold tabular-nums ${st === "berjalan" ? "text-aksen-teks" : st === "belum" ? "text-teks" : "text-teks-redup"}`}>
+                    <span className={`shrink-0 text-kecil font-semibold tabular-nums ${st === "berjalan" ? "text-aksen-teks" : st === "belum" ? "text-teks" : "text-teks-redup"}`}>
                       {st === "berjalan" ? tx("Berjalan") : st === "selesai" ? tx("Selesai") : lagi < 60 ? formatLagi(lagi) : tx("Belum berangkat")}
                     </span>
                   </button>
@@ -122,7 +122,7 @@ export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan
         <button
           type="button"
           onClick={onTambah}
-          className="mt-3 min-h-12 w-full rounded-2xl bg-kartu px-4 text-[14px] font-medium text-teks transition-colors hover:bg-garis focus-visible:outline-2 focus-visible:outline-teks"
+          className="mt-3 min-h-11 w-full rounded-xl md:min-h-9 bg-kartu px-4 text-isi font-medium text-teks transition-colors hover:bg-garis focus-visible:outline-2 focus-visible:outline-teks"
         >
           {tx("Tampilkan lebih banyak (")}{daftarKereta.length - batas} {tx("lagi)")}
         </button>

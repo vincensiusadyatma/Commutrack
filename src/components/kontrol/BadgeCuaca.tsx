@@ -37,12 +37,12 @@ export default function BadgeCuaca({ data, cuaca, stasiun, efek, onEfek, turun }
   const hujan = jenis.hujan ? undefined : nanti.find((c) => jenisCuaca(c.kode).hujan > 0 && c.peluang >= PELUANG_HUJAN);
   return (
     <details
-      className={`group absolute left-3 max-w-[calc(100%-5rem)] rounded-2xl bg-latar text-[12px] leading-snug text-teks shadow-[0_4px_16px_-4px_rgb(0_0_0/0.35)] md:left-4 md:top-4 ${turun ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+12rem)]" : "top-[max(0.75rem,env(safe-area-inset-top))]"}`}
+      className={`group absolute left-3 max-w-[calc(100%-5rem)] rounded-2xl bg-latar text-kecil leading-snug text-teks shadow-[0_4px_16px_-4px_rgb(0_0_0/0.35)] md:left-4 md:top-4 ${turun ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+12rem)]" : "top-[max(0.75rem,env(safe-area-inset-top))]"}`}
     >
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 rounded-2xl px-3 py-1.5 focus-visible:outline-2 focus-visible:outline-teks [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-2xl px-3 py-1.5 md:min-h-9 md:py-1 focus-visible:outline-2 focus-visible:outline-teks [&::-webkit-details-marker]:hidden">
         <IkonCuaca cuaca={cuaca} ukuran="h-6 w-6" />
         <span className="min-w-0">
-          <span className="block truncate text-[14px] font-semibold tabular-nums">
+          <span className="block truncate text-isi font-semibold tabular-nums">
             {Math.round(cuaca.suhu)}° <span className="font-medium">{tx(jenis.teks)}</span>
           </span>
           <span className={`block max-w-40 truncate ${hujan ? "font-medium text-aksen-teks" : "text-teks-redup"}`}>
@@ -60,8 +60,8 @@ export default function BadgeCuaca({ data, cuaca, stasiun, efek, onEfek, turun }
             ["Angin", `${Math.round(cuaca.angin)} ${tx("km/j")}`],
           ].map(([nama, nilai]) => (
             <div key={nama} className="flex flex-col-reverse justify-end">
-              <dt className="text-[11px] text-teks-redup">{tx(nama)}</dt>
-              <dd className="text-[14px] font-semibold">{nilai}</dd>
+              <dt className="text-mini text-teks-redup">{tx(nama)}</dt>
+              <dd className="text-isi font-semibold">{nilai}</dd>
             </div>
           ))}
         </dl>
@@ -69,11 +69,11 @@ export default function BadgeCuaca({ data, cuaca, stasiun, efek, onEfek, turun }
           <ol className="mt-2.5 grid grid-cols-5 border-t border-garis pt-2.5 text-center tabular-nums">
             {nanti.map((c) => (
               <li key={c.ms} className="flex flex-col items-center gap-1">
-                <span className="text-[11px] text-teks-redup">{jamCuaca(c)}</span>
+                <span className="text-mini text-teks-redup">{jamCuaca(c)}</span>
                 <IkonCuaca cuaca={c} ukuran="h-5 w-5" />
                 <span className="sr-only">{tx(jenisCuaca(c.kode).teks)}</span>
                 <span className="font-medium">{Math.round(c.suhu)}°</span>
-                <span className="text-[11px] text-teks-redup">{c.peluang}%</span>
+                <span className="text-mini text-teks-redup">{c.peluang}%</span>
               </li>
             ))}
           </ol>
@@ -82,7 +82,7 @@ export default function BadgeCuaca({ data, cuaca, stasiun, efek, onEfek, turun }
           {tx("Efek cuaca di peta")}
           <input type="checkbox" checked={efek} onChange={(e) => onEfek(e.target.checked)} className="h-4 w-4 accent-[var(--aksen)]" />
         </label>
-        <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="text-[11px] text-teks-redup underline underline-offset-2">
+        <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="text-mini text-teks-redup underline underline-offset-2">
           {tx("Ramalan: Open-Meteo (CC-BY 4.0)")}
         </a>
       </div>

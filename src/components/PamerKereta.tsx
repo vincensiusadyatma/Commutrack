@@ -25,7 +25,7 @@ function Sakelar({ nyala, onUbah, ikon, children }: { nyala: boolean; onUbah: (x
       type="button"
       aria-pressed={nyala}
       onClick={() => onUbah(!nyala)}
-      className="flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-latar px-4 text-[14px] font-medium text-teks shadow-md transition-colors hover:bg-kartu focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white aria-pressed:bg-aksen aria-pressed:text-stone-950"
+      className="flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-latar px-4 text-isi font-medium text-teks shadow-md transition-colors hover:bg-kartu focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white aria-pressed:bg-aksen aria-pressed:text-stone-950"
     >
       {ikon}
       {children}
@@ -99,15 +99,15 @@ export default function PamerKereta({ awal, daftar, onTutup }: { awal: KunciGaya
       {/* di bawah judul dan tombol, supaya tipe lain tetap bisa dipilih atau jendelanya ditutup selama menunggu */}
       <LayarBangun tampil={!siap && !gagal} maju={maju} judul="Menyiapkan model 3D" className="gap-5 pb-44 pt-24 [--u:min(1px,0.14dvh)] md:gap-8 md:[--u:min(1.5px,0.16dvh)]" />
       {gagal && (
-        <p role="alert" className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-latar px-5 py-3 text-center text-[15px] font-medium shadow-lg">
+        <p role="alert" className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-latar px-5 py-3 text-center text-isi font-medium shadow-lg">
           {tx("Model 3D tidak bisa ditampilkan di perangkat ini.")}
         </p>
       )}
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:p-5">
         <div className="pointer-events-auto max-w-[21rem] rounded-2xl bg-latar px-4 py-3 shadow-lg">
-          <h2 className="text-[19px] font-semibold leading-tight md:text-[22px]">{nama}</h2>
-          <p className="mt-1 text-[14px] leading-snug text-teks-redup">
+          <h2 className="text-judul font-semibold leading-tight">{nama}</h2>
+          <p className="mt-1 text-isi leading-snug text-teks-redup">
             {[asal, tahun, susunan].filter(Boolean).map((x) => tx(x!)).join(" · ")}
           </p>
         </div>
@@ -152,7 +152,7 @@ export default function PamerKereta({ awal, daftar, onTutup }: { awal: KunciGaya
                   setSudut(kunci);
                   if (kunci !== "luar") setPutar(false);
                 }}
-                className="min-h-10 shrink-0 rounded-full px-3.5 text-[14px] font-medium text-teks-redup hover:text-teks focus-visible:outline-2 focus-visible:outline-teks aria-pressed:bg-aksen aria-pressed:text-stone-950"
+                className="min-h-10 shrink-0 rounded-full px-3.5 text-isi font-medium text-teks-redup hover:text-teks focus-visible:outline-2 focus-visible:outline-teks aria-pressed:bg-aksen aria-pressed:text-stone-950"
               >
                 {tx(label)}
               </button>
@@ -171,7 +171,7 @@ export default function PamerKereta({ awal, daftar, onTutup }: { awal: KunciGaya
                   setMaju(0.15);
                   setTipe(g);
                 }}
-                className="min-h-11 shrink-0 rounded-2xl bg-latar px-4 text-[14px] font-medium text-teks shadow-md hover:bg-kartu focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white aria-pressed:bg-aksen aria-pressed:text-stone-950"
+                className="min-h-11 shrink-0 rounded-2xl bg-latar px-4 text-isi font-medium text-teks shadow-md hover:bg-kartu focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white aria-pressed:bg-aksen aria-pressed:text-stone-950"
               >
                 {TIPE[g].nama.replace("KRL ", "")}
               </button>

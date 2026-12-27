@@ -21,16 +21,16 @@ export default function KartuKereta({ kartuRef, pilihan, info }: Props) {
         <div className="absolute bottom-4 left-0 h-14 w-0.5 -translate-x-1/2 rounded-full bg-aksen" />
         <div
           role="status"
-          className="absolute bottom-[4.5rem] left-0 w-64 -translate-x-1/2 rounded-2xl bg-latar px-3.5 py-2.5 text-[12px] shadow-[0_10px_30px_-10px_rgb(0_0_0/0.5)] max-md:w-52 max-md:px-3 max-md:py-2"
+          className="absolute bottom-[4.5rem] left-0 w-56 -translate-x-1/2 rounded-xl bg-latar px-3 py-2 text-kecil shadow-[0_10px_30px_-10px_rgb(0_0_0/0.5)]"
         >
           <div className="flex items-baseline justify-between gap-2">
-            <span className="truncate text-[12px] font-medium text-teks-redup">
+            <span className="truncate text-kecil font-medium text-teks-redup">
               {tx("Kereta")} {pilihan.no}
               {layananKepala && <span className="max-md:hidden"> · {layananKepala}</span>}
             </span>
-            {kepala && <span className="shrink-0 text-[12px] tabular-nums text-teks-redup">{kepala.tiba}</span>}
+            {kepala && <span className="shrink-0 text-kecil tabular-nums text-teks-redup">{kepala.tiba}</span>}
           </div>
-          <p className="mt-0.5 truncate text-[15px] font-semibold text-teks">{pilihan.tujuan}</p>
+          <p className="mt-0.5 truncate text-isi font-semibold text-teks">{pilihan.tujuan}</p>
           {kepala && (
             <>
               <ol className="mt-1.5 space-y-0.5">
@@ -48,11 +48,11 @@ export default function KartuKereta({ kartuRef, pilihan, info }: Props) {
                       {s.posisi === 0 && (kepala.berhenti ? `${tx("Berhenti di")} ` : `${tx("Menuju")} `)}
                       {s.nama}
                     </span>
-                    <span className="shrink-0 text-[12px] tabular-nums">{s.jam}</span>
+                    <span className="shrink-0 text-kecil tabular-nums">{s.jam}</span>
                   </li>
                 ))}
               </ol>
-              <p className="mt-1.5 flex justify-between gap-2 text-[12px] tabular-nums text-teks-redup max-md:hidden">
+              <p className="mt-1.5 flex justify-between gap-2 text-kecil tabular-nums text-teks-redup max-md:hidden">
                 {kepala.berhenti ? (
                   <span>
                     {tx("Berangkat dalam")} <span className="font-medium text-teks">{hitungMundur(kepala.berangkat)}</span>
@@ -68,7 +68,7 @@ export default function KartuKereta({ kartuRef, pilihan, info }: Props) {
               <div className="mt-2 h-1 overflow-hidden rounded-full bg-garis" aria-hidden="true">
                 <div className="h-full rounded-full bg-aksen" style={{ width: `${progres * 100}%` }} />
               </div>
-              <div className="mt-1.5 flex justify-between gap-2 text-[12px] tabular-nums text-teks-redup">
+              <div className="mt-1.5 flex justify-between gap-2 text-kecil tabular-nums text-teks-redup">
                 <span className="truncate max-md:hidden">{asal}</span>
                 <span className="shrink-0">
                   {sisaKepala !== null ? tx("±{0} mnt lagi", { 0: Math.round(sisaKepala) }) : ""}
@@ -76,7 +76,7 @@ export default function KartuKereta({ kartuRef, pilihan, info }: Props) {
                 </span>
               </div>
               {susulan && (
-                <p className="mt-1.5 truncate border-t border-garis pt-1.5 text-[12px] text-teks-redup max-md:hidden">
+                <p className="mt-1.5 truncate border-t border-garis pt-1.5 text-kecil text-teks-redup max-md:hidden">
                   {tx("Kereta berikutnya di")} {stasiunBerikut[0].nama}:{" "}
                   <span className="font-medium tabular-nums text-teks">{susulan.jam}</span> ({Math.round(susulan.lagi)} {tx("mnt)")}
                 </p>

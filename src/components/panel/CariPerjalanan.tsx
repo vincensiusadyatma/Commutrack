@@ -16,9 +16,9 @@ type Props = {
 };
 
 const PILIHAN =
-  "min-h-12 w-full min-w-0 rounded-xl bg-latar px-3 text-base text-teks focus-visible:outline-2 focus-visible:outline-aksen-teks md:min-h-11 md:text-[14px]";
+  "min-h-11 w-full min-w-0 rounded-lg bg-latar px-3 text-base text-teks focus-visible:outline-2 focus-visible:outline-aksen-teks md:min-h-8 md:text-isi";
 const TOMBOL =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-full bg-latar px-3.5 text-[13px] font-medium text-teks transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks md:min-h-9";
+  "inline-flex min-h-11 items-center gap-1.5 rounded-full bg-latar px-3 text-kecil font-medium text-teks transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks md:min-h-7";
 
 export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: Props) {
   const { SEMUA_STASIUN, TRIPS, stasiunRute, pindah, layananDi, warnaRute, tarifPerjalanan, tarifDariJarak } = useData();
@@ -54,8 +54,8 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
   };
 
   return (
-    <section aria-label={tx("Cari perjalanan")} className="mb-6 rounded-3xl bg-kartu p-4">
-      <h2 className="text-[18px] font-semibold text-teks">{tx("Cari perjalanan")}</h2>
+    <section aria-label={tx("Cari perjalanan")} className="mb-5 rounded-2xl bg-kartu p-3">
+      <h2 className="text-judul font-semibold text-teks">{tx("Cari perjalanan")}</h2>
 
       {favorit.length > 0 && (
         <div role="group" aria-label={tx("Rute favorit")} className="mt-2 flex flex-wrap gap-2">
@@ -74,7 +74,7 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
       )}
 
       <div className="mt-2 flex items-center gap-2">
-        <div className="min-w-0 flex-1 space-y-2">
+        <div className="min-w-0 flex-1 space-y-1.5">
           <select aria-label={tx("Stasiun asal")} value={dari} onChange={(e) => ubah({ ...nilai, dari: e.target.value })} className={PILIHAN}>
             {opsi.map(([kode, teks]) => (
               <option key={kode} value={kode}>
@@ -96,20 +96,20 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
           onClick={() => ubah({ ...nilai, dari: ke, ke: dari })}
           disabled={!ke}
           aria-label={tx("Tukar asal dan tujuan")}
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-latar text-teks transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks disabled:opacity-40"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-latar md:h-8 md:w-8 text-teks transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks disabled:opacity-40"
         >
           <ArrowDownUp className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2 text-[13px] text-teks-redup">
+        <label className="flex items-center gap-2 text-kecil text-teks-redup">
           {tx("Berangkat")}
           <input
             type="time"
             value={jam || (now === null ? "" : jamDari(now))}
             onChange={(e) => ubah({ ...nilai, jam: e.target.value })}
-            className="min-h-11 rounded-xl bg-latar px-3 text-base text-teks focus-visible:outline-2 focus-visible:outline-aksen-teks md:min-h-9 md:text-[14px]"
+            className="min-h-11 rounded-lg bg-latar px-2.5 text-base text-teks focus-visible:outline-2 focus-visible:outline-aksen-teks md:min-h-8 md:text-isi"
           />
         </label>
         {jam && (
@@ -131,9 +131,9 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
         )}
       </div>
 
-      {ke && dari === ke && <p className="mt-3 text-[14px] text-teks-redup">{tx("Asal dan tujuan sama.")}</p>}
+      {ke && dari === ke && <p className="mt-3 text-isi text-teks-redup">{tx("Asal dan tujuan sama.")}</p>}
       {ke && dari !== ke && mulai !== null && hasil.length === 0 && (
-        <p className="mt-3 text-[14px] text-teks-redup">{tx("Tidak ada perjalanan yang menghubungkan kedua stasiun.")}</p>
+        <p className="mt-3 text-isi text-teks-redup">{tx("Tidak ada perjalanan yang menghubungkan kedua stasiun.")}</p>
       )}
 
       <ul className="mt-3 space-y-2 empty:hidden" aria-live="polite">
@@ -141,19 +141,19 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
           const harga = tarifPerjalanan(p.langkah);
           const ganti = p.langkah.filter((l) => l.jenis === "naik").length - 1;
           return (
-            <li key={n} className="rounded-2xl bg-latar p-3.5">
-              <p className="text-[16px] font-semibold tabular-nums text-teks">
+            <li key={n} className="rounded-xl bg-latar p-3">
+              <p className="text-sub font-semibold tabular-nums text-teks">
                 {jamDari(p.pergi)} → {jamDari(p.tiba)}
-                <span className="ml-2 text-[13px] font-medium text-teks-redup">{p.tiba - p.pergi} {tx("mnt")}</span>
+                <span className="ml-2 text-kecil font-medium text-teks-redup">{p.tiba - p.pergi} {tx("mnt")}</span>
               </p>
-              <p className="text-[13px] text-teks-redup">
+              <p className="text-kecil text-teks-redup">
                 {ganti > 0 ? tx("{0}× ganti kereta", { 0: ganti }) : tx("Tanpa ganti")} ·{" "}
                 {harga ? `${tarifDariJarak ? "±" : ""}${tulisTarif(harga)}` : tx("tarif belum diketahui")}
               </p>
               <ol className="mt-2 space-y-1">
                 {p.langkah.map((l, i) =>
                   l.jenis === "jalan" ? (
-                    <li key={i} className="flex items-center gap-2 py-1 text-[13px] text-teks-redup">
+                    <li key={i} className="flex items-center gap-2 py-1 text-kecil text-teks-redup">
                       <Footprints className="h-4 w-4 shrink-0" aria-hidden="true" />
                       {tx("Jalan kaki ke")} {nama(l.ke)} ±{l.meter} m ({l.menit} {tx("mnt)")}
                     </li>
@@ -165,7 +165,7 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
                         className="flex w-full items-start gap-2 rounded-lg py-1.5 text-left hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks"
                       >
                         <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: warnaRute(l.trip.rute) }} aria-hidden="true" />
-                        <span className="min-w-0 text-[13px] text-teks">
+                        <span className="min-w-0 text-kecil text-teks">
                           <span className="block font-medium tabular-nums">
                             {jamDari(l.pergi)} {nama(l.dari)} → {jamDari(l.tiba)} {nama(l.ke)}
                           </span>

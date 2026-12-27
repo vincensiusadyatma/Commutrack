@@ -19,13 +19,13 @@ export default function TabStasiun({ q, onStasiun }: { q: string; onStasiun: (ko
         {daftarStasiun.map((s) => (
           <li key={s.kode} className="[contain-intrinsic-size:auto_3rem] [content-visibility:auto]">
             <button type="button" className={BARIS} onClick={() => onStasiun(s.kode)}>
-              <span className="grid h-9 w-14 shrink-0 place-items-center rounded-xl bg-kartu text-[13px] font-semibold text-teks" aria-hidden="true">
+              <span className="grid h-7 w-12 shrink-0 place-items-center rounded-lg bg-kartu text-kecil font-semibold text-teks" aria-hidden="true">
                 {s.kode}
               </span>
-              <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-teks">{s.nama}</span>
+              <span className="min-w-0 flex-1 truncate text-isi font-medium text-teks">{s.nama}</span>
               <span className="flex shrink-0 gap-1" aria-hidden="true">
                 {[...(warna.get(s.kode) ?? [])].map((w) => (
-                  <span key={w} className="h-3 w-3 rounded-full" style={{ background: w }} />
+                  <span key={w} className="h-2.5 w-2.5 rounded-full" style={{ background: w }} />
                 ))}
               </span>
             </button>

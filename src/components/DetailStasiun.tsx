@@ -30,15 +30,15 @@ export default function DetailStasiun({ stasiun, layanan, berangkat, kamera, fav
 
   return (
     <section aria-label={tx("Stasiun {0}", { 0: stasiun.nama })}>
-      <header className="flex items-start gap-3">
-        <span className="grid h-12 min-w-12 shrink-0 place-items-center rounded-2xl bg-papan px-2 text-[14px] font-bold text-papan-lampu" aria-hidden="true">
+      <header className="flex items-start gap-2.5">
+        <span className="grid h-10 min-w-10 shrink-0 place-items-center rounded-xl bg-papan px-2 text-isi font-bold text-papan-lampu" aria-hidden="true">
           {stasiun.kode}
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-balance text-[21px] font-semibold leading-tight text-teks">
+          <h2 className="text-balance text-judul font-semibold leading-tight text-teks">
             {tx("Stasiun")} {stasiun.nama}
           </h2>
-          <p className="mt-0.5 text-[14px] text-teks-redup">{layanan}</p>
+          <p className="mt-0.5 text-isi text-teks-redup">{layanan}</p>
         </div>
         <TombolTutup onClick={onTutup} />
       </header>
@@ -70,9 +70,9 @@ export default function DetailStasiun({ stasiun, layanan, berangkat, kamera, fav
         ))}
       </div>
 
-      <h3 className="mb-2 mt-5 text-[16px] font-semibold text-teks">{tx("Keberangkatan berikutnya")}</h3>
+      <h3 className="mb-2 mt-5 text-sub font-semibold text-teks">{tx("Keberangkatan berikutnya")}</h3>
       {berangkat.length === 0 ? (
-        <p className="text-[14px] text-teks-redup">{tx("Tidak ada keberangkatan dari stasiun ini.")}</p>
+        <p className="text-isi text-teks-redup">{tx("Tidak ada keberangkatan dari stasiun ini.")}</p>
       ) : (
         <ul className={`divide-y divide-papan-garis ${PAPAN}`}>
           {berangkat.map((b) => (
@@ -80,12 +80,12 @@ export default function DetailStasiun({ stasiun, layanan, berangkat, kamera, fav
               <button type="button" onClick={() => onKereta(b.trip.no)} className={BARIS_PAPAN}>
                 <IkonRute rute={b.rute} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[16px] font-semibold">{b.trip.tujuan}</span>
-                  <span className="block truncate text-[13px] tabular-nums text-papan-redup">
+                  <span className="block truncate text-sub font-semibold">{b.trip.tujuan}</span>
+                  <span className="block truncate text-kecil tabular-nums text-papan-redup">
                     {b.jam} · {b.trip.no}
                   </span>
                 </span>
-                <span className="shrink-0 text-[18px] font-semibold tabular-nums text-papan-lampu">{formatLagi(b.lagi)}</span>
+                <span className="shrink-0 text-judul font-semibold tabular-nums text-papan-lampu">{formatLagi(b.lagi)}</span>
               </button>
             </li>
           ))}

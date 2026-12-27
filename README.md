@@ -22,6 +22,7 @@ Buka [http://localhost:3000](http://localhost:3000).
 
 - `NEXT_PUBLIC_LAPOR` — email atau tautan formulir untuk tombol "Lapor jadwal salah" di halaman Tentang. Tanpa nilai ini tombolnya tidak tampil. Isi di `.env.local` (lokal) atau di pengaturan hosting, lalu build ulang.
 - Catatan error: kesalahan di perangkat pengguna dikirim ke `/api/galat` (hanya di build produksi). Cari `[galat-klien]` di log server.
+- Ukuran huruf panel dan kontrol peta: lima token `--huruf-*` di `src/app/globals.css` (HP dan layar lebar terpisah).
 - Bahasa: kunci terjemahan adalah kalimat Indonesia di kode; terjemahan Inggris ada di `src/lib/en.ts`.
 
 ## Perintah

@@ -10,6 +10,8 @@ export const EN: Record<string, string> = {
   "±{0} mnt": "±{0} min",
   Tiap: "Every",
   "Ciutkan panel": "Collapse panel",
+  "Buka panel": "Open panel",
+  "Panel ringkas": "Collapsed panel",
   "Naikkan panel": "Expand panel",
   "Memuat jam…": "Loading time…",
   "Kereta {0} → {1}": "Train {0} → {1}",

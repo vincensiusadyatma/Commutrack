@@ -21,6 +21,25 @@
   --papan-lampu: #ff8a00;
 }
 
+/* Ukuran huruf panel dan kontrol peta. Ubah di sini untuk membesarkan atau mengecilkan semuanya; di HP sedikit lebih
+   besar supaya mudah dibaca sambil jalan. */
+:root {
+  --huruf-judul: 18px;
+  --huruf-sub: 16px;
+  --huruf-isi: 14.5px;
+  --huruf-kecil: 13px;
+  --huruf-mini: 11.5px;
+}
+@media (min-width: 768px) {
+  :root {
+    --huruf-judul: 16px;
+    --huruf-sub: 14px;
+    --huruf-isi: 13px;
+    --huruf-kecil: 11.5px;
+    --huruf-mini: 10.5px;
+  }
+}
+
 /* layar muat memakai warna aslinya */
 .layar-muat {
   --latar: #ffffff;
@@ -62,6 +81,11 @@
   --color-papan-garis: var(--papan-garis);
   --color-papan-redup: var(--papan-redup);
   --color-papan-lampu: var(--papan-lampu);
+  --text-judul: var(--huruf-judul);
+  --text-sub: var(--huruf-sub);
+  --text-isi: var(--huruf-isi);
+  --text-kecil: var(--huruf-kecil);
+  --text-mini: var(--huruf-mini);
   --font-sans: var(--font-figtree);
 }
 
@@ -135,6 +159,19 @@ body {
 
 .denyut-kecil {
   animation: denyut-kecil 1.4s ease-in-out infinite;
+}
+
+/* kereta di kepala panel melaju masuk sekali; menunggu selama layar muat masih menutupi (wadahnya inert) */
+@keyframes kereta-masuk {
+  from {
+    transform: translateX(-65%);
+  }
+}
+.kereta-masuk {
+  animation: kereta-masuk 2s cubic-bezier(0.15, 0.75, 0.25, 1) 0.3s both;
+}
+[inert] .kereta-masuk {
+  animation-play-state: paused;
 }
 
 /* layar muat; jeda awal supaya pindah halaman yang cepat tidak berkedip */
@@ -249,7 +286,8 @@ body {
   .muat-goyang,
   .muat-titik,
   .bangun-putar,
-  .bangun-pindai {
+  .bangun-pindai,
+  .kereta-masuk {
     animation: none;
   }
   .bangun-bagian,

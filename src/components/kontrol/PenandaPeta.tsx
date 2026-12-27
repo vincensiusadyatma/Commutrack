@@ -41,7 +41,7 @@ export default memo(function PenandaPeta({ berikut, warna, zoomDekat, terlihat, 
           style={{ pointerEvents: "none", zIndex: 3 - i }}
         >
           <span
-            className={`block whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums shadow-md ${i === 0 ? "" : "bg-latar text-teks ring-1 ring-garis"}`}
+            className={`block whitespace-nowrap rounded-full px-2 py-0.5 text-kecil font-semibold tabular-nums shadow-md ${i === 0 ? "" : "bg-latar text-teks ring-1 ring-garis"}`}
             style={i === 0 ? { background: warna, color: teksDi(warna) } : undefined}
           >
             {s.jam}
@@ -73,7 +73,7 @@ export default memo(function PenandaPeta({ berikut, warna, zoomDekat, terlihat, 
               </span>
               {papan && (
                 <span
-                  className="pointer-events-none absolute bottom-full left-1/2 mb-1.5 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-latar/95 py-0.5 pl-2 pr-1 text-[12px] shadow-md ring-1 ring-garis transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0"
+                  className="pointer-events-none absolute bottom-full left-1/2 mb-1.5 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-latar/95 py-0.5 pl-2 pr-1 text-kecil shadow-md ring-1 ring-garis transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0"
                   aria-hidden="true"
                 >
                   <span className="max-w-24 truncate">{papan.trip.tujuan}</span>
@@ -82,7 +82,7 @@ export default memo(function PenandaPeta({ berikut, warna, zoomDekat, terlihat, 
                   </span>
                 </span>
               )}
-              <span className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-xl bg-teks px-2 py-1 text-[12px] font-medium text-latar opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">{s.nama}</span>
+              <span className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-xl bg-teks px-2 py-1 text-kecil font-medium text-latar opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">{s.nama}</span>
             </button>
           </Marker>
           );
