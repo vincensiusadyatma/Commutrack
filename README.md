@@ -41,7 +41,7 @@ three.js baru diunduh saat tombol 3D ditekan. Selama modelnya disiapkan, yang ta
   <img src="docs/kereta.webp" width="100%" alt="Sepuluh model kereta: KfW, JR 205, CRRC CLI-125, Tokyo Metro 7000, KfW oranye, KRDI Prameks, KA Bandara YIA, MRT Jakarta, LRT Jabodebek, dan LRT Jakarta">
 </p>
 
-Setiap lin memakai satu tipe kereta yang berdinas di sana, dicocokkan dengan fotonya. Semua model dibangun dari kode, tanpa berkas 3D. Badan kereta disusun dari ukuran di `src/lib/model3d/profil.ts`, sedangkan muka dan livery dilukis ke kanvas lalu ditempel. Tombol Model membukanya satu per satu untuk diputar, dibuka pintunya, dan dibandingkan dengan foto asli.
+Setiap lin memakai satu tipe kereta yang berdinas di sana, dicocokkan dengan fotonya. Semua model dibangun dari kode, tanpa berkas 3D. Badan kereta disusun dari ukuran di `src/lib/model3d/profil.ts`, sedangkan muka dan livery dilukis ke kanvas lalu ditempel. Tombol Model membukanya satu per satu untuk diputar, dibuka pintunya, dan dibandingkan dengan foto asli. Di sana isi gerbongnya ikut dibangun, dari bangku dan gantungan tangan sampai meja masinis, jadi kameranya bisa masuk.
 
 <p align="center">
   <img src="docs/stasiun.webp" width="100%" alt="Model stasiun besar dengan gedung beratap genting, halaman parkir, peron berkanopi, dan KRL yang sedang berhenti">
@@ -98,7 +98,7 @@ Buka [http://localhost:3000](http://localhost:3000).
 | `src/components/panel/` | Isi panel samping: daftar kereta, rute, stasiun, cari perjalanan |
 | `src/components/kontrol/` | Lapisan peta dan kontrol di atasnya, termasuk layar rancangan kereta |
 | `src/lib/peta/` | Gaya peta, loop animasi, kereta 2D, GeoJSON, pencari perlintasan dan pohon |
-| `src/lib/model3d/` | Kereta, stasiun, properti, dan cahaya dalam three.js; `pamer.ts` adalah penampil modelnya |
+| `src/lib/model3d/` | Kereta, stasiun, properti, dan cahaya dalam three.js. `pamer.ts` adalah penampil modelnya, dengan isi gerbong di `ruang.ts` dan `kabin.ts`, bahan di `bahanPamer.ts`, dan pascaproses di `pasca.ts` |
 | `src/lib/posisi.ts` | Posisi kereta dan keberangkatan dari jadwal |
 | `src/lib/perjalanan.ts` | Pencarian rute dengan ganti kereta dan pindah moda |
 | `src/lib/tarif.ts` | Perkiraan tarif Jabodetabek |

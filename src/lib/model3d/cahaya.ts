@@ -211,5 +211,5 @@ export function buatCahaya(scene: THREE.Scene, gelap: boolean) {
     shadow.dispose();
     shadow.map = null;
   };
-  return { arahMatahari, atur, aturBayangan, aturTema, geserAwan, lepas, tanah };
+  return { arahMatahari, atur, aturBayangan, aturTema, geserAwan, langit, lepas, matahari, tanah };
 }

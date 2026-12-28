@@ -6,6 +6,8 @@ import type { JenisGerbong, KunciGaya } from "@/lib/gerbong";
 export type Profil = {
   panto?: boolean;
   kursi: [string, boolean]; // warna kain; true: bangku menghadap ke depan, false: memanjang di sisi
+  modern?: "kain" | "plastik"; // kereta baru: bangku gantung, layar di atas pintu, sekat kaca, tanpa rak bagasi; isinya bahan bangku
+  pegangan3?: boolean; // gantungan tangan berbentuk segitiga (kereta Jepang)
   lebar: number;
   bawah: number;
   lantai: number;
@@ -40,6 +42,14 @@ export type Profil = {
   atas: (r: Rakit, jenis: JenisGerbong, p: Profil) => void;
   depan: (r: Rakit, p: Profil) => void;
 };
+
+const bulat = (v: number, maks: number, r: number) => {
+  const e = v - (maks - r);
+  return e > 0 && r > 0 ? r - Math.sqrt(Math.max(0, r * r - e * e)) : 0;
+};
+// Letak permukaan hidung kabin di sumbu x.
+export const hidungX = (p: Profil, y: number, z: number) =>
+  Math.max(XE - p.zona + 0.05, XE - p.miring(z) - bulat(Math.abs(y), p.lebar / 2, p.sudut) - bulat(z, p.puncak, p.ujungAtap));
 
 const KARET: Cat = ["cat", "#111316"];
 const LOGAM: Cat = ["baja", "#cdd2d7"];
@@ -258,6 +268,7 @@ const MERAH_KCI = "#c91f2e";
 const JR205: Profil = {
   panto: true,
   kursi: ["#27508f", false],
+  pegangan3: true,
   lebar: 2.8,
   bawah: 1.0,
   lantai: 1.15,
@@ -349,6 +360,7 @@ const KUNING = "#e2b41b";
 const TM7000: Profil = {
   panto: true,
   kursi: ["#8c2f3c", false],
+  pegangan3: true,
   lebar: 2.8,
   bawah: 1.0,
   lantai: 1.15,
@@ -437,6 +449,7 @@ const JINGGA = "#ec3b2b";
 const CLI125: Profil = {
   panto: true,
   kursi: ["#b23a2e", false],
+  modern: "kain",
   lebar: 2.95,
   bawah: 1.0,
   lantai: 1.13,
@@ -625,6 +638,7 @@ const YIA: Profil = {
 const MRT: Profil = {
   panto: true,
   kursi: ["#1c59ad", false],
+  modern: "plastik",
   lebar: 2.95,
   bawah: 1.0,
   lantai: 1.13,
@@ -680,6 +694,7 @@ const MRT: Profil = {
 const MERAH_LRT: Cat = ["cat", "#d21f2c"];
 const JBDB: Profil = {
   kursi: ["#a3262d", false],
+  modern: "plastik",
   lebar: 2.65,
   bawah: 1.0,
   lantai: 1.12,
@@ -736,6 +751,7 @@ const JBDB: Profil = {
 
 const LRTJ: Profil = {
   kursi: ["#8b9097", false],
+  modern: "plastik",
   lebar: 2.65,
   bawah: 1.0,
   lantai: 1.12,
