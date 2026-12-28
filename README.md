@@ -1,55 +1,128 @@
 <p align="center">
-  <img src="docs/kepala.svg" width="100%" alt="Kartun kereta commuter melintas dari Tugu Jogja sampai Monas">
+  <a href="https://commutrack-eight.vercel.app/"><img src="docs/pembuka.webp" width="100%" alt="Malam di Stasiun Lempuyangan: KRL 26 datang dari kejauhan dengan lampu menyala, berhenti, membuka pintu, lalu berangkat melewati kamera. Di sampingnya ada nama Commuter Live dan kartu status keretanya."></a>
 </p>
 
-# Commuter Live
-
-Peta kereta commuter Jogja dan Jabodetabek yang bergerak mengikuti jadwal. Klik satu kereta dan kamera ikut jalan bersamanya dari stasiun ke stasiun, di peta datar atau 3D.
+<h1 align="center">Jadwal kereta yang bisa kamu tonton</h1>
 
 <p align="center">
-  <img src="docs/blueprint.webp" width="100%" alt="Rancangan kereta bergaris oranye dirakit bagian demi bagian, lalu berganti menjadi model 3D enam tipe kereta">
+  Commuter Live menjalankan semua KRL, MRT, LRT, Prameks, dan KA Bandara YIA di peta Jogja dan Jabodetabek.<br>
+  Ikuti satu kereta, lihat pintunya terbuka di peron, atau duduk di kursi masinisnya.
+</p>
+
+<p align="center">
+  <a href="https://commutrack-eight.vercel.app/"><img src="docs/buka.svg" height="54" alt="Buka aplikasinya"></a>
+</p>
+
+<p align="center">Langsung di browser desktop dan ponsel, tanpa akun.</p>
+
+<p align="center"><a href="#satu-peta-untuk-semua-kereta"><img src="docs/jalur/peta.svg" width="16%" alt="Peta"></a><a href="#sampai-di-stasiun"><img src="docs/jalur/stasiun.svg" width="16%" alt="Stasiun"></a><a href="#duduk-di-kursi-masinis"><img src="docs/jalur/kabin.svg" width="16%" alt="Kabin"></a><a href="#sepuluh-kereta-yang-bisa-diputar"><img src="docs/jalur/model.svg" width="16%" alt="Model 3D"></a><a href="#di-ponsel"><img src="docs/jalur/ponsel.svg" width="16%" alt="Ponsel"></a><a href="#di-balik-layar"><img src="docs/jalur/kode.svg" width="16%" alt="Kode"></a></p>
+
+<p align="center">
+  <img src="docs/papan.svg" width="100%" alt="Papan hari kerja: 2.070 perjalanan. Berangkat pertama 03:45 dari Parung Panjang ke Tanah Abang. Paling ramai 07:56 dengan 118 kereta berjalan bersamaan. Berangkat terakhir 23:56 dari Tanah Abang ke Parung Panjang.">
 </p>
 
 Letak kereta dihitung dari jadwal, bukan GPS. Kalau kereta aslinya telat, kereta di peta ini tetap tepat waktu.
 
-## Isinya
+## Satu peta untuk semua kereta
 
-Data jadwalnya memuat 2.559 perjalanan di 146 stasiun: KRL, MRT, LRT Jabodebek, LRT Jakarta, Prameks, dan KA Bandara YIA.
-
-- Papan keberangkatan stasiun pilihan, jadwal sehari penuh per stasiun, dan pengingat kalender 10 menit sebelum kereta berangkat.
-- Pencarian rute antarstasiun dengan ganti kereta, jalan kaki antarmoda, dan perkiraan tarif.
-- Penggeser jam untuk melihat kereta pukul berapa saja, dengan kecepatan 1, 10, atau 60 kali.
-- Kamera dari kabin masinis dan kamera sinematik untuk kereta yang sedang diikuti.
-- CCTV stasiun dan jalan di Jogja, ramalan cuaca per jam, serta tampilan Indonesia dan Inggris.
-- Bisa dipasang di layar utama ponsel.
-
-## Peta
+Geser jamnya, dan jalur yang lengang pukul lima pagi menjadi padat menjelang pukul delapan. Klik satu kereta, lalu kamera terbang ke sana dan ikut jalan bersamanya.
 
 <p align="center">
-  <img src="docs/peta.webp" width="100%" alt="Peta Dukuh Atas sampai Manggarai: kereta bergerak di peta datar, peta dimiringkan ke 3D, lalu berganti dari siang ke senja dan malam">
+  <a href="https://commutrack-eight.vercel.app/"><img src="docs/desktop.webp" width="100%" alt="Rekaman tampilan desktop: memilih Jabodetabek, menggeser jam dari 05:00 ke 07:56, mencari kereta Cikarang lalu mengikutinya, mencari rute Bogor ke Bundaran HI, dan membuka Stasiun Sudirman"></a>
 </p>
 
-Klip ini memperlihatkan Dukuh Atas sampai Manggarai pada pukul 12.02, 17.38, dan 19.30, dengan waktu dipercepat sepuluh kali. Tombol 3D memiringkan peta dan menaikkan gedung. Sejak itu warna peta, bayangan gedung, dan lampu kereta mengikuti jam.
+Yang kamu pakai sebelum berangkat:
 
-Petaknya dari OpenFreeMap, tetapi gaya petanya ditulis sendiri di `src/lib/peta/gaya.ts`. Isinya 17 lapisan, sedangkan gaya Bright milik OpenFreeMap 119, dan setiap lapisan digambar ulang tiap kali peta digeser. Kereta 2D punya kanvas sendiri supaya kereta yang bergerak tidak ikut menggambar ulang petanya.
+- Papan keberangkatan stasiunmu, lengkap dengan hitungan menitnya.
+- Pencarian rute dengan ganti kereta, jalan kaki antarmoda, jam tiba, dan perkiraan tarif.
+- Pengingat kalender 10 menit sebelum keretanya berangkat.
+- Jadwal sehari penuh tiap stasiun, dan grafik jumlah keberangkatan per jam.
+- Ramalan cuaca per jam di sekitar stasiun, serta CCTV stasiun dan jalan di Jogja.
+- Tautan untuk membagikan kereta, stasiun, atau rute yang sedang kamu buka.
 
-three.js baru diunduh saat tombol 3D ditekan. Selama modelnya disiapkan, yang tampil adalah rancangan kereta seperti di gambar pertama, dan bagian-bagiannya terpasang sesuai kemajuan yang sebenarnya.
+Tampilannya ada dalam bahasa Indonesia dan Inggris, dengan peta terang dan gelap.
 
-## Kereta dan stasiun
+## Sampai di stasiun
+
+Tekan 3D. Keretanya mengerem masuk peron, membuka pintu, menutupnya lagi, lalu berangkat sesuai jadwal.
 
 <p align="center">
-  <img src="docs/kereta.webp" width="100%" alt="Sepuluh model kereta: KfW, JR 205, CRRC CLI-125, Tokyo Metro 7000, KfW oranye, KRDI Prameks, KA Bandara YIA, MRT Jakarta, LRT Jabodebek, dan LRT Jakarta">
+  <img src="docs/stasiun.webp" width="100%" alt="Tiga stasiun dalam mode 3D: KA Bandara YIA berangkat dari Yogyakarta, MRT tiba di Blok M yang beratap lengkung kaca, dan KRL berhenti di Brambanan pada sore hari lalu membuka pintunya">
 </p>
 
-Setiap lin memakai satu tipe kereta yang berdinas di sana, dicocokkan dengan fotonya. Semua model dibangun dari kode, tanpa berkas 3D. Badan kereta disusun dari ukuran di `src/lib/model3d/profil.ts`, sedangkan muka dan livery dilukis ke kanvas lalu ditempel. Tombol Model membukanya satu per satu untuk diputar, dibuka pintunya, dan dibandingkan dengan foto asli. Di sana isi gerbongnya ikut dibangun, dari bangku dan gantungan tangan sampai meja masinis, jadi kameranya bisa masuk.
+Tiap stasiun punya papan nama, papan LED, kios, bangku, mesin tiket, penumpang yang menunggu, sampai motor yang parkir di depannya. Semuanya dibangun dari kode.
 
 <p align="center">
-  <img src="docs/stasiun.webp" width="100%" alt="Model stasiun besar dengan gedung beratap genting, halaman parkir, peron berkanopi, dan KRL yang sedang berhenti">
+  <img src="docs/siang-malam.webp" width="100%" alt="Stasiun Yogyakarta dari pukul 16:30 sampai 19:00: langit membiru, menjingga, lalu gelap, sementara jendela dan lampu taman menyala">
 </p>
 
-Stasiunnya juga dari kode, sampai motor yang parkir di depannya.
+Langitnya ikut jam. Bayangan memanjang menjelang magrib, lalu lampu peron dan jendela stasiun menyala. Kalau ramalannya mendung, langit di peta ikut kelabu.
 
-## Cara posisi dihitung
+## Duduk di kursi masinis
+
+Pilih satu kereta, tekan Kabin, dan pemandanganmu berganti menjadi rel di depan kereta itu.
+
+<p align="center">
+  <img src="docs/kabin.webp" width="100%" alt="Pandangan kabin MRT: melewati jalan raya, menyeberangi kanal di dekat Stasiun Sudirman, lalu masuk ke peron Dukuh Atas">
+</p>
+
+Palang perlintasan menutup saat keretanya mendekat. Kalau lebih suka menonton dari luar, tombol Sinema mengganti sudut kameranya tiap sepuluh detik.
+
+## Sepuluh kereta yang bisa diputar
+
+Tombol Model merakit kereta dari gambar rancangan sampai siap jalan. Seret untuk memutar, gulir untuk mendekat, lalu bandingkan dengan foto aslinya.
+
+<p align="center">
+  <img src="docs/model.webp" width="100%" alt="Rancangan kereta bergaris oranye dirakit menjadi KA Bandara YIA, lalu sepuluh tipe kereta diputar bergantian dengan menyeret tetikus">
+</p>
+
+Pintunya bisa dibuka dan gerbongnya bisa dimasuki. Di dalam ada bangku, gantungan tangan, dan iklan di atas jendela. Di depan ada meja masinis. Pindah ke malam hari, dan lampu depannya menyorot rel.
+
+<p align="center">
+  <img src="docs/gerbong.webp" width="100%" alt="Pintu KRL KfW terbuka, kamera masuk ke gerbong berbangku cokelat, pindah ke meja masinis, lalu keluar melihat muka kereta dengan lampu menyala pada malam hari">
+</p>
+
+Setiap lin memakai satu tipe kereta yang berdinas di sana, dicocokkan dengan fotonya.
+
+<p align="center">
+  <img src="docs/kereta.webp" width="100%" alt="Sepuluh model kereta dan jalurnya: KfW, JR 205, CLI-125, Tokyo Metro 7000, KfW livery oranye, KRDI Prameks, KA Bandara YIA, MRT Jakarta, LRT Jabodebek, dan LRT Jakarta">
+</p>
+
+## Di ponsel
+
+Alamatnya sama, tetapi tata letaknya disusun ulang untuk satu tangan.
+
+<p align="center">
+  <img src="docs/ponsel.webp" width="100%" alt="Tiga layar ponsel: peta dengan lembar jadwal yang ditarik naik, pencarian rute Bekasi ke Blok M, dan model kereta CLI-125 yang diputar dengan jari sampai malam hari">
+</p>
+
+| | Desktop | Ponsel |
+| --- | --- | --- |
+| Jadwal | Panel tetap di kiri, bisa diciutkan | Lembar bawah: satu baris, separuh, atau penuh |
+| Pindah tampilan | Tab di atas panel | Menu di tepi bawah layar |
+| Tombol peta | Kanan atas | Kanan bawah, dekat ibu jari |
+| Zoom | Roda tetikus atau tombol + dan − | Cubit |
+| Peta kecil jaringan | Ada | Disembunyikan supaya peta tetap lega |
+| Peta 3D, kabin, dan penampil model | Ada | Ada |
+
+Supaya terasa seperti aplikasi biasa, pasang ke layar utama:
+
+- Android (Chrome): menu titik tiga, lalu Tambahkan ke layar utama.
+- iPhone (Safari): tombol Bagikan, lalu Tambah ke Layar Utama.
+
+Jadwal yang pernah dibuka tetap bisa dibaca tanpa sinyal. Petanya tetap butuh internet.
+
+<p align="center">
+  <img src="docs/kepala.svg" width="100%" alt="Kartun kereta commuter melintas dari Tugu Jogja sampai Monas">
+</p>
+
+## Di balik layar
+
+### Cara posisi dihitung
+
+<p align="center">
+  <img src="docs/laju.svg" width="100%" alt="Grafik kecepatan antara dua stasiun: menambah laju di seperlima waktu pertama, melaju tetap, lalu mengerem di seperlima terakhir">
+</p>
 
 1. Setiap perjalanan punya jam berangkat di tiap stasiun. Kereta dianggap berhenti paling lama satu menit sebelum jam itu.
 2. Di antara dua stasiun, kereta menambah laju selama seperlima waktu pertama, melaju tetap, lalu mengerem di seperlima terakhir.
@@ -57,7 +130,15 @@ Stasiunnya juga dari kode, sampai motor yang parkir di depannya.
 
 Kodenya ada di `src/lib/posisi.ts`.
 
-## Menjalankan
+### Peta dan model
+
+Petaknya dari OpenFreeMap, tetapi gaya petanya ditulis sendiri di `src/lib/peta/gaya.ts`. Isinya 17 lapisan, sedangkan gaya Bright milik OpenFreeMap 119, dan setiap lapisan digambar ulang tiap kali peta digeser. Kereta 2D punya kanvas sendiri supaya kereta yang bergerak tidak ikut menggambar ulang petanya.
+
+Repo ini tidak memuat berkas 3D. Badan kereta disusun dari ukuran di `src/lib/model3d/profil.ts`, sedangkan muka dan livery dilukis ke kanvas lalu ditempel.
+
+three.js baru diunduh saat tombol 3D atau Model ditekan. Layar rancangan yang tampil selama menunggu memasang bagian keretanya sesuai kemajuan yang sebenarnya. Kalau GPU tidak kuat, mutunya diturunkan bertahap supaya geraknya tetap lancar.
+
+### Menjalankan
 
 Butuh Node.js 20 atau lebih baru.
 
@@ -76,20 +157,27 @@ Buka [http://localhost:3000](http://localhost:3000).
 | `npm run lint` | ESLint |
 | `npm run cek-data` | Memeriksa konsistensi jadwal dan rel |
 
-## Pengaturan
+<details>
+<summary><b>Pengaturan</b></summary>
 
 - `NEXT_PUBLIC_LAPOR` berisi email atau tautan formulir untuk tombol "Lapor jadwal salah" di halaman Tentang. Tanpa nilai ini tombolnya tidak tampil. Isi di `.env.local` atau di pengaturan hosting, lalu build ulang.
 - Kesalahan di perangkat pengguna dikirim ke `/api/galat`, hanya di build produksi. Cari `[galat-klien]` di log server.
 - Ukuran huruf panel dan kontrol peta diatur lima token `--huruf-*` di `src/app/globals.css`, terpisah untuk ponsel dan layar lebar.
 - Kunci terjemahan adalah kalimat Indonesia di kode. Terjemahan Inggrisnya ada di `src/lib/en.ts`.
 
-## Mengubah data dan model
+</details>
+
+<details>
+<summary><b>Mengubah data dan model</b></summary>
 
 - Jadwal dan rel ada di `src/data/`. Setelah mengubahnya, jalankan `npm run cek-data`.
 - Untuk tipe kereta baru, tambah `KunciGaya` dan `GAYA_FOTO` di `src/lib/gerbong.ts`, profilnya di `src/lib/model3d/profil.ts`, lalu keterangannya di `src/data/tipe.ts`.
 - Libur nasional di `src/lib/hari.ts` harus diperbarui setiap tahun, karena MRT dan LRT Jabodebek memakai jadwal akhir pekan pada hari itu.
 
-## Struktur
+</details>
+
+<details>
+<summary><b>Struktur</b></summary>
 
 | Lokasi | Isi |
 | --- | --- |
@@ -105,11 +193,14 @@ Buka [http://localhost:3000](http://localhost:3000).
 | `src/data/` | Jadwal, geometri rel, keterangan foto, dan CCTV |
 | `public/foto/` | Foto kereta dan stasiun |
 
+</details>
+
 ## Batasannya
 
 - Keterlambatan, pembatalan, dan kereta tambahan tidak terlihat.
 - Nomor KRL Jogja dan KA Bandara YIA adalah urutan jam berangkat, bukan nomor resmi.
 - Semua KRL digambar delapan kereta, padahal rangkaian aslinya empat sampai dua belas.
+- Jalur MRT bawah tanah digambar di permukaan pada mode 3D.
 - Tarif Jabodetabek dihitung dari jarak, jadi bisa meleset dari tarif resmi.
 
 ## Sumber data
@@ -122,6 +213,6 @@ Buka [http://localhost:3000](http://localhost:3000).
 - Libur nasional: SKB 3 Menteri (setneg.go.id).
 - CCTV: kamera stasiun dari kanal YouTube [JITV Pemda DIY](https://www.youtube.com/channel/UCrWSGmkE4HciRa7VmSdnxZQ/streams), kamera jalan dari [Pemerintah Kota Yogyakarta](https://cctv.jogjakota.go.id), dan tautan ke halaman kamera [DJKA Kemenhub](https://cctv-stasiun.kemenhub.go.id). Daftarnya di `src/data/cctv.ts`. Kamera Pemkot perlu izin sebelum aplikasi dipublikasikan.
 
-Gambar di halaman ini dirender dari model, gaya peta, dan jadwal di repo ini, sehingga cahayanya sedikit berbeda dengan yang tampil di browser.
+Semua klip di halaman ini direkam dari situsnya pada 28 Desember 2026, dengan jam yang digeser dan bagian memuat yang dipotong. Selain klip ponsel, semuanya memakai mutu penuh; di ponsel dan GPU terintegrasi sebagian detail dikurangi, misalnya atap genting. Di klip pembuka, stasiun, dan siang ke malam, kameranya digerakkan lewat kode dan tombol-tombolnya disembunyikan. Tulisan dan kartu di klip pembuka ditambahkan saat penyuntingan, dengan angka dari `src/lib/posisi.ts`.
 
 Aplikasi ini tidak berafiliasi dengan KAI Commuter, MRT Jakarta, atau LRT.
