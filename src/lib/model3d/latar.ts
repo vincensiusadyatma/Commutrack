@@ -109,28 +109,29 @@ const dahan = (titik: V3[], r0: number, r1: number, ruas: number, segi: number) 
 };
 
 // Pohon rindang: dahan melengkung ke tiap gumpal tajuk, lalu lembar daun di kulit gumpalnya. Normal lembar mengarah keluar
-// tajuk, jadi terang-gelapnya menggumpal seperti pohon sungguhan.
-function rindang(benih: number) {
+// tajuk, jadi terang-gelapnya menggumpal seperti pohon sungguhan. jauh: sepertiga lembarnya, tetapi lebih lebar.
+function rindang(benih: number, jauh: boolean) {
   const acak = acakDari(benih);
-  const batang = [dahan([[0, 0, -0.2], [0.1, 0.05, 1.4], [0, 0.1, 3]], 0.3, 0.19, 5, 8)];
+  const LEMBAR = jauh ? 11 : 34;
+  const batang = [dahan([[0, 0, -0.2], [0.1, 0.05, 1.4], [0, 0.1, 3]], 0.3, 0.19, jauh ? 3 : 5, jauh ? 5 : 8)];
   const [pos, nor, uv, ix]: number[][] = [[], [], [], []];
   const [n, a, b, v] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   const gumpal = 9;
   for (let i = 0; i < gumpal; i++) {
     const s = (i / gumpal) * 2 * Math.PI + 0.6 * acak();
-    const jauh = i === 0 ? 0.2 : 1.1 + 1.1 * acak();
-    const c: V3 = [Math.cos(s) * jauh, Math.sin(s) * jauh, i === 0 ? 6.6 : 4.1 + 2 * acak()];
+    const keTepi = i === 0 ? 0.2 : 1.1 + 1.1 * acak();
+    const c: V3 = [Math.cos(s) * keTepi, Math.sin(s) * keTepi, i === 0 ? 6.6 : 4.1 + 2 * acak()];
     const r = 1.05 + 0.5 * acak();
-    batang.push(dahan([[0, 0.05, 2.3 + 0.6 * acak()], [c[0] * 0.45, c[1] * 0.45, 0.45 * c[2] + 1.7], c], 0.12, 0.03, 3, 4));
-    for (let k = 0; k < 34; k++) {
+    if (!jauh) batang.push(dahan([[0, 0.05, 2.3 + 0.6 * acak()], [c[0] * 0.45, c[1] * 0.45, 0.45 * c[2] + 1.7], c], 0.12, 0.03, 3, 4));
+    for (let k = 0; k < LEMBAR; k++) {
       // sebaran merata di bola, bagian bawahnya dikosongkan sedikit
-      const z = 1 - (2 * (k + 0.5)) / 34;
+      const z = 1 - (2 * (k + 0.5)) / LEMBAR;
       const g = k * 2.39996 + s;
       n.set(Math.cos(g) * Math.sqrt(1 - z * z), Math.sin(g) * Math.sqrt(1 - z * z), z);
       const pusat = v.set(...c).addScaledVector(n, r * (0.72 + 0.36 * acak()) * (z < -0.4 ? 0.7 : 1));
       a.set(acak() - 0.5, acak() - 0.5, acak() - 0.5).cross(n).normalize();
       b.crossVectors(n, a).addScaledVector(n, 0.5 * (acak() - 0.5)).normalize();
-      const besar = 0.62 + 0.3 * acak();
+      const besar = (0.62 + 0.3 * acak()) * (jauh ? 1.45 : 1);
       const mulai = pos.length / 3;
       for (const [u, w] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         pos.push(pusat.x + besar * (u * a.x + w * b.x), pusat.y + besar * (u * a.y + w * b.y), pusat.z + besar * (u * a.z + w * b.z));
@@ -209,6 +210,8 @@ export function buatLatar(scene: THREE.Scene, peta: PetaPermukaan) {
   // Bantalan yang jauh lebih rapat dari satu piksel hanya jadi pola berdenyut, jadi piksel demi piksel diganti balas.
   const PUDAR = "if (smoothstep(24.0, 48.0, length(vViewPosition)) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;";
   const bahan = (p: THREE.MeshStandardMaterialParameters, o: Parameters<typeof perkaya>[1]) => simpan(perkaya(new THREE.MeshStandardMaterial(p), { teduh: TEDUH, tepian: 0, ...o }));
+  // tanah, batu, beton, dan kulit kayu tidak mengilap, jadi cukup Lambert: separuh kerja GPU dan jauh lebih cepat dikompilasi
+  const kusam = (p: THREE.MeshLambertMaterialParameters, o: Parameters<typeof perkaya>[1]) => simpan(perkaya(new THREE.MeshLambertMaterial(p), { teduh: TEDUH, ...o }));
   const pasang = (geo: THREE.BufferGeometry, mat: THREE.Material, jatuh = false, induk: THREE.Object3D = scene) => {
     const m = new THREE.Mesh(simpan(geo), mat);
     m.castShadow = jatuh;
@@ -217,16 +220,28 @@ export function buatLatar(scene: THREE.Scene, peta: PetaPermukaan) {
     induk.add(m);
     return m;
   };
-  const sebar = (geo: THREE.BufferGeometry, mat: THREE.Material, letak: THREE.Matrix4[], jatuh = false, warna?: THREE.Color[]) => {
-    const im = new THREE.InstancedMesh(simpan(geo), mat, letak.length);
-    letak.forEach((m, i) => im.setMatrixAt(i, m));
-    warna?.forEach((w, i) => im.setColorAt(i, w));
-    im.castShadow = jatuh;
-    im.receiveShadow = true;
-    im.renderOrder = URUT;
-    scene.add(im);
-    simpan(im);
-    return im;
+  // kelompok: benda dengan nilai yang sama jadi satu mesh, dan mesh yang di luar pandangan tidak diproses GPU sama sekali
+  const sebar = (geo: THREE.BufferGeometry, mat: THREE.Material, letak: THREE.Matrix4[], jatuh = false, warna?: THREE.Color[], kelompok: (x: number, y: number) => number = () => 0) => {
+    simpan(geo);
+    const petak = new Map<number, number[]>();
+    letak.forEach(({ elements: e }, i) => {
+      const kunci = kelompok(e[12], e[13]);
+      if (!petak.has(kunci)) petak.set(kunci, []);
+      petak.get(kunci)!.push(i);
+    });
+    return [...petak.values()].map((isi) => {
+      const im = new THREE.InstancedMesh(geo, mat, isi.length);
+      isi.forEach((asal, i) => {
+        im.setMatrixAt(i, letak[asal]);
+        if (warna) im.setColorAt(i, warna[asal]);
+      });
+      im.computeBoundingSphere(); // selagi jumlahnya penuh; three.js menghitungnya sekali saja, padahal batu bisa sedang dikurangi
+      im.castShadow = jatuh;
+      im.receiveShadow = true;
+      im.renderOrder = URUT;
+      scene.add(im);
+      return simpan(im);
+    });
   };
   const susun = (() => {
     const [p, q, s, e] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Euler()];
@@ -235,13 +250,12 @@ export function buatLatar(scene: THREE.Scene, peta: PetaPermukaan) {
   // ---- tanah berumput; bercak kering dan tanah gundul mengikuti noda besar dari petak yang sama
   const tanah = pasang(
     new THREE.CircleGeometry(230, 72),
-    bahan(
-      { color: "#ffffff", roughness: 1 },
+    kusam(
+      { color: "#ffffff" },
       {
         peta: peta.rumput,
         ulang: 0.5,
         lekuk: 0.9,
-        kasar: 0,
         sesudahWarna: `{
   float noda = 0.6 * texture2D(petaRinci, vDunia.xy * 0.017).b + 0.4 * texture2D(petaRinci, vDunia.yx * 0.071 + 0.3).b;
   float gundul = smoothstep(0.0, 1.0, (4.4 - abs(vDunia.y)) * 0.6 + (noda - 0.66) * 5.0);
@@ -254,16 +268,7 @@ export function buatLatar(scene: THREE.Scene, peta: PetaPermukaan) {
   tanah.position.z = -0.75;
 
   // ---- badan balas: petak batu bertumpuk, ditambah batu lepas sungguhan di atasnya
-  const bahanBalas = bahan(
-    { color: "#827d76", roughness: 1 },
-    {
-      peta: peta.balas,
-      ulang: 0.95,
-      lekuk: 1.35,
-      kasar: 0.3,
-      sesudahWarna: KARAT,
-    },
-  );
+  const bahanBalas = kusam({ color: "#827d76" }, { peta: peta.balas, ulang: 0.95, lekuk: 1.35, sesudahWarna: KARAT });
   // di antara bantalan batunya sedikit lebih rendah, jadi muka bantalan terlihat
   const penampang: [number, number][] = [[-3.5, -0.8], [-1.95, -0.24], [-1.25, -0.222], [1.25, -0.222], [1.95, -0.24], [3.5, -0.8]];
   const [pos, ix]: number[][] = [[], []];
@@ -291,9 +296,9 @@ export function buatLatar(scene: THREE.Scene, peta: PetaPermukaan) {
   }
   batu.deleteAttribute("uv");
   const BATU = GPU_LEMAH ? 2000 : 11000;
-  sebar(
+  const [batuLepas] = sebar(
     batu,
-    bahan({ color: "#ffffff", roughness: 0.9, flatShading: true }, { peta: peta.beton, ulang: 4, rona: 0.6, kasar: 0.3, sesudahWarna: KARAT }),
+    kusam({ color: "#ffffff", flatShading: true }, { peta: peta.beton, ulang: 4, rona: 0.6, sesudahWarna: KARAT }),
     Array.from({ length: BATU }, () => {
       // makin rapat di dekat gerbong depan, tempat kamera paling sering mendekat
       const x = 6 + (acak() + acak() - 1) * 24;
@@ -312,8 +317,8 @@ export function buatLatar(scene: THREE.Scene, peta: PetaPermukaan) {
   geoBantalan.deleteAttribute("color");
   const n = Math.floor((X1 - X0) / JARAK_BANTALAN);
   const deret = Array.from({ length: n }, (_, i) => new THREE.Matrix4().makeTranslation(X0 + i * JARAK_BANTALAN, 0, 0));
-  sebar(geoBantalan, bahan({ color: "#b3aca1", roughness: 1 }, { peta: peta.beton, ulang: 0.9, lekuk: 1.3, sesudahWarna: PUDAR + KARAT }), deret, false);
-  sebar(penambat(), bahan({ color: "#5e4334", roughness: 0.8, metalness: 0.4, flatShading: false }, { peta: peta.karat, ulang: 3 }), deret.filter((_, i) => Math.abs(X0 + i * JARAK_BANTALAN) < 20));
+  sebar(geoBantalan, kusam({ color: "#b3aca1" }, { peta: peta.beton, ulang: 0.9, lekuk: 1.3, sesudahWarna: PUDAR + KARAT }), deret, false);
+  const [klip] = sebar(penambat(), kusam({ color: "#5e4334" }, { peta: peta.karat, ulang: 3 }), deret.filter((_, i) => Math.abs(X0 + i * JARAK_BANTALAN) < 20));
   const rel = new Rakit();
   for (const s of [-1, 1]) {
     const y = s * 0.735;
@@ -349,7 +354,7 @@ metalnessFactor = 0.9 * gosok;`,
   }
   const geoSaluran = saluran.bagian()[0].geo;
   geoSaluran.deleteAttribute("color");
-  pasang(geoSaluran, bahan({ color: "#918b80", roughness: 1 }, { peta: peta.beton, ulang: 0.8, lekuk: 1.5 }), true);
+  pasang(geoSaluran, kusam({ color: "#918b80" }, { peta: peta.beton, ulang: 0.8, lekuk: 1.5 }), true);
 
   // ---- tiang listrik dan kawatnya; hanya untuk kereta berpantograf
   const listrik = new THREE.Group();
@@ -400,25 +405,31 @@ metalnessFactor = 0.9 * gosok;`,
     }),
     false,
     Array.from({ length: RUMPUT }, () => new THREE.Color("#7f9a3c").lerp(new THREE.Color("#b9a45c"), acak() ** 2).multiplyScalar(0.55 + 0.4 * acak())),
+    (x) => Math.floor(x / 24),
   );
 
   // ---- pepohonan
-  const kulit = bahan({ color: "#8a7560", roughness: 1 }, { peta: peta.kayu, ulang: 1.1, lekuk: 1.2 });
-  const bahanDaun = (map: THREE.Texture) => simpan(perkayaDaun(new THREE.MeshLambertMaterial({ map: simpan(map), alphaTest: 0.35, side: THREE.DoubleSide })));
-  const daun = bahanDaun(teksturDaun());
+  const kulit = kusam({ color: "#8a7560" }, { peta: peta.kayu, ulang: 1.1, lekuk: 1.2 });
+  const bahanDaun = (map: THREE.Texture, tajuk?: number) => simpan(perkayaDaun(new THREE.MeshLambertMaterial({ map: simpan(map), alphaTest: 0.35, side: THREE.DoubleSide }), tajuk));
+  const daun = bahanDaun(teksturDaun(), 4.6);
   const pelepah = bahanDaun(teksturPelepah());
-  for (const [{ batang, daun: geoDaun }, mat, banyak, besar] of [
-    [rindang(3), daun, 30, 1],
-    [rindang(17), daun, 30, 1.15],
-    [kelapa(), pelepah, 20, 1],
+  for (const [bentuk, mat, banyak, besar] of [
+    [(jauh: boolean) => rindang(3, jauh), daun, 30, 1],
+    [(jauh: boolean) => rindang(17, jauh), daun, 30, 1.15],
+    [kelapa, pelepah, 20, 1],
   ] as const) {
     const letak = Array.from({ length: banyak }, () => {
       const y = acak() < 0.7 ? 13 + 62 * acak() : -36 - 60 * acak();
       const s = besar * (0.75 + 0.7 * acak());
       return susun(-115 + acak() * 205, y, -0.8, 0, 0, acak() * 6.28, s, s, s * (0.9 + 0.25 * acak()));
     }).sort((a, b) => Math.abs(a.elements[13]) - Math.abs(b.elements[13])); // yang dekat menutupi yang jauh
-    sebar(batang, kulit, letak, true);
-    sebar(geoDaun, mat, letak, true, letak.map(() => new THREE.Color(0.8 + 0.4 * acak(), 0.9 + 0.2 * acak(), 0.75 + 0.2 * acak())));
+    // kamera selalu di sekitar kereta, jadi jauh-dekatnya pohon cukup ditentukan sekali dari jaraknya ke rel
+    const batas = letak.findIndex((m) => Math.abs(m.elements[13]) > 34);
+    for (const [jauh, milik] of [[false, letak.slice(0, batas)], [true, letak.slice(batas)]] as const) {
+      const { batang, daun: geoDaun } = bentuk(jauh);
+      sebar(batang, kulit, milik, true, undefined, (_, y) => Math.sign(y));
+      sebar(geoDaun, mat, milik, true, milik.map(() => new THREE.Color(0.8 + 0.4 * acak(), 0.9 + 0.2 * acak(), 0.75 + 0.2 * acak())), (_, y) => Math.sign(y));
+    }
   }
 
   // ---- langit: gradasi menurut jam, matahari, awan yang berarak pelan, dan perbukitan berkabut di cakrawala
@@ -428,31 +439,18 @@ metalnessFactor = 0.9 * gosok;`,
       new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
-        uniforms: { atas: { value: new THREE.Color() }, ufuk: { value: new THREE.Color() }, arahSinar: { value: new THREE.Vector3() }, siang: { value: 1 }, detik: DETIK },
+        uniforms: { atas: { value: new THREE.Color() }, ufuk: { value: new THREE.Color() }, arahSinar: { value: new THREE.Vector3() }, siang: { value: 1 }, detik: DETIK, petaAwan: { value: peta.awan } },
         vertexShader: "varying vec3 arah;\nvoid main() {\n  arah = position;\n  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n}",
         fragmentShader: `uniform vec3 atas;
 uniform vec3 ufuk;
 uniform vec3 arahSinar;
 uniform float siang;
 uniform float detik;
+uniform sampler2D petaAwan;
 varying vec3 arah;
 float acak(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float derau(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(acak(i), acak(i + vec2(1.0, 0.0)), f.x), mix(acak(i + vec2(0.0, 1.0)), acak(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-float gumpal(vec2 p) {
-  float n = 0.0;
-  float a = 0.5;
-  for (int i = 0; i < 5; i++) {
-    n += a * derau(p);
-    p = mat2(0.8, -0.6, 0.6, 0.8) * p * 2.03 + 17.0;
-    a *= 0.5;
-  }
-  return n;
-}
+// dua bacaan pola yang diputar dan beda ukuran, supaya petaknya tidak terlihat berulang
+float gumpal(vec2 p) { return 0.85 * textureLod(petaAwan, p * 0.125, 0.0).b + 0.52 * textureLod(petaAwan, mat2(0.8, -0.6, 0.6, 0.8) * p * 0.29, 0.0).a - 0.18; }
 void main() {
   vec3 d = normalize(arah);
   float tinggi = max(d.z, 0.0);
@@ -486,5 +484,11 @@ void main() {
   );
   langit.renderOrder = URUT + 1;
   scene.add(langit);
-  return { listrik, langit, buang: () => buang.forEach((x) => x.dispose()) };
+  // Batu lepas dan penambat rel hanya terbaca dari dekat. Batunya berkurang satu-satu menurut jarak kamera ke rel (m), jadi
+  // hilangnya tidak terlihat.
+  const aturRinci = (jarak: number) => {
+    batuLepas.count = Math.round(BATU * THREE.MathUtils.clamp((15 - jarak) / 8, 0, 1));
+    klip.visible = jarak < 13;
+  };
+  return { aturRinci, listrik, langit, buang: () => buang.forEach((x) => x.dispose()) };
 }

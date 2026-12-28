@@ -310,7 +310,7 @@ function halus(r: Rakit, p: Profil, kabin: boolean, dekat: boolean) {
     for (const c of [-(XE - 3.1), XE - 3.1]) {
       for (const dx of [-1.05, 1.05]) {
         // pegas ulir; dari jauh cukup empat cincin
-        if (dekat) r.pipa(["cat", "#b98f2e"], Array.from({ length: 49 }, (_, k): V3 => [c + dx + 0.085 * Math.cos((k * Math.PI) / 6), s * 1.04 + 0.085 * Math.sin((k * Math.PI) / 6), 0.57 + k * 0.0052]), 0.016, 7, 96);
+        if (dekat) r.pipa(["cat", "#b98f2e"], Array.from({ length: 49 }, (_, k): V3 => [c + dx + 0.085 * Math.cos((k * Math.PI) / 6), s * 1.04 + 0.085 * Math.sin((k * Math.PI) / 6), 0.57 + k * 0.0052]), 0.016, 5, 64);
         else for (let k = 0; k < 4; k++) r.silinder(["baja", "#b98f2e"], 0.1, 0.03, c + dx, s * 1.04, 0.6 + k * 0.06, "z");
         r.silinder(TERANG, 0.08, 0.06, c + dx, s * 1.15, 0.43);
         r.silinder(["baja", "#a9aeb4"], 0.46, 0.025, c + dx, s * 0.67, 0.46); // flens roda

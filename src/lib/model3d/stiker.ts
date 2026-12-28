@@ -203,14 +203,17 @@ function kuas(p: Profil, g: Kanvas, n: Kanvas, ekor: boolean, t?: Kanvas, o?: Ka
 export type Kuas = ReturnType<typeof kuas>;
 
 const cache = new Map<string, THREE.MeshPhysicalMaterial>();
-// Penampil model melepas tekstur besarnya saat berganti tipe atau ditutup.
-export function buangBahan(skala: number) {
+// Penampil model melepas tekstur besarnya saat berganti tipe atau ditutup. Bahannya dikembalikan untuk dibuang belakangan:
+// selama masih ada yang memegang, shadernya dipakai ulang oleh tipe berikutnya tanpa dikompilasi lagi.
+export function lepasBahan(skala: number) {
+  const bekas: THREE.Material[] = [];
   for (const [kunci, m] of cache) {
     if (!kunci.endsWith(`|${skala}`)) continue;
     for (const t of new Set([m.map, m.emissiveMap, m.normalMap, m.roughnessMap])) t?.dispose();
-    m.dispose();
+    bekas.push(m);
     cache.delete(kunci);
   }
+  return bekas;
 }
 // Penampil model memasang shadernya sendiri lewat olah.
 export type Olah = (m: THREE.MeshPhysicalMaterial) => void;

@@ -43,11 +43,11 @@ export function kabinMasinis(p: Profil) {
   for (const [a, b] of [[-yd, ym - 0.36], [ym + 0.36, yd]]) if (b - a > 0.05) r.bulat(MEJA, xd + 0.1, xg, a, b, zl, zw - 0.02, 0.015);
   r.kotak(GELAP, xd + 0.5, xg, ym - 0.37, ym + 0.37, zl, zw - 0.02);
   r.bulat(["pipa", "#6d7378"], xd + 0.3, xd + 0.48, ym - 0.16, ym + 0.16, zl + 0.05, zl + 0.085, 0.01); // pijakan kaki
-  r.bulat(["licin", "#565d63"], xd, xg, -yd, yd, zw - 0.035, zw, 0.014, 2);
+  r.bulat(["licin", "#565d63"], xd, xg, -yd, yd, zw - 0.035, zw, 0.014);
   const [xi, xa] = [xd + 0.34, xd + 0.52];
   // prisma melintang: penampangnya (-x, z), lalu diputar supaya memanjang di sumbu y
   r.prisma(MEJA, -yd, yd, [[-xg, zw - 0.005], [-xi, zw - 0.005], [-xa, zh], [-xg, zh]], new THREE.Matrix4().makeRotationZ(Math.PI / 2));
-  r.bulat(LICIN, xa - 0.035, xg, -yd, yd, zh - 0.004, zh + 0.018, 0.009, 2);
+  r.bulat(LICIN, xa - 0.035, xg, -yd, yd, zh - 0.004, zh + 0.018, 0.009);
   // sistem sumbu di bidang instrumen: ke kanan masinis, naik menurut lereng, keluar dari panel
   const naik = new THREE.Vector3(xa - xi, 0, zh - zw).normalize();
   const kanan = new THREE.Vector3(0, -1, 0);
@@ -55,7 +55,7 @@ export function kabinMasinis(p: Profil) {
   const tinggi = Math.hypot(xa - xi, zh - zw);
   const di = (y: number, t: number, k: number): V3 => [xi + naik.x * t + keluar.x * k, y, zw + naik.z * t + keluar.z * k];
   const kotakPanel = (w: Cat, y: number, t: number, l: number, h: number, tebal: number, jari: number) =>
-    r.bulat(w, -l / 2, l / 2, -h / 2, h / 2, 0, tebal, jari, 1, new THREE.Matrix4().makeBasis(kanan, naik, keluar).setPosition(...di(y, t, 0)));
+    r.bulat(w, -l / 2, l / 2, -h / 2, h / 2, 0, tebal, jari, false, new THREE.Matrix4().makeBasis(kanan, naik, keluar).setPosition(...di(y, t, 0)));
   const h = Math.min(0.2, tinggi - 0.05);
   const t = tinggi / 2;
   for (const [y, l, uv, jenis] of [[ym + 0.36, 0.3, UV.tims, "layar"], [ym + 0.09, 0.19, UV.laju, "gambar"], [ym - 0.11, 0.19, UV.tekanan, "gambar"], [ym - 0.38, 0.3, UV.kamera, "layar"]] as const) {
@@ -83,29 +83,29 @@ export function kabinMasinis(p: Profil) {
       r.silinder(["licin", TOMBOL[(i * 3 + k * 5) % TOMBOL.length]], 0.0105, 0.016, x, y, zw + 0.009, "z");
     }
   for (const [y, w] of [[ym + 0.3, "#c4262b"], [ym - 0.3, "#e4e4de"]] as const) {
-    r.bulat(LICIN, xd + 0.07, xd + 0.29, y - 0.055, y + 0.055, zw, zw + 0.045, 0.014, 2);
+    r.bulat(LICIN, xd + 0.07, xd + 0.29, y - 0.055, y + 0.055, zw, zw + 0.045, 0.014);
     r.kotak(GELAP, xd + 0.09, xd + 0.27, y - 0.008, y + 0.008, zw + 0.044, zw + 0.0465);
     r.pipa(BAJA, [[xd + 0.17, y, zw + 0.04], [xd + 0.155, y, zw + 0.13]], 0.009, 10);
     r.silinder(["licin", w], 0.017, 0.1, xd + 0.153, y, zw + 0.14, "y");
   }
   const yr = Math.max(-yd + 0.16, ym - 0.78);
   r.bulat(LICIN, xd + 0.08, xd + 0.28, yr - 0.05, yr + 0.05, zw, zw + 0.03, 0.01);
-  r.bulat(GELAP, xd + 0.07, xd + 0.29, yr - 0.024, yr + 0.024, zw + 0.036, zw + 0.062, 0.011, 2);
-  for (const x of [xd + 0.095, xd + 0.265]) r.bulat(GELAP, x - 0.03, x + 0.03, yr - 0.028, yr + 0.028, zw + 0.026, zw + 0.056, 0.012, 2);
+  r.bulat(GELAP, xd + 0.07, xd + 0.29, yr - 0.024, yr + 0.024, zw + 0.036, zw + 0.062, 0.011);
+  for (const x of [xd + 0.095, xd + 0.265]) r.bulat(GELAP, x - 0.03, x + 0.03, yr - 0.028, yr + 0.028, zw + 0.026, zw + 0.056, 0.012);
   // kabel telepon berulir
   const ulir = Array.from({ length: 90 }, (_, i): V3 => {
     const u = i / 89;
     const a = i * 1.1;
     return [xd + 0.16 - 0.07 * Math.sin(Math.PI * u) + 0.01 * Math.cos(a), yr + 0.06 + 0.17 * u, zw + 0.014 + 0.01 * Math.sin(a)];
   });
-  r.pipa(GELAP, ulir, 0.0035, 5, 260);
+  r.pipa(GELAP, ulir, 0.0035, 4, 150);
 
   // papan jadwal dinas di meja
   const letakPapan = new THREE.Matrix4().makeRotationZ(0.16).setPosition(xd + 0.17, ym - 0.52, zw);
-  r.bulat(["licin", "#3a2f27"], -0.12, 0.12, -0.085, 0.085, 0, 0.006, 0.002, 1, letakPapan);
-  r.bulat(["panel", "#efece2"], -0.11, 0.1, -0.075, 0.075, 0.006, 0.0075, 0.0006, 1, letakPapan);
-  for (let i = 0; i < 9; i++) r.bulat(["panel", "#8d8f90"], 0.075 - i * 0.02, 0.079 - i * 0.02, i % 3 ? -0.02 : -0.065, 0.065, 0.0075, 0.0079, 0.0001, 1, letakPapan);
-  r.bulat(BAJA, 0.085, 0.112, -0.03, 0.03, 0.006, 0.014, 0.003, 1, letakPapan);
+  r.bulat(["licin", "#3a2f27"], -0.12, 0.12, -0.085, 0.085, 0, 0.006, 0.002, false, letakPapan);
+  r.bulat(["panel", "#efece2"], -0.11, 0.1, -0.075, 0.075, 0.006, 0.0075, 0.0006, false, letakPapan);
+  for (let i = 0; i < 9; i++) r.bulat(["panel", "#8d8f90"], 0.075 - i * 0.02, 0.079 - i * 0.02, i % 3 ? -0.02 : -0.065, 0.065, 0.0075, 0.0079, 0.0001, false, letakPapan);
+  r.bulat(BAJA, 0.085, 0.112, -0.03, 0.03, 0.006, 0.014, 0.003, false, letakPapan);
 
   // ---- kursi masinis
   const xs = xd - 0.3;
@@ -113,14 +113,14 @@ export function kabinMasinis(p: Profil) {
   r.silinder(["pipa", "#5a6066"], 0.17, 0.025, xs, ym, zl + 0.013, "z", 0.15);
   r.silinder(["pipa", "#777d83"], 0.045, 0.38, xs, ym, zl + 0.2, "z");
   r.bulat(GELAP, xs - 0.15, xs + 0.15, ym - 0.15, ym + 0.15, zl + 0.36, zl + 0.42, 0.02);
-  r.bulat(KULIT, xs - 0.24, xs + 0.24, ym - 0.25, ym + 0.25, zl + 0.41, zl + 0.53, 0.05, 3);
+  r.bulat(KULIT, xs - 0.24, xs + 0.24, ym - 0.25, ym + 0.25, zl + 0.41, zl + 0.53, 0.05, true);
   const sandaran = (w: Cat, l: number, d: number, z: number, x: number, t: number, jari: number) =>
-    r.bulat(w, -l / 2, l / 2, -d / 2, d / 2, -t / 2, t / 2, jari, 3, new THREE.Matrix4().makeRotationY(-0.17).setPosition(xs + x, ym, zl + z));
+    r.bulat(w, -l / 2, l / 2, -d / 2, d / 2, -t / 2, t / 2, jari, jari > 0.03, new THREE.Matrix4().makeRotationY(-0.17).setPosition(xs + x, ym, zl + z));
   sandaran(KULIT, 0.11, 0.48, 0.83, -0.25, 0.6, 0.05);
   sandaran(LICIN, 0.03, 0.44, 0.82, -0.31, 0.56, 0.014);
   sandaran(KULIT, 0.09, 0.3, 1.23, -0.32, 0.17, 0.042);
   for (const s of [-1, 1]) {
-    r.bulat(LICIN, xs - 0.2, xs + 0.13, ym + s * 0.29 - 0.03, ym + s * 0.29 + 0.03, zl + 0.7, zl + 0.735, 0.015, 2);
+    r.bulat(LICIN, xs - 0.2, xs + 0.13, ym + s * 0.29 - 0.03, ym + s * 0.29 + 0.03, zl + 0.7, zl + 0.735, 0.015);
     r.batang(GELAP, [xs - 0.12, ym + s * 0.29, zl + 0.71], [xs - 0.16, ym + s * 0.27, zl + 0.5], 0.03);
   }
 

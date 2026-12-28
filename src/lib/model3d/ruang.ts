@@ -86,7 +86,7 @@ function lantai(r: Rakit, p: Profil, { yw, zl, xa, xb }: Ukuran) {
       // jalur kuning bergerigi dan ambang baja di depan pintu
       const [k0, k1] = apit(s, yw - 0.13, yw - 0.02);
       r.kotak(["alas", "#d8a21c"], a + 0.06, b - 0.06, k0, k1, zl, zl + 0.004);
-      if (r.bundar >= 1) for (let x = a + 0.1; x < b - 0.08; x += 0.05) r.kotak(["alas", "#b98612"], x, x + 0.02, k0 + 0.012, k1 - 0.012, zl + 0.004, zl + 0.007);
+      if (r.bundar >= 1) for (let x = a + 0.1; x < b - 0.08; x += 0.05) r.lembar(["alas", "#b98612"], [x, k0 + 0.012, zl + 0.006], [0.02, 0, 0], [0, k1 - k0 - 0.024, 0]);
       r.kotak(NIRKARAT, a + 0.05, b - 0.05, ...apit(s, yw - 0.02, p.lebar / 2), zl - 0.03, zl + 0.004);
     }
   }
@@ -212,7 +212,8 @@ function plafon(r: Rakit, p: Profil, { yw, zp, zc, xa, xb }: Ukuran) {
     r.kotak(PLAFON, xa, xb, ...apit(s, 0.148, 0.156), zp - 0.055, zp - 0.02);
     datar(GELAP, 0.156, 0.225, zp - 0.02);
     if (r.bundar < 1) continue;
-    for (let x = xa + 0.1; x < xb; x += 0.1) r.kotak(BAWAH, x, x + 0.006, ...apit(s, 0.156, 0.225), zp - 0.05, zp - 0.026);
+    const [y0, y1] = apit(s, 0.156, 0.225);
+    for (let x = xa + 0.1; x < xb; x += 0.1) r.lembar(BAWAH, [x, y1, zp - 0.05], [0.006, 0, 0], [0, y0 - y1, 0]);
     // pengeras suara dan detektor asap
     for (let x = xa + 1.6; x < xb - 1; x += 4.7) {
       r.silinder(BAWAH, 0.085, 0.012, x, s * 0.36, zp - 0.004, "z");
@@ -274,7 +275,7 @@ function bangku(r: Rakit, p: Profil, { yw, zl }: Ukuran, s: Sisi, x0: number, x1
   } else {
     // kotak pemanas dan peralatan di kolong bangku, berkisi
     r.kotak(["pipa", "#a3a8ac"], x0 + 0.01, x1 - 0.01, ...apit(s, yw - 0.36, yw), zl + 0.02, zl + 0.335);
-    if (r.bundar >= 1) for (let i = 0; i < orang; i++) for (let k = 0; k < 5; k++) r.kotak(GELAP, x0 + (i + 0.14) * l, x0 + (i + 0.86) * l, ...apit(s, yw - 0.3625, yw - 0.3), zl + 0.09 + k * 0.036, zl + 0.103 + k * 0.036);
+    if (r.bundar >= 1) for (let i = 0; i < orang; i++) for (let k = 0; k < 5; k++) tegak(r, GELAP, s, x0 + (i + 0.14) * l, x0 + (i + 0.86) * l, yw - 0.3625, zl + 0.09 + k * 0.036, zl + 0.103 + k * 0.036);
     r.bulat(["pipa", "#b4b9bd"], x0, x1, ...apit(s, yw - 0.44, yw - 0.3), zl + 0.315, zl + 0.34, 0.008);
   }
 }
@@ -298,8 +299,8 @@ function sekat(r: Rakit, p: Profil, { yw, zl, zp }: Ukuran, s: Sisi, x: number, 
 // Batang memanjang di atas tepi bangku dengan gantungan tangan.
 function gantungan(r: Rakit, p: Profil, { zp, xa, xb }: Ukuran, yb: number, zb: number) {
   const cincin = p.pegangan3
-    ? new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.012], [0.02, 0], [0.056, -0.078], [0.05, -0.1], [0, -0.104], [-0.05, -0.1], [-0.056, -0.078], [-0.02, 0]].map(([x, z]) => new THREE.Vector3(x, 0, z)), true, "centripetal"), r.bundar < 1 ? 9 : 20, 0.0075, r.bundar < 1 ? 3 : 5, true)
-    : new THREE.TorusGeometry(0.052, 0.0075, r.bundar < 1 ? 3 : 5, r.bundar < 1 ? 8 : 16).rotateX(Math.PI / 2).translate(0, 0, -0.05);
+    ? new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.012], [0.02, 0], [0.056, -0.078], [0.05, -0.1], [0, -0.104], [-0.05, -0.1], [-0.056, -0.078], [-0.02, 0]].map(([x, z]) => new THREE.Vector3(x, 0, z)), true, "centripetal"), r.bundar < 1 ? 9 : 18, 0.0075, r.bundar < 1 ? 3 : 4, true)
+    : new THREE.TorusGeometry(0.052, 0.0075, r.bundar < 1 ? 3 : 4, r.bundar < 1 ? 8 : 15).rotateX(Math.PI / 2).translate(0, 0, -0.05);
   const TALI: Cat = ["panel", p.modern ? "#3c4146" : "#c9c4b4"];
   const PEGANGAN: Cat = ["licin", p.modern === "kain" ? "#e8b32c" : "#f0eee6"];
   const m = new THREE.Matrix4();
@@ -371,7 +372,7 @@ function kursiLintang(r: Rakit, p: Profil, u: Ukuran, s: Sisi, x0: number, x1: n
   for (let i = 0; i < n; i++) {
     const x = mulai + i * JARAK;
     const miring = (w: Cat, l: number, d: number, t: number, jari: number, dx: number, y: number, dz: number, sudut = -0.2) =>
-      r.bulat(w, -l / 2, l / 2, -d / 2, d / 2, -t / 2, t / 2, jari, 2, new THREE.Matrix4().makeRotationY(sudut).setPosition(x + dx, s * y, zl + dz));
+      r.bulat(w, -l / 2, l / 2, -d / 2, d / 2, -t / 2, t / 2, jari, jari > 0.03, new THREE.Matrix4().makeRotationY(sudut).setPosition(x + dx, s * y, zl + dz));
     r.bulat(["pipa", "#8e9499"], x - 0.02, x + 0.36, ...apit(s, 0.5, yw - 0.14), zl + 0.02, zl + 0.28, 0.02);
     for (const k of [0, 1]) {
       const y = 0.36 + 0.235 + k * 0.475;

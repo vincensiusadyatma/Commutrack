@@ -1,24 +1,25 @@
 import * as THREE from "three";
-import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
 import { JARAK_GERBONG } from "@/lib/gerbong";
 import { GPU_LEMAH } from "@/lib/peta/mutu";
 import { SERAGAM } from "./bahanPamer";
+import { buatLulusan, type Lulusan } from "./lulusan";
 import { DETIK } from "./properti";
 import { XE } from "./rakit";
 
 // Pascaproses penampil model: oklusi ambien layar dan cahaya volumetrik (resolusi rendah), pendar bertingkat dari bagian
 // yang menyala, lalu tone mapping ACES dan gradasi warna di lulusan akhir.
-const LAYAR = "varying vec2 vUv;\nvoid main() {\n  vUv = uv;\n  gl_Position = vec4(position.xy, 0.0, 1.0);\n}";
-const lulusan = (uniforms: Record<string, THREE.IUniform>, fragmentShader: string, tambah = false) =>
-  new THREE.ShaderMaterial({ uniforms, vertexShader: LAYAR, fragmentShader: `varying vec2 vUv;\n${fragmentShader}`, depthTest: false, depthWrite: false, blending: tambah ? THREE.AdditiveBlending : THREE.NoBlending });
 const f = (v: number) => v.toFixed(3);
-const TINGKAT = 6; // pendar: ¼ resolusi, lalu dibelah dua terus
+const TINGKAT = 6; // pendar: tiap tingkat separuh dari sebelumnya
+const PIKSEL_PENDAR = 57_600; // tingkat pertamanya tetap sebesar ini, supaya lebar pendarnya sama di resolusi apa pun
 const BAGI_UDARA = GPU_LEMAH ? 3 : 2; // oklusi dan cahaya volumetrik dihitung sekian kali lebih kasar
+const BLOK_BAYANG = 256; // ukuran ringkasan peta bayangan; harus membagi habis ukuran petanya
+const LAPIS_SINAR = 2;
 
 export function buatPasca(renderer: THREE.WebGLRenderer, kamera: THREE.PerspectiveCamera, matahari: THREE.DirectionalLight) {
+  const { lulusan, jalankan: lulus, susun, buang } = buatLulusan(renderer);
   const sasaran = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: GPU_LEMAH ? 0 : 4, depthTexture: new THREE.DepthTexture(1, 1) });
-  const [udara, rata] = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
+  const [udara, rata] = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }));
   const pendar = Array.from({ length: TINGKAT }, () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }));
   const ukuranUdara = new THREE.Vector2();
 
@@ -49,8 +50,8 @@ uniform float jari;
 uniform float detik;
 uniform float malam;
 uniform vec4 badan;
-const int LANGKAH = ${GPU_LEMAH ? 11 : 32};
-const int HALANG = ${GPU_LEMAH ? 8 : 16};
+const int LANGKAH = ${GPU_LEMAH ? 8 : 32};
+const int HALANG = ${GPU_LEMAH ? 7 : 16};
 // titik di ruang kamera dari kedalaman layar, tanpa perkalian matriks penuh
 vec3 titik(vec2 uv) {
   float z = proyeksi[3][2] / (textureLod(tDalam, uv, 0.0).x * 2.0 - 1.0 + proyeksi[2][2]);
@@ -209,17 +210,22 @@ uniform vec3 warnaSinar;
 uniform float malam;
 #include <tonemapping_pars_fragment>
 void main() {
-  // perbesar dari resolusi rendah: empat tetangga terdekat, yang sejarak dengan piksel ini lebih berbobot
+  // Perbesar dari resolusi rendah. Di permukaan yang menerus cukup satu bacaan halus; di tepi benda empat tetangganya
+  // ditimbang, dan yang sejarak dengan piksel ini lebih berbobot.
   float z = proyeksi[3][2] / (textureLod(tDalam, vUv, 0.0).x * 2.0 - 1.0 + proyeksi[2][2]);
-  vec2 q = vUv * ukuran - 0.5;
-  vec2 f = fract(q);
-  vec4 t = vec4(0.0);
-  for (int i = 0; i < 4; i++) {
-    ivec2 k = ivec2(i & 1, i >> 1);
-    vec4 s = texelFetch(tUdara, clamp(ivec2(floor(q)) + k, ivec2(0), ivec2(ukuran) - 1), 0);
-    t += vec4(s.rgb, 1.0) * (0.05 + (k.x == 0 ? 1.0 - f.x : f.x) * (k.y == 0 ? 1.0 - f.y : f.y)) / (0.01 + abs(s.a - z) / z);
+  vec4 halus = textureLod(tUdara, vUv, 0.0);
+  vec3 u = halus.rgb;
+  if (abs(halus.a - z) > 0.02 * z) {
+    vec2 q = vUv * ukuran - 0.5;
+    vec2 f = fract(q);
+    vec4 t = vec4(0.0);
+    for (int i = 0; i < 4; i++) {
+      ivec2 k = ivec2(i & 1, i >> 1);
+      vec4 s = texelFetch(tUdara, clamp(ivec2(floor(q)) + k, ivec2(0), ivec2(ukuran) - 1), 0);
+      t += vec4(s.rgb, 1.0) * (0.05 + (k.x == 0 ? 1.0 - f.x : f.x) * (k.y == 0 ? 1.0 - f.y : f.y)) / (0.01 + abs(s.a - z) / z);
+    }
+    u = t.rgb / t.a;
   }
-  vec3 u = t.rgb / t.a;
   vec3 w = texture2D(tWarna, vUv).rgb;
   // permukaan yang menyala sendiri tidak ikut diteduhkan
   w *= mix(u.r, 1.0, smoothstep(1.1, 2.6, max(w.r, max(w.g, w.b))));
@@ -234,47 +240,97 @@ void main() {
   c *= mix(mix(vec3(0.97, 0.995, 1.04), vec3(0.93, 0.98, 1.09), malam), vec3(1.02, 1.005, 0.975), smoothstep(0.05, 0.75, terang));
   vec2 e = vUv - 0.5;
   c *= 1.0 - 0.42 * dot(e, e);
-  gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0, 1.0);
+  // kecerahannya dititipkan di alfa untuk penghalus tepi
+  gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0, dot(c, vec3(0.3, 0.59, 0.11)));
 }`,
   );
+  // Ringkasan peta bayangan untuk bayangLembut: kedalaman terkecil dan terbesar tiap blok, lalu dilebarkan satu blok ke
+  // semua arah supaya jangkauan sampelnya (14 cm) selalu tercakup. Dihitung hanya saat peta bayangannya berubah.
+  const type = renderer.extensions.has("EXT_color_buffer_float") ? THREE.FloatType : THREE.HalfFloatType;
+  const LONGGAR = type === THREE.FloatType ? "0.0" : "0.0005"; // pembulatan setengah presisi tidak boleh menyempitkan batasnya
+  const [blok, batas] = [0, 1].map(() => new THREE.WebGLRenderTarget(BLOK_BAYANG, BLOK_BAYANG, { type, format: THREE.RGFormat, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
+  SERAGAM.batasBayang.value = batas.texture;
+  const ringkas = (n: number, dari: string) =>
+    lulusan(
+      { t: { value: null } },
+      `uniform highp sampler2D t;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  const int n = ${n};
+  vec2 b = vec2(1.0, 0.0);
+  for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
+    vec2 d = ${dari};
+    b = vec2(min(b.x, d.x), max(b.y, d.y));
+  }
+  gl_FragColor = vec4(b.x - ${LONGGAR}, b.y + ${LONGGAR}, 0.0, 1.0);
+}`,
+    );
+  const bahanBlok = ringkas(matahari.shadow.mapSize.x / BLOK_BAYANG, "texelFetch(t, p * n + ivec2(x, y), 0).rr");
+  const bahanLebar = ringkas(3, `texelFetch(t, clamp(p + ivec2(x, y) - 1, ivec2(0), ivec2(${BLOK_BAYANG - 1})), 0).rg`);
+  bahanLebar.material.uniforms.t.value = blok.texture;
+  // kamera yang hanya melihat mataharinya: merender lewat kamera ini cuma memperbarui peta bayangan
+  const hanyaBayangan = new THREE.Camera();
+  hanyaBayangan.layers.set(LAPIS_SINAR);
+  matahari.layers.enable(LAPIS_SINAR);
+
   // Tepi dihaluskan sesudah tone mapping (FXAA): jauh lebih murah dari sampel ganda, dan tepi daun ikut halus.
   const jadi = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
-  const bahanTepi = new THREE.ShaderMaterial({ ...FXAAShader, uniforms: { tDiffuse: { value: jadi.texture }, resolution: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false });
-  const layar = new FullScreenQuad();
-  const lulus = (mat: THREE.ShaderMaterial, ke: THREE.WebGLRenderTarget | null) => {
-    layar.material = mat;
-    renderer.setRenderTarget(ke);
-    layar.render(renderer);
-  };
+  // FXAA bawaan three.js membaca sembilan titik di setiap piksel; empat pojoknya baru perlu bila pikselnya memang di tepi.
+  // Ambangnya dinaikkan supaya tekstur yang ramai tidak ikut dihaluskan.
+  const POJOK = /l\.ne = [\s\S]*?l\.sw = .*?;/;
+  const bahanTepi = lulusan(
+    { tDiffuse: { value: jadi.texture }, resolution: { value: new THREE.Vector2() } },
+    FXAAShader.fragmentShader
+      .replace("varying vec2 vUv;", "")
+      .replace(POJOK, "")
+      .replace("float pixelBlend =", `${FXAAShader.fragmentShader.match(POJOK)?.[0].replaceAll("l.", "luminance.") ?? ""}\nfloat pixelBlend =`)
+      .replace("dot( Sample( tex2D, uv ).rgb, vec3( 0.3, 0.59, 0.11 ) )", "Sample( tex2D, uv ).a")
+      .replace("_ContrastThreshold = 0.0312", "_ContrastThreshold = 0.05")
+      .replace("_RelativeThreshold = 0.063", "_RelativeThreshold = 0.125")
+      .replace("EDGE_STEP_COUNT 6", `EDGE_STEP_COUNT ${GPU_LEMAH ? 4 : 6}`)
+      .replace("1.0, 1.5, 2.0, 2.0, 2.0, 4.0", GPU_LEMAH ? "1.0, 1.5, 2.0, 4.0" : "1.0, 1.5, 2.0, 2.0, 2.0, 4.0"),
+  );
 
   return {
     sasaran,
+    // minta driver mengompilasi semua shadernya di latar belakang
+    susun: () => susun(udara, bahanTepi),
     aturUkuran(l: number, t: number) {
       sasaran.setSize(l, t);
       ukuranUdara.set(Math.ceil(l / BAGI_UDARA), Math.ceil(t / BAGI_UDARA));
       udara.setSize(ukuranUdara.x, ukuranUdara.y);
       rata.setSize(ukuranUdara.x, ukuranUdara.y);
-      pendar.forEach((p, i) => p.setSize(Math.max(1, l >> (i + 2)), Math.max(1, t >> (i + 2))));
-      bahanTerang.uniforms.piksel.value.set(1 / l, 1 / t);
+      const skala = Math.sqrt(PIKSEL_PENDAR / (l * t));
+      pendar.forEach((p, i) => p.setSize(Math.max(1, (l * skala) >> i), Math.max(1, (t * skala) >> i)));
+      bahanTerang.material.uniforms.piksel.value.set(0.25 / pendar[0].width, 0.25 / pendar[0].height);
       jadi.setSize(l, t);
-      bahanTepi.uniforms.resolution.value.set(1 / l, 1 / t);
+      bahanTepi.material.uniforms.resolution.value.set(1 / l, 1 / t);
+    },
+    // Gambar ulang peta bayangan beserta ringkasannya; dipanggil saat kereta berganti atau pintunya bergerak.
+    bayangan(scene: THREE.Scene) {
+      renderer.shadowMap.needsUpdate = true;
+      renderer.setRenderTarget(blok);
+      renderer.render(scene, hanyaBayangan);
+      bahanBlok.material.uniforms.t.value = matahari.shadow.map!.depthTexture;
+      lulus(bahanBlok, blok);
+      lulus(bahanLebar, batas);
     },
     // dalam: 0 di luar, 1 di dalam gerbong; paparan: seterang apa gambarnya sebelum tone mapping ACES
     gambar(scene: THREE.Scene, dalam: number, malam: number, paparan: number) {
       renderer.setRenderTarget(sasaran);
       renderer.render(scene, kamera);
 
-      const u = bahanUdara.uniforms;
+      const u = bahanUdara.material.uniforms;
       u.tBayang.value = matahari.shadow.map?.depthTexture;
       u.arahSinar.value.copy(matahari.position).sub(matahari.target.position).normalize();
       u.jari.value = 1.1 - 0.5 * dalam;
       lulus(bahanUdara, udara);
       lulus(bahanRata, rata);
 
-      bahanTerang.uniforms.ambang.value = 1.5 - 0.5 * malam;
+      bahanTerang.material.uniforms.ambang.value = 1.5 - 0.5 * malam;
       lulus(bahanTerang, pendar[0]);
       renderer.autoClear = false;
-      const saring = (mat: THREE.ShaderMaterial, dari: THREE.WebGLRenderTarget, ke: THREE.WebGLRenderTarget) => {
+      const saring = (mat: Lulusan, dari: THREE.WebGLRenderTarget, ke: THREE.WebGLRenderTarget) => {
         UKUR.tWarna.value = dari.texture;
         UKUR.piksel.value.set(1 / dari.width, 1 / dari.height);
         lulus(mat, ke);
@@ -283,13 +339,14 @@ void main() {
       for (let i = TINGKAT - 1; i > 0; i--) saring(bahanNaik, pendar[i], pendar[i - 1]);
       renderer.autoClear = true;
 
-      bahanAkhir.uniforms.toneMappingExposure.value = paparan;
-      bahanAkhir.uniforms.warnaSinar.value.copy(matahari.color).multiplyScalar(matahari.intensity);
+      bahanAkhir.material.uniforms.toneMappingExposure.value = paparan;
+      bahanAkhir.material.uniforms.warnaSinar.value.copy(matahari.color).multiplyScalar(matahari.intensity);
       lulus(bahanAkhir, jadi);
       lulus(bahanTepi, null);
     },
     buang() {
-      for (const x of [sasaran, sasaran.depthTexture!, udara, rata, ...pendar, bahanUdara, bahanRata, bahanTerang, bahanTurun, bahanNaik, bahanAkhir, bahanTepi, jadi, layar]) x.dispose();
+      for (const x of [sasaran, sasaran.depthTexture!, udara, rata, blok, batas, ...pendar, jadi]) x.dispose();
+      buang();
     },
   };
 }

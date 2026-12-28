@@ -11,6 +11,8 @@ export const SERAGAM = {
   tepi: TEPI,
   arahTepi: { value: new THREE.Vector3(0, 0, 1) }, // cahaya tepi datang dari belakang benda, relatif terhadap kamera
   ukurBayang: { value: new THREE.Vector3() }, // satuan peta bayangan per meter (x, y), lalu rentang kedalamannya (m)
+  batasBayang: { value: null as THREE.Texture | null }, // penghalang terdekat dan terjauh di sekitar tiap blok peta bayangan
+  sumbuBayang: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, // arah mendatar, tegak, dan ke matahari
   bukaPintu: { value: 0 }, // geseran tiap daun pintu (m)
   badan: { value: new THREE.Vector4(1.4, 3.6, 1.95, 2.85) }, // setengah lebar, puncak, jendela bawah, jendela atas
   langitDalam: { value: new THREE.Color() }, // cahaya siang yang masuk lewat jendela
@@ -31,27 +33,13 @@ uniform float malam;
 uniform vec3 tepi;
 uniform vec3 arahTepi;
 uniform vec3 ukurBayang;
+uniform sampler2D batasBayang;
+uniform vec3 sumbuBayang[3];
 uniform vec4 badan;
 uniform sampler2D petaRinci;
 uniform vec4 rinci; // petak per meter, lalu kekuatan normal, kekasaran, dan warnanya
 uniform float kuatTepi;
-// Petak permukaan diproyeksikan dari sumbu terdekat arah muka segitiganya, jadi geometri tidak perlu uv.
-vec2 uvRinci() {
-  vec3 n = abs(cross(dFdx(vDunia), dFdy(vDunia)));
-  return rinci.x * (n.z > max(n.x, n.y) ? vDunia.xy : n.y > n.x ? vDunia.xz : vDunia.yz);
-}
-vec3 miringkan(vec3 n, vec2 lereng, vec2 uv) {
-  vec3 q0 = dFdx(vViewPosition);
-  vec3 q1 = dFdy(vViewPosition);
-  vec2 a = dFdx(uv);
-  vec2 b = dFdy(uv);
-  vec3 p1 = cross(q1, n);
-  vec3 p0 = cross(n, q0);
-  vec3 T = p1 * a.x + p0 * b.x;
-  vec3 B = p1 * a.y + p0 * b.y;
-  float besar = max(dot(T, T), dot(B, B));
-  return besar == 0.0 ? n : normalize(n - (T * lereng.x + B * lereng.y) * inversesqrt(besar));
-}
+vec3 arahMuka; // tegak lurus muka segitiganya di dunia; panjangnya sembarang
 // Bagian belahan langit yang tertutup pita tak hingga di sepanjang kereta (deretan jendela, lampu, badan kereta), sudah
 // dikali kosinus. Rumusnya pasti, jadi halus tanpa sampel. Semua pada penampang (y, z); a dan b tepi pitanya.
 float pita(vec2 p, vec2 n, vec2 a, vec2 b) {
@@ -77,30 +65,42 @@ float bayangLembut(sampler2D peta, vec2 ukuran, float kuat, float bias, float ra
   vec3 p = c.xyz / c.w;
   if (kuat <= 0.0 || any(lessThan(p, vec3(0.0))) || any(greaterThan(p, vec3(1.0)))) return 1.0;
   p.z += bias;
+  // Sebagian besar piksel jauh dari tepi bayangan: satu bacaan ini sudah memastikan terang penuh atau teduh penuh.
+  vec2 batas = textureLod(batasBayang, p.xy, 0.0).rg;
+  if (p.z <= batas.x) return 1.0;
+  if (p.z > batas.y) return 1.0 - kuat;
   float acak = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   mat2 putar = mat2(cos(acak), sin(acak), -sin(acak), cos(acak));
+  // Kedalaman bidang permukaan ini berubah sejauh lereng tiap meter ke samping. Tanpa itu, dinding dalam yang hanya
+  // beberapa sentimeter di balik kulit kereta terhitung sebagai penghalang.
+  float hadap = dot(arahMuka, sumbuBayang[2]);
+  vec2 lereng = clamp(vec2(dot(arahMuka, sumbuBayang[0]), dot(arahMuka, sumbuBayang[1])) / (abs(hadap) > 1e-12 ? hadap : 1e-12), -5.0, 5.0) / ukurBayang.z;
   float jarak = 0.0;
   float n = 0.0;
   for (int i = 0; i < CARI; i++) {
-    float d = textureLod(peta, p.xy + putar * TITIK_CARI[i] * 0.14 * ukurBayang.xy, 0.0).r;
-    if (d < p.z) {
-      jarak += d;
+    vec2 o = putar * TITIK_CARI[i] * 0.14;
+    float d = textureLod(peta, p.xy + o * ukurBayang.xy, 0.0).r;
+    if (d < p.z + dot(lereng, o) - 0.012 / ukurBayang.z) {
+      jarak += d - dot(lereng, o);
       n += 1.0;
     }
   }
   if (n < 0.5) return 1.0;
   if (n > float(CARI) - 0.5) return 1.0 - kuat; // teduh penuh
   float lebar = clamp((p.z - jarak / n) * ukurBayang.z * 0.024, 0.014, 0.14);
+  // penumbra yang sempit hanya selebar satu-dua teksel, jadi empat titik sudah cukup
+  int banyak = lebar < 0.03 ? 4 : SARING;
   float terang = 0.0;
-  for (int i = 0; i < SARING; i++) {
-    vec2 q = (p.xy + putar * TITIK_SARING[i] * lebar * ukurBayang.xy) * ukuran - 0.5;
+  for (int i = 0; i < banyak; i++) {
+    vec2 o = putar * (banyak == 4 ? vec2(i < 2 ? 0.7 : -0.7, float(i & 1) * 1.4 - 0.7) : TITIK_SARING[i]) * lebar;
+    vec2 q = (p.xy + o * ukurBayang.xy) * ukuran - 0.5;
     ivec2 k = ivec2(floor(q));
     vec2 s = fract(q);
-    vec4 t = step(p.z, vec4(texelFetch(peta, k, 0).r, texelFetch(peta, k + ivec2(1, 0), 0).r, texelFetch(peta, k + ivec2(0, 1), 0).r, texelFetch(peta, k + ivec2(1, 1), 0).r));
+    vec4 t = step(p.z + dot(lereng, o), vec4(texelFetch(peta, k, 0).r, texelFetch(peta, k + ivec2(1, 0), 0).r, texelFetch(peta, k + ivec2(0, 1), 0).r, texelFetch(peta, k + ivec2(1, 1), 0).r));
     terang += mix(mix(t.x, t.y, s.x), mix(t.z, t.w, s.x), s.y);
   }
   vec2 e = abs(p.xy * 2.0 - 1.0);
-  return mix(1.0, terang / float(SARING), kuat * (1.0 - smoothstep(0.88, 1.0, max(e.x, e.y))));
+  return mix(1.0, terang / float(banyak), kuat * (1.0 - smoothstep(0.88, 1.0, max(e.x, e.y))));
 }
 `;
 
@@ -156,8 +156,10 @@ vec3 sejajar(vec3 r) {
 }
 `;
 
-// Permukaan yang membelakangi matahari tidak perlu membaca peta bayangan.
-const BAYANGAN = THREE.ShaderChunk.lights_fragment_begin.replace("getShadow( directionalShadowMap[ i ]", "dot(geometryNormal, directLight.direction) <= 0.0 ? 0.0 : bayangLembut( directionalShadowMap[ i ]");
+// Permukaan yang membelakangi matahari tidak perlu membaca peta bayangan, dan yang teduh tidak perlu dihitung kilapnya.
+const BAYANGAN = THREE.ShaderChunk.lights_fragment_begin
+  .replace("getShadow( directionalShadowMap[ i ]", "dot(geometryNormal, directLight.direction) <= 0.0 ? 0.0 : bayangLembut( directionalShadowMap[ i ]")
+  .replaceAll("RE_Direct( directLight,", "if (directLight.color.r > 0.0) RE_Direct( directLight,");
 
 type Opsi = {
   peta: THREE.Texture; // salah satu petak permukaan
@@ -171,14 +173,18 @@ type Opsi = {
   teduh?: string; // GLSL: oklusi ambien di vDunia
   sesudahWarna?: string; // GLSL: mengubah diffuseColor, roughnessFactor, atau metalnessFactor
   menyala?: string; // GLSL: pengali emissiveMap
+  satuSifat?: boolean; // roughnessMap juga memuat logam (biru) dan lapis beningnya (merah), jadi cukup dibaca sekali
   kaca?: number; // kepekatan kaca tembus pandang; pantulannya tidak ikut tembus
   tepian?: number; // kekuatan cahaya tepi
 };
 export type PetaPermukaan = Record<Permukaan, THREE.Texture>;
 
-export function perkaya<T extends THREE.MeshStandardMaterial>(m: T, o: Opsi): T {
-  const { lekuk = 1, kasar = 1, rona = 1, dalam = false, geser = false, teduh = "1.0", sesudahWarna = "", menyala = "", kaca = 0, tepian = 1, hanyaLogam = false } = o;
+export function perkaya<T extends THREE.MeshStandardMaterial | THREE.MeshLambertMaterial>(m: T, o: Opsi): T {
+  const { lekuk = 1, kasar = 1, rona = 1, dalam = false, geser = false, teduh = "1.0", sesudahWarna = "", menyala = "", kaca = 0, tepian = 1, hanyaLogam = false, satuSifat = false } = o;
   m.userData.dalam = dalam;
+  // Lambert tidak mengenal kekasaran dan logam: peubahnya tetap ada supaya GLSL tambahannya sama, tetapi tidak dipakai
+  const kusam = m instanceof THREE.MeshLambertMaterial;
+  const jangkar = kusam ? "#include <specularmap_fragment>" : "#include <metalnessmap_fragment>";
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, SERAGAM, { petaRinci: { value: o.peta }, rinci: { value: new THREE.Vector4(o.ulang, lekuk, kasar, rona) }, kuatTepi: { value: tepian } });
     sh.vertexShader = sh.vertexShader
@@ -194,20 +200,32 @@ vec4 titikDunia = vec4(transformed, 1.0);
 vDunia = (modelMatrix * titikDunia).xyz;`,
       );
     let fs = sh.fragmentShader
-      .replace("#include <common>", `#include <common>\n${UMUM}`)
-      .replace("#include <fog_pars_fragment>", `#include <fog_pars_fragment>\n${dalam ? "" : LUAR}`)
+      .replace("#include <common>", `#include <common>\n${UMUM}${dalam ? "" : LUAR}`)
       .replace(
-        "#include <metalnessmap_fragment>",
-        `#include <metalnessmap_fragment>
-vec2 uvR = uvRinci();
-vec4 rinciW = texture2D(petaRinci, uvR);
+        jangkar,
+        `${jangkar}
+${kusam ? "float roughnessFactor = 1.0;\nfloat metalnessFactor = 0.0;" : ""}
+${satuSifat ? "metalnessFactor *= texelRoughness.b;" : ""}
+arahMuka = cross(dFdx(vDunia), dFdy(vDunia));
+// Petak permukaan diproyeksikan dari sumbu terdekat arah muka segitiganya, jadi geometri tidak perlu uv. Sumbu petaknya
+// sejajar sumbu dunia, dan itu juga arah kemiringan peta normalnya.
+vec3 besarMuka = abs(arahMuka);
+bool rebah = besarMuka.z > max(besarMuka.x, besarMuka.y);
+bool samping = !rebah && besarMuka.y > besarMuka.x;
+vec4 rinciW = texture2D(petaRinci, rinci.x * (rebah ? vDunia.xy : samping ? vDunia.xz : vDunia.yz));
 ${hanyaLogam ? "rinciW = mix(vec4(0.5), rinciW, metalnessFactor);" : ""}
 roughnessFactor = clamp(roughnessFactor * mix(1.0, 2.0 * rinciW.b, rinci.z), 0.03, 1.0);
 diffuseColor.rgb *= mix(1.0, 2.0 * rinciW.a, rinci.w);
-${sesudahWarna}`,
+${sesudahWarna}
+${kusam ? "diffuseColor.rgb += 0.04; // pengganti pantulan langit yang tersebar di permukaan kasar" : ""}`,
       )
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${menyala ? `totalEmissiveRadiance *= ${menyala};` : ""}`)
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = miringkan(normal, (rinciW.rg * 2.0 - 1.0) * rinci.y, uvR);")
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+vec2 miring = (rinciW.rg * 2.0 - 1.0) * rinci.y;
+normal = normalize(normal + viewMatrix[rebah || samping ? 0 : 1].xyz * miring.x + viewMatrix[rebah ? 1 : 2].xyz * miring.y);`,
+      )
       .replace("#include <lights_fragment_begin>", BAYANGAN)
       .replace(
         "#include <lights_fragment_maps>",
@@ -223,7 +241,7 @@ ${dalam ? "irradiance += PI * cahayaGerbong(vDunia, normalDunia);" : "if (malam 
   reflectedLight.indirectDiffuse *= oklusi;
   reflectedLight.indirectSpecular *= oklusi;
   ${
-    dalam
+    dalam || kusam
       ? ""
       : `// cahaya tepi fresnel
   float serong = 1.0 - saturate(dot(geometryNormal, geometryViewDir));
@@ -231,6 +249,7 @@ ${dalam ? "irradiance += PI * cahayaGerbong(vDunia, normalDunia);" : "if (malam 
   }
 }`,
       );
+    if (satuSifat) fs = fs.replace("#include <lights_physical_fragment>", THREE.ShaderChunk.lights_physical_fragment.replace("material.clearcoat = clearcoat;", "material.clearcoat = clearcoat * texelRoughness.r;"));
     if (dalam) fs = fs.replace("#include <envmap_physical_pars_fragment>", DALAM + THREE.ShaderChunk.envmap_physical_pars_fragment.replace("envMapRotation * reflectVec", "sejajar(reflectVec)"));
     if (kaca)
       fs = fs.replace(
@@ -240,7 +259,7 @@ gl_FragColor = vec4(outgoingLight, min(1.0, ${f(kaca)} + pantul));`,
       );
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => ["pamer", +dalam, +geser, +hanyaLogam, teduh, sesudahWarna, menyala, kaca].join("|");
+  m.customProgramCacheKey = () => ["pamer", +dalam, +geser, +hanyaLogam, +satuSifat, teduh, sesudahWarna, menyala, kaca].join("|");
   if (kaca) {
     // warna keluarannya sudah dikali kepekatan, jadi pantulan menumpuk penuh di atas pemandangan di baliknya
     Object.assign(m, { transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
@@ -249,14 +268,22 @@ gl_FragColor = vec4(outgoingLight, min(1.0, ${f(kaca)} + pantul));`,
 }
 
 // Daun dan rumput: lembar tipis bertumpuk-tumpuk, jadi pencahayaannya semurah mungkin. Normalnya tidak dibalik di sisi
-// belakang, dan matahari di baliknya menembus.
-export function perkayaDaun(m: THREE.MeshLambertMaterial) {
+// belakang, dan matahari di baliknya menembus. tajuk: tinggi pusat tajuk pohonnya; lembar di sisi jauh tajuk itu tertutup
+// yang di depannya, jadi dibuang sebelum digambar.
+export function perkayaDaun(m: THREE.MeshLambertMaterial, tajuk = 0) {
   m.onBeforeCompile = (sh) => {
+    if (tajuk)
+      sh.vertexShader = sh.vertexShader.replace(
+        "#include <project_vertex>",
+        `#include <project_vertex>
+vec3 keKamera = cameraPosition - (modelMatrix * instanceMatrix * vec4(0.0, 0.0, ${f(tajuk)}, 1.0)).xyz;
+if (dot(normalize(mat3(instanceMatrix) * normal), normalize(keKamera)) < -0.35) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`,
+      );
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
       .replace("#include <aomap_fragment>", "#include <aomap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.95, 1.1, 0.45) * directLight.color * (0.13 * saturate(0.35 - dot(geometryNormal, directLight.direction)));");
   };
-  m.customProgramCacheKey = () => "daun";
+  m.customProgramCacheKey = () => `daun${tajuk}`;
   return m;
 }
 
@@ -270,8 +297,9 @@ export const bahanBayangan = () => {
   return m;
 };
 
-// Semua bahan rangkaian, dipasangkan dengan nama bahan di Rakit. gambar: lembar gambar isi gerbong tipe yang dibuka.
-export function bahanKereta(peta: PetaPermukaan, gambar: THREE.Texture) {
+// Semua bahan rangkaian, dipasangkan dengan nama bahan di Rakit. Dipakai bersama semua tipe; yang berganti hanya lembar
+// gambar di bahan gambar dan layar.
+export function bahanKereta(peta: PetaPermukaan) {
   const buat = (p: THREE.MeshStandardMaterialParameters, o: Omit<Opsi, "geser">) => perkaya(new THREE.MeshStandardMaterial({ vertexColors: true, ...p }), { geser: true, ...o });
   const dalam = (p: THREE.MeshStandardMaterialParameters, o: Omit<Opsi, "geser">) => buat({ fog: false, ...p }, { dalam: true, ...o });
   const teduh = "mix(0.45, 1.0, smoothstep(0.3, 1.9, vDunia.z))";
@@ -289,9 +317,9 @@ export function bahanKereta(peta: PetaPermukaan, gambar: THREE.Texture) {
     pipa: dalam({ metalness: 1, roughness: 0.19 }, { peta: peta.sikat, ulang: 2.2, lekuk: 0.35, rona: 0.3, sesudahWarna: "diffuseColor.rgb = sqrt(max(diffuseColor.rgb, 0.0));" }),
     alas: dalam({ roughness: 0.34 }, { peta: peta.vinil, ulang: 0.9, lekuk: 0.8 }),
     sekat: dalam({ vertexColors: false, color: "#0c1416", roughness: 0.04 }, { peta: peta.cat, ulang: 0.5, lekuk: 0.05, kasar: 0, rona: 0, kaca: 0.05 }),
-    gambar: dalam({ map: gambar, roughness: 0.3 }, { peta: peta.plastik, ulang: 2, lekuk: 0.3, rona: 0 }),
+    gambar: dalam({ roughness: 0.3 }, { peta: peta.plastik, ulang: 2, lekuk: 0.3, rona: 0 }),
     lampu: new THREE.MeshBasicMaterial({ fog: false }),
-    layar: new THREE.MeshBasicMaterial({ map: gambar, fog: false, color: new THREE.Color(1.5, 1.5, 1.5) }),
+    layar: new THREE.MeshBasicMaterial({ fog: false, color: new THREE.Color(1.5, 1.5, 1.5) }),
   } satisfies Partial<Record<Mat, THREE.Material>>;
 }
 // Lukisan sisi dan muka kereta sudah punya peta normal dan kekasarannya sendiri; di sini ditambah serat baja sikat.
@@ -301,6 +329,7 @@ export const olahStiker = (peta: PetaPermukaan) => (m: THREE.MeshPhysicalMateria
   const muka = m.emissiveMap !== null;
   // satu lulusan supaya gl_FrontFacing tetap benar; kedalamannya ditulis supaya debu di luar tidak tampak menembusnya
   if (muka) Object.assign(m, { side: THREE.DoubleSide, forceSinglePass: true, depthWrite: true, alphaTest: 0.3 });
+  Object.assign(m, { metalnessMap: null, clearcoatMap: null });
   perkaya(m, {
     peta: peta.sikat,
     ulang: 1.5,
@@ -308,6 +337,7 @@ export const olahStiker = (peta: PetaPermukaan) => (m: THREE.MeshPhysicalMateria
     kasar: 0.7,
     rona: 0.55,
     hanyaLogam: true,
+    satuSifat: true,
     teduh: "mix(0.55, 1.0, smoothstep(0.6, 2.1, vDunia.z))",
     tepian: 1.6,
     sesudahWarna: muka ? "if (!gl_FrontFacing) diffuseColor.rgb = vec3(0.03);" : "",

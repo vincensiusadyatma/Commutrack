@@ -1,11 +1,10 @@
 import * as THREE from "three";
-import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
+import { buatLulusan } from "./lulusan";
 import { ANISOTROPI } from "./rakit";
 
 // Peta permukaan berulang untuk penampil model, dihitung sekali di GPU dari rumus tinggi: tanpa berkas gambar dan tanpa
 // melukis kanvas. Satu petak RGBA memuat semuanya: RG peta normal, B peta kekasaran, A terang-gelap warna.
-const DASAR = `varying vec2 vUv;
-vec3 acak(vec2 p, vec2 per) {
+const DASAR = `vec3 acak(vec2 p, vec2 per) {
   // +0,5: pembagian yang meleset sedikit tidak boleh menggeser petak ke nomor sebelahnya
   uvec3 v = uvec3(uvec2(ivec2(mod(p + 0.5, per))), 17u) * 1664525u + 1013904223u;
   v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
@@ -86,58 +85,55 @@ const RESEP = {
     float t = helai * (0.35 + 0.65 * r.x) * (0.55 + 0.04 * g); if (t > h) { h = t; w = r.y; }
   }
   float tanah = awan(u, 9.0); return vec3(0.011 * h + 0.004 * tanah, smoothstep(0.25, 0.72, awan(u + 0.6, 4.0)), 0.2 + 0.34 * h + 0.14 * w * step(0.01, h) + 0.1 * tanah);`],
+  // gumpalan awan dan punggung bukit untuk langit di latar.ts, dua pola di dua saluran
+  awan: [512, `return vec3(0.0, awan(u, 8.0), awan(u + 0.37, 8.0));`],
   // kulit kayu: alur tegak yang pecah
   kayu: [512, `float r = abs(2.0 * awan(u, vec2(22.0, 5.0)) - 1.0); return vec3(0.03 * r, 0.85, 0.2 + 0.6 * r);`],
 } satisfies Record<string, [number, string]>;
 export type Permukaan = keyof typeof RESEP;
 
-// Satu petak per jeda, supaya layar persiapan sempat diperbarui. onMaju: 0..1.
-export async function panggangPermukaan(renderer: THREE.WebGLRenderer, onMaju: (maju: number) => void) {
-  const layar = new FullScreenQuad();
-  const bahan = (fragmentShader: string) =>
-    new THREE.ShaderMaterial({ uniforms: { t: { value: null } }, vertexShader: "varying vec2 vUv;\nvoid main() {\n  vUv = uv;\n  gl_Position = vec4(position.xy, 0.0, 1.0);\n}", fragmentShader, depthTest: false, depthWrite: false });
+// Teksturnya langsung bisa dipasang di bahan; isinya baru ada sesudah panggang() selesai. Shader rumusnya mulai dikompilasi
+// di latar belakang sejak fungsi ini dipanggil.
+export function siapkanPermukaan(renderer: THREE.WebGLRenderer) {
+  const { lulusan, jalankan, susun, buang } = buatLulusan(renderer);
   // Tingginya disimpan dulu, lalu normalnya dihitung dari selisih tetangga: tiap rumus cukup dihitung sekali per piksel.
-  const normal = bahan(`uniform sampler2D t;
+  const normal = lulusan(
+    { t: { value: null } },
+    `uniform sampler2D t;
 void main() {
   ivec2 n = textureSize(t, 0);
   ivec2 p = ivec2(gl_FragCoord.xy);
 #define T(x, y) texelFetch(t, (p + ivec2(x, y) + n) % n, 0).r
   vec2 lereng = vec2(T(-1, 0) - T(1, 0), T(0, -1) - T(0, 1)) * 0.5 * float(n.x);
   gl_FragColor = vec4(0.5 + 0.5 * normalize(vec3(lereng, 1.0)).xy, texelFetch(t, p, 0).gb);
-}`);
+}`,
+  );
   const daftar = (Object.entries(RESEP) as [Permukaan, [number, string]][]).map(([nama, [ukuran, rumus]]) => ({
     nama,
-    ukuran,
-    rumus: bahan(`${DASAR}\nvec3 permukaan(vec2 u) {\n  ${rumus}\n}\nvoid main() {\n  gl_FragColor = vec4(permukaan(vUv), 1.0);\n}`),
+    rumus: lulusan({}, `${DASAR}\nvec3 permukaan(vec2 u) {\n  ${rumus}\n}\nvoid main() {\n  gl_FragColor = vec4(permukaan(vUv), 1.0);\n}`),
+    hasil: new THREE.WebGLRenderTarget(ukuran, ukuran, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: ANISOTROPI / 2 }),
   }));
-  const adegan = new THREE.Scene();
-  const segi = new THREE.PlaneGeometry(2, 2);
-  adegan.add(...[normal, ...daftar.map((d) => d.rumus)].map((m) => new THREE.Mesh(segi, m)));
   const type = renderer.extensions.has("EXT_color_buffer_float") ? THREE.FloatType : THREE.HalfFloatType;
   const tinggi = new THREE.WebGLRenderTarget(1, 1, { type, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-  renderer.setRenderTarget(tinggi);
-  await renderer.compileAsync(adegan, new THREE.Camera()); // semua rumus dikompilasi driver bersamaan di latar belakang
+  const siap = susun(tinggi);
 
-  const lukis = (m: THREE.ShaderMaterial, ke: THREE.WebGLRenderTarget) => {
-    layar.material = m;
-    renderer.setRenderTarget(ke);
-    layar.render(renderer);
-  };
-  const sasaran: THREE.WebGLRenderTarget[] = [];
-  for (const { ukuran, rumus } of daftar) {
-    const hasil = new THREE.WebGLRenderTarget(ukuran, ukuran, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: ANISOTROPI });
-    tinggi.setSize(ukuran, ukuran);
-    lukis(rumus, tinggi);
-    normal.uniforms.t.value = tinggi.texture;
-    lukis(normal, hasil);
-    rumus.dispose();
-    onMaju(sasaran.push(hasil) / daftar.length);
-    await new Promise((r) => setTimeout(r));
-  }
-  renderer.setRenderTarget(null);
-  for (const x of [normal, tinggi, segi, layar]) x.dispose();
   return {
-    peta: Object.fromEntries(daftar.map(({ nama }, i) => [nama, sasaran[i].texture])) as Record<Permukaan, THREE.Texture>,
-    buang: () => sasaran.forEach((t) => t.dispose()),
+    peta: Object.fromEntries(daftar.map(({ nama, hasil }) => [nama, hasil.texture])) as Record<Permukaan, THREE.Texture>,
+    // Satu petak per jeda, supaya layar persiapan sempat diperbarui. onMaju: 0..1.
+    async panggang(onMaju: (maju: number) => void) {
+      await siap;
+      for (const [i, { rumus, hasil }] of daftar.entries()) {
+        tinggi.setSize(hasil.width, hasil.height);
+        jalankan(rumus, tinggi);
+        normal.material.uniforms.t.value = tinggi.texture;
+        jalankan(normal, hasil);
+        onMaju((i + 1) / daftar.length);
+        await new Promise((r) => setTimeout(r));
+      }
+      renderer.setRenderTarget(null);
+      tinggi.dispose();
+      buang();
+    },
+    buang: () => daftar.forEach(({ hasil }) => hasil.dispose()),
   };
 }

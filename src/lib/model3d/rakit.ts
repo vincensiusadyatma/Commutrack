@@ -87,6 +87,39 @@ export const urut = (xs: number[]) => {
   return s.filter((x, i) => i === 0 || x - s[i - 1] > 1e-6);
 };
 
+// Kotak berusuk tumpul: tiap pojok punya tiga titik, satu untuk tiap muka yang bertemu di situ. Normalnya beralih halus di
+// rusuknya, jadi tampak membulat dengan 44 segitiga saja. Susunannya sama untuk semua ukuran, maka cukup dihitung sekali.
+const POJOK = Array.from({ length: 24 }, (_, i) => ({ sumbu: i % 3, tanda: [0, 1, 2].map((s) => ((i / 3) >> s) & 1 ? 1 : -1) }));
+const NORMAL_TUMPUL = POJOK.flatMap(({ sumbu, tanda }) => tanda.map((t, s) => (s === sumbu ? t : 0)));
+const URUTAN_TUMPUL = (() => {
+  const ix: number[] = [];
+  const nomor = (sumbu: number, tanda: number[]) => 3 * tanda.reduce((a, t, s) => a + (t > 0 ? 1 << s : 0), 0) + sumbu;
+  // arah putar segitiga mengikuti jumlah normal ketiga titiknya
+  const segi = (...t: number[]) => {
+    for (let i = 2; i < t.length; i++) {
+      const [a, b, c] = [t[0], t[i - 1], t[i]].map((k) => new THREE.Vector3(...POJOK[k].tanda.map((x, s) => x * (s === POJOK[k].sumbu ? 1 : 0.8))));
+      const keluar = b.clone().sub(a).cross(c.clone().sub(a)).dot(a.clone().add(b).add(c)) > 0;
+      ix.push(t[0], ...(keluar ? [t[i - 1], t[i]] : [t[i], t[i - 1]]));
+    }
+  };
+  const S = [-1, 1];
+  for (let s = 0; s < 3; s++) {
+    const [u, v] = [(s + 1) % 3, (s + 2) % 3];
+    const titik = (a: number, b: number, c: number) => [0, 1, 2].map((k) => (k === s ? a : k === u ? b : c));
+    for (const a of S) segi(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([b, c]) => nomor(s, titik(a, b, c)))); // muka
+    for (const b of S) for (const c of S) segi(nomor(u, titik(-1, b, c)), nomor(u, titik(1, b, c)), nomor(v, titik(1, b, c)), nomor(v, titik(-1, b, c))); // rusuk
+  }
+  for (const a of S) for (const b of S) for (const c of S) segi(...[0, 1, 2].map((s) => nomor(s, [a, b, c])));
+  return ix;
+})();
+const kotakTumpul = (ukuran: V3, r: number) => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(POJOK.flatMap(({ sumbu, tanda }) => tanda.map((t, s) => t * (ukuran[s] / 2 - (s === sumbu ? 0 : r)))), 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(NORMAL_TUMPUL, 3));
+  g.setIndex(URUTAN_TUMPUL);
+  return g;
+};
+
 export class Rakit {
   // bundar: pengali jumlah sisi silinder dan pipa
   constructor(readonly bundar = 1) {}
@@ -157,10 +190,12 @@ export class Rakit {
     this.geo(w, new THREE.BoxGeometry(d.length(), t, t), m);
   }
 
-  // Kotak dengan rusuk membulat, supaya tepinya menangkap cahaya. m: letak dan putaran kotaknya, kalau tidak lurus.
-  bulat(w: Cat, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, r: number, ruas = 1, m = new THREE.Matrix4()) {
+  // Kotak dengan rusuk membulat, supaya tepinya menangkap cahaya. empuk: lengkungnya sungguhan, untuk bantalan yang besar.
+  // m: letak dan putaran kotaknya, kalau tidak lurus.
+  bulat(w: Cat, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, r: number, empuk = false, m = new THREE.Matrix4()) {
     const [l, d, t] = [x1 - x0, y1 - y0, z1 - z0];
-    const g = this.bundar < 1 ? new THREE.BoxGeometry(l, d, t) : new RoundedBoxGeometry(l, d, t, ruas, Math.min(r, 0.499 * Math.min(l, d, t)));
+    const jari = Math.min(r, 0.499 * Math.min(l, d, t));
+    const g = this.bundar < 1 ? new THREE.BoxGeometry(l, d, t) : empuk ? new RoundedBoxGeometry(l, d, t, 1, jari) : kotakTumpul([l, d, t], jari);
     this.geo(w, g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), m);
   }
 
