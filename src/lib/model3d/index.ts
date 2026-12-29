@@ -32,7 +32,7 @@ import {
   SETENGAH_BALAS,
 } from "./properti";
 import { aturDalam, gerbongNyata, nyataSiap } from "./gerbongNyata";
-import { TUGAS_ORANG } from "./orang";
+import { muatOrang } from "./asetOrang";
 import { buatKeramaian, type GerbongRamai, type Keramaian, type Pemain, type PeronRamai } from "./keramaian";
 import { buatCahaya, langitPantul, LAPIS_BAYANG } from "./cahaya";
 import { HEMAT } from "./interior";
@@ -167,6 +167,7 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
   const tekstur: THREE.Texture[] = [];
   let nTekstur = 0;
   let keramaian: Keramaian | null = null;
+  let orangSelesai = false;
   let pemain: Pemain | null = null;
   let tugasNyata = 0;
   const gerbongRamai: GerbongRamai[] = [];
@@ -471,6 +472,12 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
       map.triggerRepaint();
     });
 
+  const titip = (...tugas: (() => void)[]) => {
+    const diam = !antre.length;
+    antre.push(...tugas);
+    if (diam && map) cicil();
+  };
+
   const gambarKereta = (kini: number, f: number, malam: number, zoom: number) => {
     titikKereta.length = 0;
     const geserBay = hemat && f > 0.05 ? Math.min(3.5, 1.6 / Math.tan(Math.max(0.2, Math.asin(arahMatahari.z)))) * skala.lebar : 0;
@@ -754,14 +761,6 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
           perluKompil = true;
           kunciStatis = "";
         }),
-        ...Array.from({ length: TUGAS_ORANG }, (_, i) => () => {
-          keramaian?.rakit(i);
-          perluKompil = true;
-        }),
-        () => {
-          keramaian = buatKeramaian(scene);
-          kunciStatis = "";
-        },
         ...tipe.map((ps) => () => {
           if (!instansGerbong.size) perluKompil = true;
           for (const { mat } of setGerbong(kunciGerbong(ps), ps, 1).bagian) daftarTekstur(mat as THREE.MeshStandardMaterial);
@@ -769,6 +768,17 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
       ];
       nAntre = antre.length;
       if (map) cicil();
+      muatOrang().then(
+        (aset) => {
+          tekstur.push(aset.rupa, aset.topeng);
+          titip(() => {
+            keramaian = buatKeramaian(scene, aset);
+            orangSelesai = perluKompil = true;
+            kunciStatis = "";
+          });
+        },
+        () => (orangSelesai = true),
+      );
     },
     progres: () => (nAntre ? 0.8 * (1 - antre.length / nAntre) + (antre.length ? 0 : 0.18 * (1 - tekstur.length / Math.max(1, nTekstur))) : 0),
     atur(p: Pose[], s: Skala) {
@@ -786,15 +796,16 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
       const perlu = gaya.flatMap((g) => jenis.filter((j) => !nyataSiap(g, j) && (j !== "panto" || PROFIL[g].panto)).map((j) => [g, j] as const));
       if (perlu.length && !antre.length) {
         tugasNyata = perlu.length;
-        antre.push(
+        titip(
           ...perlu.map(([gaya, jenis]) => () => {
             if (![...instansGerbong.keys()].some((k) => k.endsWith(NYATA))) perluKompil = true;
             setGerbong(kunciGerbong({ gaya, jenis }) + NYATA, { gaya, jenis } as Pose, 1, true);
           }),
         );
-        cicil();
       }
-      return perlu.length || antre.length || mengompilasi || perluKompil ? 0.95 * (1 - perlu.length / Math.max(1, tugasNyata, perlu.length)) : 1;
+      return perlu.length || antre.length || mengompilasi || perluKompil || !orangSelesai
+        ? 0.95 * (1 - perlu.length / Math.max(1, tugasNyata, perlu.length))
+        : 1;
     },
     aturPeron(p: Peron[]) {
       for (const x of papanObj.splice(0)) {

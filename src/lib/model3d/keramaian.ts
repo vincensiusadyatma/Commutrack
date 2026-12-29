@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import type { Pose } from "@/lib/gerbong";
-import { panjangSiklus } from "@/lib/peta/jalan";
+import type { AsetOrang } from "./asetOrang";
 import { acakDari, buatOrang, SOSOK_PEMAIN } from "./orang";
 import { type Penumpang, penumpangGerbong, penumpangPeron, ramaiPada } from "./penumpang";
-import { berponsel, buatTingkah, gantiSikap, hidupkan, redam, type Sorotan, type Tingkah } from "./tingkah";
+import { buatTingkah, hidupkan, putarKlip, redam, type Sorotan, type Tingkah } from "./tingkah";
 
 export type Pemain = {
   lng: number;
@@ -12,10 +12,9 @@ export type Pemain = {
   hadap: number;
   tampak: boolean;
   laju: number;
-  fase: number;
+  berputar: boolean;
   toleh: number;
   angguk: number;
-  diam: number;
   duduk: number;
   kursi: number;
   kereta: { no: string; urut: number; kursi: number | null } | null;
@@ -43,16 +42,20 @@ const LIHAT_KERETA = 45;
 const LIHAT_ORANG = 3.6;
 const jepit = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const beda = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-const berkedip = (detik: number, geser: number) => (detik * 0.24 + geser) % 1 < 0.035;
-const pejam = (r: Tingkah, detik: number) => r.kebiasaan === "tidur" || berkedip(detik, r.telengk * 9 + 1);
-const bendera = (r: Tingkah) => +berponsel(r) + 2 * +(r.duduk > 0.4);
+const halus = (x: number) => {
+  const t = jepit(x, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const FASE_AWAL = 0.25;
+const KURSI_ACUAN = 0.44;
 
-export function buatKeramaian(scene: THREE.Scene) {
-  const orang = buatOrang(scene);
+export function buatKeramaian(scene: THREE.Scene, aset: AsetOrang) {
+  const orang = buatOrang(scene, aset);
+  const { klip } = aset;
   const warga = new Map<string, Penumpang[]>();
   const ramaiKereta = new Map<string, number>();
   const guncangan = new Map<string, { laju: number; tarik: number; kini: number }>();
-  const ragaPemain = buatTingkah("santai", acakDari(7));
+  const ragaPemain = Object.assign(buatTingkah("santai", false, acakDari(7)), { langkah: "cepatP" });
   const lalu = { laju: 0, hadap: 0, condong: 0, goyang: 0 };
   let menitKini = 0;
   let peron: PeronRamai[] = [];
@@ -76,20 +79,30 @@ export function buatKeramaian(scene: THREE.Scene) {
   };
   const letak = (dasar: THREE.Matrix4, o: Penumpang) =>
     m.copy(dasar).multiply(n.makeRotationZ(o.hadap).scale(titik.setScalar(o.sosok.tinggi)).setPosition(o.x, o.y, o.z));
+  const ayunLangkah = (r: Tingkah, laju: number, tinggi: number, dt: number, berputar = false) => {
+    const tuju = berputar ? 0.34 : halus(laju / 0.55);
+    if (r.jalan < 0.02) r.fase = FASE_AWAL;
+    r.jalan += (tuju - r.jalan) * Math.min(1, dt * 10);
+    if (!tuju && r.jalan < 0.004) r.jalan = 0;
+    r.lari += (halus((laju - 2.3) / 0.8) - r.lari) * Math.min(1, dt * 8);
+    if (berputar) r.fase += 0.85 * dt;
+    const { langkah } = klip[r.langkah];
+    r.fase += (laju * dt) / ((langkah + (klip.lariP.langkah - langkah) * r.lari) * tinggi);
+  };
   const langkahkan = (o: Penumpang, dt: number, px: number, py: number) => {
-    const [l, r, t] = [o.langkah!, o.tingkah, o.sosok.tinggi];
+    const [l, r] = [o.langkah!, o.tingkah];
     const [c, s] = [Math.cos(o.hadap), Math.sin(o.hadap)];
     const [depan, samping] = [(px - o.x) * c + (py - o.y) * s, (py - o.y) * c - (px - o.x) * s];
     const dihalangi = depan > -0.2 && depan < 1.1 && Math.abs(samping) < 0.55;
     l.jeda = Math.max(0, l.jeda - dt);
     const sisa = beda(Math.atan2(jepit((l.y - o.y) * 0.7, -0.7, 0.7), l.arah), o.hadap);
     const tuju = dihalangi || l.jeda ? 0 : l.laju * (Math.abs(sisa) > 0.7 ? 0.55 : 1);
-    r.laju += (tuju / t - r.laju) * Math.min(1, dt * 3.2);
+    r.laju += (tuju - r.laju) * Math.min(1, dt * 3.2);
     if (r.laju < 0.03) r.laju = 0;
     if (!l.jeda) o.hadap += jepit(sisa * 3, -1.9, 1.9) * dt;
-    o.x += Math.cos(o.hadap) * r.laju * t * dt;
-    o.y += Math.sin(o.hadap) * r.laju * t * dt;
-    r.fase += (r.laju * dt) / (panjangSiklus(r.laju) * r.langkah);
+    o.x += Math.cos(o.hadap) * r.laju * dt;
+    o.y += Math.sin(o.hadap) * r.laju * dt;
+    ayunLangkah(r, r.laju, o.sosok.tinggi, dt);
     const batas = l.bolak ?? UJUNG;
     if (o.x * l.arah <= batas) return;
     if (l.bolak) {
@@ -125,19 +138,20 @@ export function buatKeramaian(scene: THREE.Scene) {
       lalu.goyang += (jepit(-0.035 * belok * p.laju, -0.13, 0.13) - lalu.goyang) * a;
     }
     Object.assign(lalu, { laju: p.laju, hadap: p.hadap });
-    Object.assign(r, { laju: p.laju, fase: p.fase, duduk: p.duduk, kursi: p.kursi, tujuToleh: p.toleh, tujuAngguk: p.angguk });
-    r.waktu += dt;
-    r.alih = Math.min(1, r.alih + dt / r.lamaAlih);
-    if ((r.bebanLagi -= dt) < 0) {
-      r.bebanLagi = 3 + 5 * Math.random();
-      r.tujuBeban = (r.tujuBeban > 0 ? -1 : 1) * (0.4 + 0.6 * Math.random());
+    Object.assign(r, { tujuToleh: p.toleh, tujuAngguk: p.angguk, naik: p.kursi && p.duduk * (p.kursi - KURSI_ACUAN) });
+    ayunLangkah(r, p.laju, SOSOK_PEMAIN.tinggi, dt, p.berputar);
+    if (p.duduk > 0 && p.duduk < 1) {
+      Object.assign(r, { kebiasaan: "duduk", klip: "dudukP", lama: "diamP", alih: p.duduk, sisa: 8 });
+      r.waktu += dt;
+      r.waktuLama += dt;
+    } else {
+      if (!p.duduk && r.kebiasaan === "duduk") Object.assign(r, { kebiasaan: "santai", klip: "diamP", waktu: r.waktuLama, alih: 1, sisa: 6 });
+      putarKlip(r, dt, klip);
     }
-    gantiSikap(r, p.duduk > 0.4 ? "pangku" : p.diam > 14 ? "saku" : p.diam > 5 ? "tali" : "bebas", p.laju ? 0.35 : 0.8);
     redam(r, dt);
   };
 
   return {
-    rakit: orang.rakit,
     aturPeron(p: PeronRamai[]) {
       peron = p;
     },
@@ -145,7 +159,6 @@ export function buatKeramaian(scene: THREE.Scene) {
     wargaPeron: (nama: string) => warga.get(nama) ?? [],
     gambar({ kini, dt, menit, siang, malam, mata, pandang, fokus, gerbong, melaju, pemain }: Keadaan) {
       menitKini = menit;
-      const detik = kini / 1000;
       const naik = pemain?.kereta;
       const [langitDalam, lampuDalam] = [0.62 * (0.1 + 0.9 * siang), 0.55 + 0.45 * malam];
       orang.mulai();
@@ -153,14 +166,14 @@ export function buatKeramaian(scene: THREE.Scene) {
         gerakkanPemain(pemain, dt);
         const di = naik && gerbong.find((x) => x.pose.no === naik.no && x.pose.urut === naik.urut)?.pose;
         ayunkan(ragaPemain, di ? tarikan(di, dt, kini) : 0, 0, pemain.hadap - (di?.arah ?? 0), 1 - 0.5 * pemain.duduk, lalu.condong, lalu.goyang);
-        m.makeRotationZ(pemain.hadap).setPosition(pemain.x, pemain.y, pemain.z);
+        m.makeRotationZ(pemain.hadap).scale(titik.setScalar(SOSOK_PEMAIN.tinggi)).setPosition(pemain.x, pemain.y, pemain.z);
         const tingkat = orang.tingkat(m, mata, pandang, fokus);
         const [langit, lampu] = naik ? [langitDalam, lampuDalam] : [0.9, malam * 0.45];
-        if (tingkat >= 0) orang.tambah(m, SOSOK_PEMAIN, ragaPemain, tingkat, +!naik, langit, lampu, 2 * +(pemain.duduk > 0.4), berkedip(detik, 0));
+        if (tingkat >= 0) orang.tambah(m, SOSOK_PEMAIN, ragaPemain, tingkat, +!naik, langit, lampu);
       }
       for (const { m: M, pose } of gerbong) {
         const tarik = tarikan(pose, dt, kini);
-        const oleng = 0.014 * Math.sin(detik * 1.7 + pose.urut) * Math.min(1, pose.laju / 45);
+        const oleng = 0.014 * Math.sin(kini / 590 + pose.urut) * Math.min(1, pose.laju / 45);
         const kursiPemain = naik && naik.no === pose.no && naik.urut === pose.urut ? naik.kursi : null;
         for (const o of penumpangDi(pose)) {
           if (o.kursi !== undefined && o.kursi === kursiPemain) continue;
@@ -169,9 +182,9 @@ export function buatKeramaian(scene: THREE.Scene) {
           if (pemain && titik.distanceTo(mata) < TERLALU_DEKAT) continue;
           const tingkat = orang.tingkat(m, mata, pandang, fokus);
           if (tingkat < 0) continue;
-          hidupkan(o.tingkah, dt, o.x, o.y, o.hadap, null);
-          ayunkan(o.tingkah, tarik, oleng, o.hadap, o.tingkah.duduk ? 0.45 : 1);
-          orang.tambah(m, o.sosok, o.tingkah, tingkat, 0, langitDalam, lampuDalam, bendera(o.tingkah), pejam(o.tingkah, detik));
+          hidupkan(o.tingkah, dt, klip, o.x, o.y, o.hadap, null);
+          ayunkan(o.tingkah, tarik, oleng, o.hadap, o.kursi === undefined ? 1 : 0.45);
+          orang.tambah(m, o.sosok, o.tingkah, tingkat, 0, langitDalam, lampuDalam);
         }
       }
       for (const p of peron) {
@@ -185,9 +198,9 @@ export function buatKeramaian(scene: THREE.Scene) {
           if (o.langkah) langkahkan(o, dt, adaPejalan ? pejalan.x : Infinity, adaPejalan ? pejalan.y : 0);
           const tingkat = orang.tingkat(letak(p.m, o), mata, pandang, fokus);
           if (tingkat < 0) continue;
-          hidupkan(o.tingkah, dt, o.x, o.y, o.hadap, perhatian(o, Boolean(melaju), adaPejalan));
+          hidupkan(o.tingkah, dt, klip, o.x, o.y, o.hadap, perhatian(o, Boolean(melaju), adaPejalan));
           const teduh = Math.abs(o.x) < 57 && Math.abs(o.y) < 5.8;
-          orang.tambah(m, o.sosok, o.tingkah, tingkat, 1, teduh ? 0.68 : 1, malam * (teduh ? 0.6 : 0.12), bendera(o.tingkah), pejam(o.tingkah, detik));
+          orang.tambah(m, o.sosok, o.tingkah, tingkat, 1, teduh ? 0.68 : 1, malam * (teduh ? 0.6 : 0.12));
         }
       }
       orang.selesai();

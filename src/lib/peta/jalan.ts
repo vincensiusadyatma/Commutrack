@@ -34,7 +34,6 @@ export type Pejalan = Titik & {
   putar: number;
   laju: number;
   langkah: number;
-  diam: number;
   bebas: number;
   gelap: number;
   naik: Tumpangan | null;
@@ -91,7 +90,7 @@ export function keDunia(r: Rangka, x: number, y: number): [number, number] {
   const [c, s] = [Math.cos(r.arah), Math.sin(r.arah)];
   return [r.lng + (x * c - y * s) / perBujur(r.lat), r.lat + (x * s + y * c) / M_PER_DERAJAT];
 }
-export const panjangSiklus = (laju: number) => {
+const panjangSiklus = (laju: number) => {
   const lari = halus(jepit((laju - 2.5) / 0.8, 0, 1));
   return Math.max(0.35, 1.18 * Math.sqrt(laju)) * (1 - lari) + (0.62 * laju + 0.3) * lari;
 };
@@ -198,7 +197,6 @@ export function pejalanDi(peron: Peron[], stasiun: Titik, berikut?: Titik): Peja
     putar: 0,
     laju: 0,
     langkah: 0,
-    diam: 0,
     bebas: 0,
     gelap: 0,
     naik: null,
@@ -333,7 +331,6 @@ function kemudi(j: Pejalan, dt: number, haluan: Xy | null) {
     if (j.berbalik) j.hadap += jepit(sisa * susut(6, dt), -2.6 * dt, 2.6 * dt);
   }
   j.langkah += ((j.laju || (j.berbalik ? LAJU_PUTAR : 0)) * dt) / panjangSiklus(j.laju || LAJU_PUTAR);
-  j.diam = j.laju ? 0 : j.diam + dt;
 }
 
 function pindahkan(j: Pejalan, dt: number, o: Xy, arah: number, tahan: (o: Xy) => void) {
@@ -468,7 +465,6 @@ function dudukkan(j: Pejalan, dt: number, d: Denah) {
   j.y = y + (k.y - y) * u;
   j.hadap = hadap + beda(k.hadap, hadap) * halus(Math.min(1, s.t * 1.7));
   j.laju = 0;
-  j.diam += dt;
   if (!s.bangun && !j.bebas && s.t < 1) {
     const pertama = j.jarak.dalam === 0;
     const serong = d.lintang ? tanda(k.y) * 0.75 : 0.32;
@@ -575,7 +571,8 @@ function lenganLuar(j: Pejalan, w: Dunia, arah: number, [datar, , naik]: Arah, j
   const stasiun = jarakKe(p, j) < JANGKAU_STASIUN ? p : null;
   const [x0, y0] = stasiun ? keLokal(stasiun, j) : [0, 0];
   const beratap = stasiun && Math.abs(x0) < 57 && Math.abs(y0) < 6;
-  const tinggi = stasiun ? halanganDi(stasiun).balok.filter((b) => b[4] > 2.2) : [];
+  const { balok, bulat } = stasiun ? halanganDi(stasiun) : { balok: [], bulat: [] };
+  const tinggi = balok.filter((b) => b[4] > 2.2);
   const gerbong = w.kereta.flatMap((x) => x.gerbong).filter((g) => jarakKe(g, j) < 20);
   for (let t = 0.25; t <= jarak; t += 0.15) {
     const z = j.pinggang + naik * t;
@@ -584,6 +581,7 @@ function lenganLuar(j: Pejalan, w: Dunia, arah: number, [datar, , naik]: Arah, j
     if (stasiun) {
       const [x, y] = keLokal(stasiun, q);
       if (tinggi.some((b) => j.z + z < b[4] + 0.15 && x > b[0] - 0.2 && x < b[1] + 0.2 && y > b[2] - 0.2 && y < b[3] + 0.2)) return t - 0.15;
+      if (bulat.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r + 0.3)) return t - 0.15;
     }
     for (const g of gerbong) {
       const [x, y] = keLokal(g, q);
@@ -627,11 +625,10 @@ export function pemainDari(j: Pejalan, w: Dunia): Pemain {
     z: j.z,
     hadap: j.hadap + (g?.arah ?? 0),
     tampak: j.lengan > BADAN_TAMPAK,
-    laju: j.laju || (j.berbalik ? LAJU_PUTAR : 0),
-    fase: j.langkah,
+    laju: j.laju,
+    berputar: j.berbalik,
     toleh: jepit(beda(j.pandang, j.hadap), -LEHER, LEHER),
     angguk: 0.55 * j.tunduk,
-    diam: j.diam,
     duduk: j.duduk ? halus(j.duduk.t) : 0,
     kursi: g ? w.denah(g).tinggiKursi : 0,
     kereta: j.naik && { no: j.naik.no, urut: j.naik.urut, kursi: j.duduk?.kursi ?? null },

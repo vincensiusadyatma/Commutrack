@@ -303,6 +303,7 @@ export const EN: Record<string, string> = {
   "CCTV: Pemerintah Kota Yogyakarta, JITV Pemda DIY, dan situs CCTV stasiun DJKA Kemenhub.":
     "CCTV: Yogyakarta City Government, JITV (DIY Government), and the DJKA (Ministry of Transportation) station CCTV site.",
   "Cuaca: ramalan Open-Meteo.com (CC-BY 4.0).": "Weather: Open-Meteo.com forecast (CC-BY 4.0).",
+  "Karakter dan gerak orang di mode 3D: Microsoft Rocketbox (MIT).": "Characters and motion in 3D mode: Microsoft Rocketbox (MIT).",
   "Cuaca di peta adalah ramalan per jam untuk area sekitar 11 km, bukan pengukuran di stasiun.":
     "Weather on the map is an hourly forecast for an area of about 11 km, not a measurement at the station.",
   "Hari libur: SKB 3 Menteri.": "Public holidays: joint ministerial decree (SKB 3 Menteri).",

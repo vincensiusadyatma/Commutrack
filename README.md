@@ -51,7 +51,7 @@ Tekan 3D. Keretanya mengerem masuk peron, membuka pintu, menutupnya lagi, lalu b
   <img src="docs/stasiun.webp" width="100%" alt="Tiga stasiun dalam mode 3D: KA Bandara YIA berangkat dari Yogyakarta, MRT tiba di Blok M yang beratap lengkung kaca, dan KRL berhenti di Brambanan pada sore hari lalu membuka pintunya">
 </p>
 
-Tiap stasiun punya papan nama, papan LED, kios, bangku, mesin tiket, penumpang yang menunggu, sampai motor yang parkir di depannya. Semuanya dibangun dari kode.
+Tiap stasiun punya papan nama, papan LED, kios, bangku, mesin tiket, penumpang yang menunggu, sampai motor yang parkir di depannya. Semuanya dibangun dari kode, kecuali orangnya.
 
 <p align="center">
   <img src="docs/siang-malam.webp" width="100%" alt="Stasiun Yogyakarta dari pukul 16:30 sampai 19:00: langit membiru, menjingga, lalu gelap, sementara jendela dan lampu taman menyala">
@@ -138,7 +138,9 @@ Kodenya ada di `src/lib/posisi.ts`.
 
 Petaknya dari OpenFreeMap, tetapi gaya petanya ditulis sendiri di `src/lib/peta/gaya.ts`. Isinya 17 lapisan, sedangkan gaya Bright milik OpenFreeMap 119, dan setiap lapisan digambar ulang tiap kali peta digeser. Kereta 2D punya kanvas sendiri supaya kereta yang bergerak tidak ikut menggambar ulang petanya.
 
-Repo ini tidak memuat berkas 3D. Badan kereta disusun dari ukuran di `src/lib/model3d/profil.ts`, sedangkan muka dan livery dilukis ke kanvas lalu ditempel. Orangnya pun begitu: delapan bentuk tubuh dengan kerangka 19 tulang. Wajah dan warna bajunya diacak, dan geraknya dihitung per orang, jadi tidak ada dua orang yang bergerak seirama.
+Kereta dan stasiunnya tidak memakai berkas 3D. Badan kereta disusun dari ukuran di `src/lib/model3d/profil.ts`, sedangkan muka dan livery dilukis ke kanvas lalu ditempel.
+
+Orangnya memakai 12 karakter dan rekaman gerak manusia dari Microsoft Rocketbox, dipadatkan menjadi 1,2 MB di `public/orang/`. Warna baju, warna kerudung, dan tinggi badannya diacak, dan klip geraknya dicampur per orang, jadi tidak ada dua orang yang bergerak seirama.
 
 three.js baru diunduh saat tombol 3D atau Model ditekan. Layar rancangan yang tampil selama menunggu memasang bagian keretanya sesuai kemajuan yang sebenarnya. Kalau geraknya tersendat, mutunya diturunkan bertahap, dan perangkat itu memulai dari mutu rendah selama dua minggu berikutnya.
 
@@ -196,7 +198,7 @@ GitHub Actions menjalankan lint dan ketiga pemeriksaan itu setiap push dan setia
 | `src/components/panel/` | Isi panel samping: daftar kereta, rute, stasiun, cari perjalanan |
 | `src/components/kontrol/` | Lapisan peta dan kontrol di atasnya, termasuk layar rancangan kereta |
 | `src/lib/peta/` | Gaya peta, loop animasi, kereta 2D, GeoJSON, pencari perlintasan dan pohon, serta mode jalan di `jalan.ts` dan `mataOrang.ts` |
-| `src/lib/model3d/` | Kereta, stasiun, properti, dan cahaya dalam three.js. `pamer.ts` adalah penampil modelnya, dengan isi gerbong di `ruang.ts` dan `kabin.ts`, bahan di `bahanPamer.ts`, dan pascaproses di `pasca.ts`. Orang disusun di `tubuh.ts` dan `orang.ts`, digerakkan oleh `pose.ts` dan `tingkah.ts`, lalu disebar oleh `penumpang.ts` dan `keramaian.ts` |
+| `src/lib/model3d/` | Kereta, stasiun, properti, dan cahaya dalam three.js. `pamer.ts` adalah penampil modelnya, dengan isi gerbong di `ruang.ts` dan `kabin.ts`, bahan di `bahanPamer.ts`, dan pascaproses di `pasca.ts`. Orang dimuat oleh `asetOrang.ts`, digambar oleh `orang.ts`, digerakkan oleh `pose.ts` dan `tingkah.ts`, lalu disebar oleh `penumpang.ts` dan `keramaian.ts` |
 | `src/lib/posisi.ts` | Posisi kereta dan keberangkatan dari jadwal |
 | `src/lib/perjalanan.ts` | Pencarian rute dengan ganti kereta dan pindah moda |
 | `src/lib/tarif.ts` | Tabel tarif MRT dan perkiraan tarif KRL dan LRT |
@@ -221,6 +223,7 @@ GitHub Actions menjalankan lint dan ketiga pemeriksaan itu setiap push dan setia
 - Jadwal Jabodetabek: GAPEKA 2026, dengan daftar stasiun dari Open-KRL (CC BY 4.0). Rinciannya di `catatan` dalam `src/data/jadwal-jabodetabek.json`.
 - Peta dan rel: © kontributor OpenStreetMap (ODbL), petak dari OpenFreeMap.
 - Foto: Wikimedia Commons. Pembuat dan lisensinya ada di `src/data/foto.json` dan tampil di aplikasi.
+- Karakter dan rekaman gerak orang: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT), lisensinya di `public/orang/LICENSE.txt`.
 - Tarif MRT: tabel antarstasiun di Wikipedia, dicocokkan dengan jadwalkeretaapi.com.
 - Cuaca: Open-Meteo (CC BY 4.0), gratis tanpa kunci untuk pemakaian nonkomersial.
 - Libur nasional: SKB 3 Menteri (setneg.go.id).

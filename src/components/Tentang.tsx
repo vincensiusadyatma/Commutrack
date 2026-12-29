@@ -20,6 +20,7 @@ const BAGIAN: [string, string[]][] = [
       "Foto: Wikimedia Commons; pembuat dan lisensi tertulis di bawah tiap foto.",
       "CCTV: Pemerintah Kota Yogyakarta, JITV Pemda DIY, dan situs CCTV stasiun DJKA Kemenhub.",
       "Cuaca: ramalan Open-Meteo.com (CC-BY 4.0).",
+      "Karakter dan gerak orang di mode 3D: Microsoft Rocketbox (MIT).",
       "Hari libur: SKB 3 Menteri.",
     ],
   ],

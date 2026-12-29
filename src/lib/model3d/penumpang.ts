@@ -1,7 +1,7 @@
 import type { JenisGerbong, KunciGaya } from "@/lib/gerbong";
 import { denahGerbong } from "./denah";
 import { kursiMasinis } from "./kabin";
-import { acakDari, type Sosok, sosokAcak } from "./orang";
+import { acakDari, type Sosok, sosokAcak, sosokPetugas } from "./orang";
 import { PROFIL } from "./profil";
 import { buatTingkah, type Kebiasaan, type Tingkah } from "./tingkah";
 
@@ -44,7 +44,7 @@ export const ramaiPada = (menit: number) => {
 };
 
 const MAKS_GERBONG = 48;
-const TINGGI_KURSI_MASINIS = 0.5;
+const TINGGI_KURSI = 0.44;
 const gerbongCache = new Map<string, Penumpang[]>();
 export function penumpangGerbong(no: string, urut: number, g: KunciGaya, jenis: JenisGerbong, ramai: number): Penumpang[] {
   const tingkat = Math.round(ramai * 5) / 5;
@@ -68,8 +68,9 @@ export function penumpangGerbong(no: string, urut: number, g: KunciGaya, jenis: 
       sosok,
       tingkah: buatTingkah(
         undi(() => w, DUDUK),
+        sosok.wanita,
         acakDari(f),
-        d.tinggiKursi / sosok.tinggi,
+        d.tinggiKursi - TINGGI_KURSI,
       ),
       kursi: i,
     });
@@ -80,26 +81,28 @@ export function penumpangGerbong(no: string, urut: number, g: KunciGaya, jenis: 
     const s = Math.sign(y);
     const sosok = sosokAcak(n);
     hasil.push({
-      x: x - s * 0.11 * sosok.tinggi,
-      y: y - s * 0.27 * sosok.tinggi,
+      x: x - s * 0.11,
+      y: y - s * 0.27,
       z: d.zl,
       hadap: (s * Math.PI) / 2,
       sosok,
-      tingkah: buatTingkah("pegang", acakDari(f)),
+      tingkah: buatTingkah("pegang", sosok.wanita, acakDari(f)),
     });
   }
   d.pintu.forEach((c) => {
     for (const s of [-1, 1]) {
       const [u, w, f, n, e] = [a(), a(), Math.floor(a() * 1e6), Math.floor(a() * 1e6), a() < 0.5 ? -1 : 1];
       if (u > 0.12 + 0.5 * tingkat) continue;
+      const sosok = sosokAcak(n);
       hasil.push({
         x: c + e * (d.lebarPintu / 2 - 0.03),
         y: s * (d.yw - 0.3),
         z: d.zl,
         hadap: (-s * Math.PI) / 2 + (w - 0.5) * 0.9,
-        sosok: sosokAcak(n),
+        sosok,
         tingkah: buatTingkah(
           undi(() => w, BERDIRI),
+          sosok.wanita,
           acakDari(f),
         ),
       });
@@ -107,15 +110,7 @@ export function penumpangGerbong(no: string, urut: number, g: KunciGaya, jenis: 
   });
   if (jenis === "depan") {
     const [x, y, z] = kursiMasinis(PROFIL[g]);
-    const sosok = sosokAcak(benih);
-    hasil.push({
-      x,
-      y,
-      z: z - TINGGI_KURSI_MASINIS,
-      hadap: 0,
-      tingkah: buatTingkah("masinis", a, TINGGI_KURSI_MASINIS / sosok.tinggi),
-      sosok: { ...sosok, model: 1, ragam: [1, 0, 0.93, 0], warna: [sosok.warna[0], 0xe8ecef, 0x1d2430, 0] },
-    });
+    hasil.push({ x, y, z: z - TINGGI_KURSI, hadap: 0, tingkah: buatTingkah("masinis", false, a), sosok: sosokPetugas(benih) });
   }
   if (gerbongCache.size >= MAKS_GERBONG) gerbongCache.delete(gerbongCache.keys().next().value!);
   gerbongCache.set(kunci, hasil);
@@ -126,13 +121,13 @@ const BANGKU = [-48, -36, -24, -12, 0, 12, 24, 36, 48];
 export function penumpangPeron(nama: string, bangunan: "besar" | "kecil" | null): Penumpang[] {
   const a = acakDari(benihTeks(nama));
   const hasil: Penumpang[] = [];
-  const tambah = (x: number, y: number, z: number, hadap: number, kebiasaan: Kebiasaan, langkah?: Langkah, kursi = 0) => {
+  const tambah = (x: number, y: number, z: number, hadap: number, kebiasaan: Kebiasaan, langkah?: Langkah) => {
     const sosok = sosokAcak(Math.floor(a() * 1e6));
-    hasil.push({ x, y, z, hadap, sosok, tingkah: buatTingkah(kebiasaan, a, kursi / sosok.tinggi, sosok.langkahKecil ? 0.72 : 1), langkah });
+    hasil.push({ x, y, z, hadap, sosok, tingkah: buatTingkah(kebiasaan, sosok.wanita, a), langkah });
   };
   for (const s of [-1, 1]) {
     const keRel = (-s * Math.PI) / 2;
-    for (const x of BANGKU) for (const dx of [-0.6, 0.05, 0.65]) if (a() < 0.38) tambah(x + dx, s * 4.62, 0.9, keRel, undi(a, DUDUK), undefined, 0.44);
+    for (const x of BANGKU) for (const dx of [-0.6, 0.05, 0.65]) if (a() < 0.38) tambah(x + dx, s * 4.62, 0.9, keRel, undi(a, DUDUK));
     tambah(15.5, s * 4.52, 0.9, keRel, "obrol");
     for (let i = 0; i < 15; i++) {
       const x = -55 + a() * 110;
