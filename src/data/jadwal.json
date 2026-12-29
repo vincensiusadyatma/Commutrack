@@ -1,5 +1,5 @@
 {
-  "catatan": "Yogyakarta→Palur: ambon.tribunnews.com (berlaku 1 Des 2026). Palur→Yogyakarta: detikjateng (berlaku 1 Des 2026). Yogyakarta→Bandara YIA (R = Reguler, X = Xpress): jogja.tribunnews.com (1 Des 2026). Prameks Yogyakarta–Kutoarjo dan Kebumen: GAPEKA 2026 (KP-DJKA 116/2026, berlaku 1 Des 2026) dari 168railway.com, dicocokkan dengan detik.com; nomor PMK = nomor kereta resmi. Nomor KRL dan YIA = urutan jam berangkat, bukan nomor resmi. Koordinat stasiun: titik stasiun OpenStreetMap yang ditempel ke rel.",
+  "catatan": "Yogyakarta→Palur: ambon.tribunnews.com (berlaku 1 Des 2026). Palur→Yogyakarta: detikjateng (berlaku 1 Des 2026). Yogyakarta→Bandara YIA (R = Reguler, X = Xpress): jogja.tribunnews.com (1 Des 2026). Bandara YIA→Yogyakarta: jam berangkat dari jogjapolitan.harianjogja.com (3-27 Des 2026), jam tiba dari tabel GAPEKA di keretaapikita.com. Prameks Yogyakarta–Kutoarjo dan Kebumen: GAPEKA 2026 (KP-DJKA 116/2026, berlaku 1 Des 2026) dari 168railway.com, dicocokkan dengan detik.com; nomor PMK = nomor kereta resmi. Nomor KRL dan YIA = urutan jam berangkat, bukan nomor resmi. Koordinat stasiun: titik stasiun OpenStreetMap yang ditempel ke rel.",
   "stasiun": {
     "palur": [
       {
@@ -996,6 +996,231 @@
       "jam": [
         "20:12",
         "20:47"
+      ]
+    },
+    {
+      "no": "YIA-R 13",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "05:16",
+        "05:55"
+      ]
+    },
+    {
+      "no": "YIA-R 14",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "06:20",
+        "06:59"
+      ]
+    },
+    {
+      "no": "YIA-X 14",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "07:00",
+        "07:35"
+      ]
+    },
+    {
+      "no": "YIA-R 15",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "07:46",
+        "08:25"
+      ]
+    },
+    {
+      "no": "YIA-X 15",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "08:40",
+        "09:15"
+      ]
+    },
+    {
+      "no": "YIA-X 16",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "09:05",
+        "09:40"
+      ]
+    },
+    {
+      "no": "YIA-R 16",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "09:53",
+        "10:32"
+      ]
+    },
+    {
+      "no": "YIA-X 17",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "10:20",
+        "10:55"
+      ]
+    },
+    {
+      "no": "YIA-X 18",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "10:54",
+        "11:29"
+      ]
+    },
+    {
+      "no": "YIA-R 17",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "11:35",
+        "12:14"
+      ]
+    },
+    {
+      "no": "YIA-X 19",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "12:24",
+        "12:59"
+      ]
+    },
+    {
+      "no": "YIA-R 18",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "13:25",
+        "14:04"
+      ]
+    },
+    {
+      "no": "YIA-X 20",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "14:45",
+        "15:20"
+      ]
+    },
+    {
+      "no": "YIA-R 19",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "14:56",
+        "15:35"
+      ]
+    },
+    {
+      "no": "YIA-R 20",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "15:20",
+        "15:59"
+      ]
+    },
+    {
+      "no": "YIA-X 21",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "15:45",
+        "16:20"
+      ]
+    },
+    {
+      "no": "YIA-X 22",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "16:17",
+        "16:52"
+      ]
+    },
+    {
+      "no": "YIA-R 21",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "17:00",
+        "17:39"
+      ]
+    },
+    {
+      "no": "YIA-R 22",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "17:34",
+        "18:13"
+      ]
+    },
+    {
+      "no": "YIA-X 23",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "18:00",
+        "18:35"
+      ]
+    },
+    {
+      "no": "YIA-X 24",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "18:54",
+        "19:29"
+      ]
+    },
+    {
+      "no": "YIA-R 23",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "19:46",
+        "20:25"
+      ]
+    },
+    {
+      "no": "YIA-X 25",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "20:15",
+        "20:50"
+      ]
+    },
+    {
+      "no": "YIA-R 24",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "20:55",
+        "21:34"
+      ]
+    },
+    {
+      "no": "YIA-X 26",
+      "rute": "yia",
+      "tujuan": "Yogyakarta",
+      "jam": [
+        "21:30",
+        "22:05"
       ]
     },
     {

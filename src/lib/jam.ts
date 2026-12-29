@@ -1,3 +1,5 @@
+import { tanggalWib } from "./hari";
+
 let acuanNyata = Date.now();
 let acuanSim = acuanNyata;
 let laju = 1;
@@ -18,6 +20,8 @@ export function setelWaktu(ms: number) {
   acuanSim = ms;
   ubah();
 }
+
+export const setelTanggal = (tanggal: string) => setelWaktu(waktu().getTime() + Date.parse(tanggal) - Date.parse(tanggalWib(waktu())));
 
 export function setelLaju(x: number) {
   const kini = Date.now();

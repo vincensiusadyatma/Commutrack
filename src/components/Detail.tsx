@@ -1,12 +1,14 @@
-import { tx } from "@/lib/bahasa";
+import { formatLagi, tx } from "@/lib/bahasa";
 import { useState } from "react";
 import Image from "next/image";
 import dataFoto from "@/data/foto.json";
 import type { Rute } from "@/data/rute";
-import { formatLagi, menitDari, menitTrip, sisaMenit, status, urutan, type Aktif, type Stasiun, type Trip } from "@/lib/posisi";
+import { menitTrip, SEHARI, sisaMenit, status, urutan, type Aktif, type Stasiun, type Trip } from "@/lib/posisi";
 import { BellRing, Check, Cuboid, Share2, X } from "lucide-react";
 import { teksDi } from "@/lib/langit";
-import { msHariIni, unduhPengingat } from "@/lib/pengingat";
+import { awalHari } from "@/lib/hari";
+import { waktu } from "@/lib/jam";
+import { bisaDiingatkan, unduhPengingat } from "@/lib/pengingat";
 import { PAPAN } from "./panel/Umum";
 
 type InfoFoto = { src: string; pembuat: string; lisensi: string; sumber: string };
@@ -148,6 +150,7 @@ type Props = {
   trip: Trip;
   stasiun: Stasiun[];
   now: number | null;
+  besok: boolean;
   aktif: Aktif | undefined;
   onTutup: () => void;
   onStasiun: (s: Stasiun) => void;
@@ -159,7 +162,7 @@ type Props = {
   onModel: () => void;
 };
 
-export default function Detail({ trip, rute, stasiun, now, aktif, tarif, stasiunku, salin, onBagikan, onModel, onTutup, onStasiun }: Props) {
+export default function Detail({ trip, rute, stasiun, now, besok, aktif, tarif, stasiunku, salin, onBagikan, onModel, onTutup, onStasiun }: Props) {
   const s = urutan(trip, stasiun);
   const st = now === null ? "belum" : status(trip, stasiun, now);
   const [lihat, setLihat] = useState<Stasiun | null>(null);
@@ -174,7 +177,7 @@ export default function Detail({ trip, rute, stasiun, now, aktif, tarif, stasiun
         ? tx("Berhenti di {0} · berangkat {1}", { 0: aktif.berikutnya, 1: aktif.tiba })
         : tx("Menuju {0} · tiba {1}", { 0: aktif.berikutnya, 1: aktif.tiba })
       : st === "belum"
-        ? tx("Berangkat {0} dari {1}", { 0: trip.jam[0], 1: s[0].nama })
+        ? tx(besok ? "Berangkat besok {0} dari {1}" : "Berangkat {0} dari {1}", { 0: trip.jam[0], 1: s[0].nama })
         : tx("Sudah tiba di {0} {1}", { 0: trip.tujuan, 1: akhirJam });
 
   const m = menitTrip(trip);
@@ -193,9 +196,9 @@ export default function Detail({ trip, rute, stasiun, now, aktif, tarif, stasiun
   ];
   const iKu = s.findIndex((x) => x.kode === stasiunku);
   const iIngat = iKu >= 0 && iKu < s.length - 1 ? iKu : 0;
-  const nyata = menitDari(new Date());
-  const menitIngat = m[iIngat] >= 1440 && nyata < 180 ? m[iIngat] - 1440 : m[iIngat];
-  const bisaIngat = now !== null && menitIngat - nyata > 10;
+  const menitIngat = m[iIngat] >= 1440 && now !== null && now < 180 ? m[iIngat] - 1440 : m[iIngat];
+  const msIngat = awalHari(waktu()) + (menitIngat + (besok ? SEHARI : 0)) * 60_000;
+  const bisaIngat = (besok || now !== null) && bisaDiingatkan(msIngat);
 
   return (
     <section aria-label={tx("Detail {0}", { 0: trip.no })}>
@@ -245,7 +248,7 @@ export default function Detail({ trip, rute, stasiun, now, aktif, tarif, stasiun
               unduhPengingat(
                 tx("Kereta {0}", { 0: trip.no }),
                 tx("Kereta {0} ke {1} berangkat {2} dari {3}", { 0: trip.no, 1: trip.tujuan, 2: trip.jam[iIngat], 3: s[iIngat].nama }),
-                msHariIni(menitIngat),
+                msIngat,
               )
             }
             title={`${tx("Ingatkan 10 mnt sebelum")} ${trip.jam[iIngat]} ${tx("di")} ${s[iIngat].nama}`}

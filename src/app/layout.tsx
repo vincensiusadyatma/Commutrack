@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Figtree } from "next/font/google";
 import DaftarSW from "@/components/DaftarSW";
 import PencatatGalat from "@/components/PencatatGalat";
+import { SITUS } from "@/lib/situs";
 import "./globals.css";
 
 const figtree = Figtree({
@@ -13,14 +14,15 @@ const JUDUL = "Commutrack: Jogja & Jabodetabek";
 const DESKRIPSI = "Jadwal dan posisi perkiraan kereta commuter di Jawa Tengah & DIY serta Jabodetabek.";
 
 export const metadata: Metadata = {
-  title: JUDUL,
+  metadataBase: new URL(SITUS),
+  title: { default: JUDUL, template: "%s · Commutrack" },
   description: DESKRIPSI,
   openGraph: {
-    title: JUDUL,
-    description: DESKRIPSI,
+    siteName: "Commutrack",
     locale: "id_ID",
     type: "website",
   },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = { viewportFit: "cover", themeColor: "#121212" };

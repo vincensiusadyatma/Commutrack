@@ -1,11 +1,12 @@
-import { tx } from "@/lib/bahasa";
+import { formatLagi, tx, useBahasa } from "@/lib/bahasa";
 import { useDeferredValue, useMemo } from "react";
 import { Skeleton } from "./Skeleton";
 import { IkonRute } from "../Detail";
+import PilihTanggal, { tulisTanggal, useTanggal } from "../PilihTanggal";
 import { BARIS, KosongCari } from "./Umum";
 import { useData } from "@/lib/konteks";
 import type { GrupSistem } from "@/lib/data";
-import { formatLagi, menitTrip, posisi, status, urutan, type Aktif } from "@/lib/posisi";
+import { menitTrip, posisi, status, urutan, type Aktif } from "@/lib/posisi";
 
 type Props = {
   now: number | null;
@@ -21,6 +22,8 @@ type Props = {
 
 export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan, batas, onTambah, onKereta }: Props) {
   const { RUTE, TRIPS: trips, stasiunRute, relRute, grupRute } = useData();
+  const bahasa = useBahasa();
+  const tanggal = useTanggal();
   const ruteDari = (id: string) => RUTE.find((r) => r.id === id)!;
   const cari = useDeferredValue(q).trim().toLowerCase();
   const tujuanList = useMemo(
@@ -64,12 +67,13 @@ export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan
         </label>
       )}
       <div className="mb-1 flex items-baseline justify-between gap-3">
-        <h2 className="text-judul font-semibold text-teks">{tx("Jadwal hari ini")}</h2>
+        <h2 className="text-judul font-semibold text-teks">{tx("Jadwal {0}", { 0: tulisTanggal(tanggal, bahasa) })}</h2>
         <span className="text-kecil tabular-nums text-teks-redup">
           {trips.length} {tx("kereta ·")} {kereta.length} {tx("berjalan")}
         </span>
       </div>
-      <ul className="-mx-2">
+      <PilihTanggal />
+      <ul className="-mx-2 mt-1">
         {now === null
           ? Array.from({ length: 5 }, (_, i) => (
               <li key={i} className="p-2" aria-hidden="true">

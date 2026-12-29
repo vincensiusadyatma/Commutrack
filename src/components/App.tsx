@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { ArrowLeft, ChevronUp, Map as IkonPeta, MapPin, Moon, PanelLeftClose, Route, Search, Sun, TrainFront, X } from "lucide-react";
 import { jamDari, keberangkatan, keretaAktif, menitDari, menitTrip, posisi, urutan } from "@/lib/posisi";
 import type { GrupSistem, IdWilayah } from "@/lib/data";
+import { tanggalWib } from "@/lib/hari";
 import { waktu } from "@/lib/jam";
 import { PERUBAHAN, type Perubahan } from "@/lib/perubahan";
 import { useData } from "@/lib/konteks";
@@ -19,6 +20,7 @@ import { useRencana } from "./panel/useRencana";
 import { bagikanTautan } from "@/lib/bagikan";
 import { ambil, taruh } from "@/lib/simpan";
 import Link from "next/link";
+import { hariIni, useTanggal } from "./PilihTanggal";
 import DetailCctv from "./DetailCctv";
 import Frekuensi from "./Frekuensi";
 import ChipSistem from "./panel/ChipSistem";
@@ -54,6 +56,8 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
     atribusi,
     RUTE,
     TRIPS: trips,
+    JADWAL,
+    tripNo,
     SEMUA_STASIUN,
     stasiunRute,
     relRute,
@@ -64,7 +68,6 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
     CCTV,
     cctvDekat,
     tarifRute,
-    berlaku,
   } = useData();
   const ruteDari = (id: string) => RUTE.find((r) => r.id === id)!;
   const bahasa = useBahasa();
@@ -111,12 +114,16 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
 
   const kereta = useMemo(() => (now === null ? [] : keretaAktif(trips, stasiunRute, now, relRute)), [now, trips, stasiunRute, relRute]);
   const ke = (lat: number, lng: number) => setFokus({ lat, lng });
-  const tripPilih = trips.find((t) => t.no === pilih);
+  const tripPilih = pilih ? tripNo(pilih) : undefined;
+  const tanggal = useTanggal();
+  const [tanggalPilih, setTanggalPilih] = useState("");
+  const besok = Boolean(tripPilih && tanggalPilih > tanggal);
   const bukaDetail = useCallback(
-    (no: string) => {
-      const t = trips.find((x) => x.no === no);
+    (no: string, besok = false) => {
+      const t = tripNo(no);
       if (!t) return;
       setPilih(no);
+      setTanggalPilih(tanggalWib(new Date(waktu().getTime() + (besok || (!trips.includes(t) && JADWAL.besok.includes(t)) ? 86_400_000 : 0))));
       setPilihKamera(null);
       setPanel("separuh");
       setPilihStasiun(null);
@@ -126,7 +133,7 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
       const asal = urutan(t, s)[0];
       setFokus({ lat: k?.lat ?? asal.lat, lng: k?.lng ?? asal.lng, kereta: true });
     },
-    [trips, stasiunRute, relRute],
+    [tripNo, trips, JADWAL, stasiunRute, relRute],
   );
   const stasiunTerpilih = SEMUA_STASIUN.find((s) => s.kode === pilihStasiun);
   const bukaStasiun = useCallback(
@@ -177,15 +184,16 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
     const p = new URLSearchParams(window.location.search);
     const kereta = p.get("kereta");
     const stasiun = p.get("stasiun");
-    if (kereta && trips.some((t) => t.no === kereta)) bukaDetail(kereta);
+    if (kereta && tripNo(kereta)) bukaDetail(kereta);
     else if (stasiun) bukaStasiun(stasiun);
   }, []);
   useEffect(() => {
     const p = new URLSearchParams({ wilayah });
     if (tripPilih) p.set("kereta", tripPilih.no);
     else if (stasiunTerpilih) p.set("stasiun", stasiunTerpilih.kode);
+    if (tanggal !== hariIni()) p.set("tanggal", tanggal);
     window.history.replaceState(null, "", `?${p}`);
-  }, [wilayah, tripPilih, stasiunTerpilih]);
+  }, [wilayah, tripPilih, stasiunTerpilih, tanggal]);
   const bagikan = async () => {
     const judulTautan = tripPilih ? tx("Kereta {0}", { 0: tripPilih.no }) : (stasiunTerpilih?.nama ?? judul);
     if (!(await bagikanTautan(window.location.href, judulTautan))) return;
@@ -219,7 +227,7 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
     ];
   };
   const adaDetail = Boolean(tripPilih || stasiunTerpilih || rutePilih || kameraPilih);
-  const berikut = useMemo(() => (now === null ? null : keberangkatan(trips, stasiunRute, stasiunku, now, 1)[0]), [now, trips, stasiunRute, stasiunku]);
+  const berikut = useMemo(() => (now === null ? null : keberangkatan(JADWAL, stasiunRute, stasiunku, now, 1)[0]), [now, JADWAL, stasiunRute, stasiunku]);
   const kunciKonten = `${tab}-${pilih ?? ""}-${pilihStasiun ?? ""}-${pilihRute ?? ""}-${pilihKamera ?? ""}`;
 
   const namaTab = (t: Tab) => (bahasa === "en" ? TAB_EN[t] : t);
@@ -365,7 +373,8 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
                 trip={tripPilih}
                 rute={ruteDari(tripPilih.rute)}
                 stasiun={stasiunRute(tripPilih.rute)}
-                now={now}
+                now={besok ? null : now}
+                besok={besok}
                 aktif={kereta.find((k) => k.no === tripPilih.no)}
                 tarif={tarifRute(ruteDari(tripPilih.rute))}
                 stasiunku={stasiunku}
@@ -384,7 +393,9 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
               <DetailStasiun
                 stasiun={stasiunTerpilih}
                 layanan={layananDi(stasiunTerpilih.kode).join(" · ")}
-                berangkat={now === null ? [] : keberangkatan(trips, stasiunRute, stasiunTerpilih.kode, now).map((b) => ({ ...b, rute: ruteDari(b.trip.rute) }))}
+                berangkat={
+                  now === null ? [] : keberangkatan(JADWAL, stasiunRute, stasiunTerpilih.kode, now).map((b) => ({ ...b, rute: ruteDari(b.trip.rute) }))
+                }
                 kamera={cctvDekat(stasiunTerpilih)}
                 favorit={favorit.includes(stasiunTerpilih.kode)}
                 salin={salin}
@@ -451,7 +462,7 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
             )}
             {!adaDetail && tab === "Stasiun" && <TabStasiun q={q} onStasiun={bukaStasiun} />}
             <p className="mt-5 text-mini leading-relaxed text-teks-redup">
-              {tx("Posisi kereta adalah perkiraan menurut jadwal, bukan lokasi GPS. Jadwal berlaku sejak")} {tx(berlaku)}
+              {tx("Posisi kereta adalah perkiraan menurut jadwal, bukan lokasi GPS. Jadwal berlaku sejak {berlaku}")}
               {tx(". Data peta © kontributor OpenStreetMap ·")} {tx(atribusi)} {tx("· Tidak berafiliasi dengan KAI Commuter ·")}{" "}
               <Link href="/tentang" className="underline underline-offset-2 hover:text-teks">
                 {tx("Tentang")}

@@ -3,16 +3,17 @@ import { useMemo, useState } from "react";
 import { ArrowDownUp, Check, Footprints, Share2, Star } from "lucide-react";
 import { bagikanTautan } from "@/lib/bagikan";
 import { useData } from "@/lib/konteks";
-import { cariPerjalanan } from "@/lib/perjalanan";
-import { jamDari } from "@/lib/posisi";
+import { cariPerjalanan, jumlahNaik } from "@/lib/perjalanan";
+import { jamDari, SEHARI } from "@/lib/posisi";
 import { tulisTarif } from "@/lib/tarif";
+import PilihTanggal, { hariIni, useTanggal } from "../PilihTanggal";
 import type { Rencana } from "./useRencana";
 
 type Props = {
   now: number | null;
   asalBawaan: string;
   rencana: Rencana;
-  onKereta: (no: string) => void;
+  onKereta: (no: string, besok: boolean) => void;
 };
 
 const PILIHAN =
@@ -21,10 +22,11 @@ const TOMBOL =
   "inline-flex min-h-11 items-center gap-1.5 rounded-full bg-latar px-3 text-kecil font-medium text-teks transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks md:min-h-7";
 
 export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: Props) {
-  const { SEMUA_STASIUN, TRIPS, stasiunRute, pindah, layananDi, warnaRute, tarifPerjalanan, tarifDariJarak } = useData();
+  const { SEMUA_STASIUN, JADWAL, stasiunRute, pindah, layananDi, warnaRute, tarifPerjalanan, tarifPerkiraan } = useData();
   const { wilayah, nilai, ubah, favorit, gantiFavorit } = rencana;
   const dari = nilai.dari || asalBawaan;
-  const { ke, jam } = nilai;
+  const { ke, jam, tiba, sedikit } = nilai;
+  const tanggal = useTanggal();
   const [disalin, setDisalin] = useState(false);
 
   const label = useMemo(() => {
@@ -38,13 +40,16 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
   const [j, m] = jam.split(":").map(Number);
   const mulai = jam ? j * 60 + m : now;
   const hasil = useMemo(
-    () => (mulai === null || !ke || dari === ke ? [] : cariPerjalanan(TRIPS, stasiunRute, pindah, dari, ke, mulai)),
-    [TRIPS, stasiunRute, pindah, dari, ke, mulai],
+    () => (mulai === null || !ke || dari === ke ? [] : cariPerjalanan(JADWAL, stasiunRute, pindah, dari, ke, mulai, { tiba, sedikit })),
+    [JADWAL, stasiunRute, pindah, dari, ke, mulai, tiba, sedikit],
   );
   const tersimpan = favorit.some((p) => p.dari === dari && p.ke === ke);
 
   const bagikan = async () => {
     const p = new URLSearchParams({ wilayah, dari, ke, jam: jam || jamDari(hasil[0].pergi) });
+    if (tiba) p.set("tiba", "1");
+    if (sedikit) p.set("sedikit", "1");
+    if (tanggal !== hariIni()) p.set("tanggal", tanggal);
     if (await bagikanTautan(`${window.location.origin}/?${p}`, `${nama(dari)} → ${nama(ke)}`)) {
       setDisalin(true);
       setTimeout(() => setDisalin(false), 2000);
@@ -61,7 +66,7 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
             <button
               key={`${p.dari}-${p.ke}`}
               type="button"
-              onClick={() => ubah({ ...p, jam: "" })}
+              onClick={() => ubah({ ...nilai, ...p, jam: "", tiba: false })}
               aria-pressed={p.dari === dari && p.ke === ke}
               className={`${TOMBOL} aria-pressed:bg-aksen aria-pressed:text-stone-950`}
             >
@@ -101,20 +106,38 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2 text-kecil text-teks-redup">
-          {tx("Berangkat")}
+        <div className="flex items-center gap-1.5">
+          <select
+            aria-label={tx("Patokan jam")}
+            value={tiba ? "tiba" : "berangkat"}
+            onChange={(e) => ubah({ ...nilai, tiba: e.target.value === "tiba", jam: jam || (now === null ? "" : jamDari(Math.min(now + 60, SEHARI - 1))) })}
+            className="min-h-11 rounded-lg bg-latar px-2 text-base text-teks focus-visible:outline-2 focus-visible:outline-aksen-teks md:min-h-8 md:text-isi"
+          >
+            <option value="berangkat">{tx("Berangkat")}</option>
+            <option value="tiba">{tx("Tiba sebelum")}</option>
+          </select>
           <input
             type="time"
+            aria-label={tiba ? tx("Tiba sebelum") : tx("Berangkat")}
             value={jam || (now === null ? "" : jamDari(now))}
-            onChange={(e) => ubah({ ...nilai, jam: e.target.value })}
+            onChange={(e) => ubah({ ...nilai, jam: e.target.value, tiba: tiba && e.target.value !== "" })}
             className="min-h-11 rounded-lg bg-latar px-2.5 text-base text-teks focus-visible:outline-2 focus-visible:outline-aksen-teks md:min-h-8 md:text-isi"
           />
-        </label>
+        </div>
+        <PilihTanggal className="bg-latar" />
         {jam && (
-          <button type="button" onClick={() => ubah({ ...nilai, jam: "" })} className={TOMBOL}>
+          <button type="button" onClick={() => ubah({ ...nilai, jam: "", tiba: false })} className={TOMBOL}>
             {tx("Sekarang")}
           </button>
         )}
+        <button
+          type="button"
+          onClick={() => ubah({ ...nilai, sedikit: !sedikit })}
+          aria-pressed={sedikit}
+          className={`${TOMBOL} aria-pressed:bg-aksen aria-pressed:text-stone-950`}
+        >
+          {tx("Paling sedikit ganti")}
+        </button>
         {ke && dari !== ke && (
           <button type="button" onClick={() => gantiFavorit({ dari, ke })} aria-pressed={tersimpan} className={TOMBOL}>
             <Star className={`h-4 w-4 ${tersimpan ? "fill-current text-aksen" : ""}`} aria-hidden="true" />
@@ -131,24 +154,28 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
 
       {ke && dari === ke && <p className="mt-3 text-isi text-teks-redup">{tx("Asal dan tujuan sama.")}</p>}
       {ke && dari !== ke && mulai !== null && hasil.length === 0 && (
-        <p className="mt-3 text-isi text-teks-redup">{tx("Tidak ada perjalanan yang menghubungkan kedua stasiun.")}</p>
+        <p className="mt-3 text-isi text-teks-redup">
+          {tiba ? tx("Tidak ada kereta yang tiba sebelum jam itu.") : tx("Tidak ada perjalanan yang menghubungkan kedua stasiun.")}
+        </p>
       )}
 
       <ul className="mt-3 space-y-2 empty:hidden" aria-live="polite">
         {hasil.map((p, n) => {
           const harga = tarifPerjalanan(p.langkah);
-          const ganti = p.langkah.filter((l) => l.jenis === "naik").length - 1;
+          const ganti = jumlahNaik(p) - 1;
           return (
             <li key={n} className="rounded-xl bg-latar p-3">
               <p className="text-sub font-semibold tabular-nums text-teks">
                 {jamDari(p.pergi)} → {jamDari(p.tiba)}
                 <span className="ml-2 text-kecil font-medium text-teks-redup">
                   {p.tiba - p.pergi} {tx("mnt")}
+                  {p.pergi >= SEHARI && ` · ${tx("besoknya")}`}
+                  {p.pergi < 0 && ` · ${tx("malam sebelumnya")}`}
                 </span>
               </p>
               <p className="text-kecil text-teks-redup">
                 {ganti > 0 ? tx("{0}× ganti kereta", { 0: ganti }) : tx("Tanpa ganti")} ·{" "}
-                {harga ? `${tarifDariJarak ? "±" : ""}${tulisTarif(harga)}` : tx("tarif belum diketahui")}
+                {harga ? `${tarifPerkiraan(p.langkah) ? "±" : ""}${tulisTarif(harga)}` : tx("tarif belum diketahui")}
               </p>
               <ol className="mt-2 space-y-1">
                 {p.langkah.map((l, i) =>
@@ -161,7 +188,7 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
                     <li key={i}>
                       <button
                         type="button"
-                        onClick={() => onKereta(l.trip.no)}
+                        onClick={() => onKereta(l.trip.no, l.hari > 0)}
                         className="flex w-full items-start gap-2 rounded-lg py-1.5 text-left hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks"
                       >
                         <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: warnaRute(l.trip.rute) }} aria-hidden="true" />

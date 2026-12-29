@@ -8,7 +8,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "cek-data": "node scripts/cek-data.mjs"
+    "cek-data": "node scripts/cek-data.mjs",
+    "cek-tipe": "next typegen && tsc --noEmit",
+    "tes": "node --import ./scripts/muat-ts.mjs --test \"tes/*.test.ts\""
   },
   "dependencies": {
     "hls.js": "^1.7.5",

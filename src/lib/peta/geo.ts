@@ -167,9 +167,9 @@ function bangunGeo(d: Data) {
   return { GARIS_RUTE, RUTE_GRUP, GARIS_REL, KORIDOR, TITIK_STASIUN, BATAS, PERON, WARNA_STASIUN, KAWAT, REL_DATAR, SEMUA_REL, keMini, JALUR_MINI };
 }
 
-const geoCache = new WeakMap<Data, ReturnType<typeof bangunGeo>>();
+const geoCache = new WeakMap<Data["JALUR"], ReturnType<typeof bangunGeo>>();
 export const geoWilayah = (d: Data) => {
-  let g = geoCache.get(d);
-  if (!g) geoCache.set(d, (g = bangunGeo(d)));
+  let g = geoCache.get(d.JALUR);
+  if (!g) geoCache.set(d.JALUR, (g = bangunGeo(d)));
   return g;
 };

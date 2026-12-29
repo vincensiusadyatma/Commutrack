@@ -18,7 +18,7 @@
 <p align="center"><a href="#satu-peta-untuk-semua-kereta"><img src="docs/jalur/peta.svg" width="16%" alt="Peta"></a><a href="#sampai-di-stasiun"><img src="docs/jalur/stasiun.svg" width="16%" alt="Stasiun"></a><a href="#duduk-di-kursi-masinis"><img src="docs/jalur/kabin.svg" width="16%" alt="Kabin"></a><a href="#sepuluh-kereta-yang-bisa-diputar"><img src="docs/jalur/model.svg" width="16%" alt="Model 3D"></a><a href="#di-ponsel"><img src="docs/jalur/ponsel.svg" width="16%" alt="Ponsel"></a><a href="#di-balik-layar"><img src="docs/jalur/kode.svg" width="16%" alt="Kode"></a></p>
 
 <p align="center">
-  <img src="docs/papan.svg" width="100%" alt="Papan hari kerja: 2.070 perjalanan. Berangkat pertama 03:45 dari Parung Panjang ke Tanah Abang. Paling ramai 07:56 dengan 118 kereta berjalan bersamaan. Berangkat terakhir 23:56 dari Tanah Abang ke Parung Panjang.">
+  <img src="docs/papan.svg" width="100%" alt="Papan hari kerja: 2.095 perjalanan. Berangkat pertama 03:45 dari Parung Panjang ke Tanah Abang. Paling ramai 07:56 dengan 119 kereta berjalan bersamaan. Berangkat terakhir 23:56 dari Tanah Abang ke Parung Panjang.">
 </p>
 
 Letak kereta dihitung dari jadwal, bukan GPS. Kalau kereta aslinya telat, kereta di peta ini tetap tepat waktu.
@@ -34,9 +34,10 @@ Geser jamnya, dan jalur yang lengang pukul lima pagi menjadi padat menjelang puk
 Yang kamu pakai sebelum berangkat:
 
 - Papan keberangkatan stasiunmu, lengkap dengan hitungan menitnya.
-- Pencarian rute dengan ganti kereta, jalan kaki antarmoda, jam tiba, dan perkiraan tarif.
+- Pencarian rute menurut jam berangkat atau batas jam tiba, dengan pilihan paling sedikit ganti kereta, jalan kaki antarmoda, dan perkiraan tarif.
 - Pengingat kalender 10 menit sebelum keretanya berangkat.
-- Jadwal sehari penuh tiap stasiun, dan grafik jumlah keberangkatan per jam.
+- Jadwal sehari penuh tiap stasiun untuk tanggal yang kamu pilih, dan grafik jumlah keberangkatan per jam.
+- [Halaman jadwal tiap stasiun](https://commutrack-eight.vercel.app/stasiun) yang bisa dibuka tanpa memuat peta.
 - Ramalan cuaca per jam di sekitar stasiun, serta CCTV stasiun dan jalan di Jogja.
 - Tautan untuk membagikan kereta, stasiun, atau rute yang sedang kamu buka.
 
@@ -110,7 +111,7 @@ Supaya terasa seperti aplikasi biasa, pasang ke layar utama:
 - Android (Chrome): menu titik tiga, lalu Tambahkan ke layar utama.
 - iPhone (Safari): tombol Bagikan, lalu Tambah ke Layar Utama.
 
-Jadwal yang pernah dibuka tetap bisa dibaca tanpa sinyal. Petanya tetap butuh internet.
+Jadwal yang pernah dibuka tetap bisa dibaca tanpa sinyal, sejak kunjungan pertama. Petanya tetap butuh internet.
 
 <p align="center">
   <img src="docs/kepala.svg" width="100%" alt="Kartun kereta commuter melintas dari Tugu Jogja sampai Monas">
@@ -124,7 +125,7 @@ Jadwal yang pernah dibuka tetap bisa dibaca tanpa sinyal. Petanya tetap butuh in
   <img src="docs/laju.svg" width="100%" alt="Grafik kecepatan antara dua stasiun: menambah laju di seperlima waktu pertama, melaju tetap, lalu mengerem di seperlima terakhir">
 </p>
 
-1. Setiap perjalanan punya jam berangkat di tiap stasiun. Kereta dianggap berhenti paling lama satu menit sebelum jam itu.
+1. Setiap perjalanan punya jam berangkat di tiap stasiun. Kereta dianggap berhenti paling lama satu menit sebelum jam itu. KRL digeser 10 detik lebih lambat, karena di lapangan berangkatnya sedikit di belakang jadwal.
 2. Di antara dua stasiun, kereta menambah laju selama seperlima waktu pertama, melaju tetap, lalu mengerem di seperlima terakhir.
 3. Jarak tempuhnya diletakkan di geometri rel OpenStreetMap, jadi kereta berbelok mengikuti rel.
 
@@ -136,11 +137,11 @@ Petaknya dari OpenFreeMap, tetapi gaya petanya ditulis sendiri di `src/lib/peta/
 
 Repo ini tidak memuat berkas 3D. Badan kereta disusun dari ukuran di `src/lib/model3d/profil.ts`, sedangkan muka dan livery dilukis ke kanvas lalu ditempel.
 
-three.js baru diunduh saat tombol 3D atau Model ditekan. Layar rancangan yang tampil selama menunggu memasang bagian keretanya sesuai kemajuan yang sebenarnya. Kalau GPU tidak kuat, mutunya diturunkan bertahap supaya geraknya tetap lancar.
+three.js baru diunduh saat tombol 3D atau Model ditekan. Layar rancangan yang tampil selama menunggu memasang bagian keretanya sesuai kemajuan yang sebenarnya. Kalau geraknya tersendat, mutunya diturunkan bertahap, dan perangkat itu memulai dari mutu rendah selama dua minggu berikutnya.
 
 ### Menjalankan
 
-Butuh Node.js 20 atau lebih baru.
+Butuh Node.js 22.18 atau lebih baru.
 
 ```bash
 npm install
@@ -155,7 +156,11 @@ Buka [http://localhost:3000](http://localhost:3000).
 | `npm run build` | Build produksi |
 | `npm run start` | Menjalankan hasil build |
 | `npm run lint` | ESLint |
-| `npm run cek-data` | Memeriksa konsistensi jadwal dan rel |
+| `npm run cek-tipe` | Memeriksa tipe TypeScript |
+| `npm run cek-data` | Memeriksa konsistensi jadwal, rel, dan daftar libur |
+| `npm run tes` | Menguji hitungan jadwal, rute, tarif, dan hari libur |
+
+GitHub Actions menjalankan lint dan ketiga pemeriksaan itu setiap push dan setiap awal bulan.
 
 <details>
 <summary><b>Pengaturan</b></summary>
@@ -163,6 +168,7 @@ Buka [http://localhost:3000](http://localhost:3000).
 - `NEXT_PUBLIC_LAPOR` berisi email atau tautan formulir untuk tombol "Lapor jadwal salah" di halaman Tentang. Tanpa nilai ini tombolnya tidak tampil. Isi di `.env.local` atau di pengaturan hosting, lalu build ulang.
 - Kesalahan di perangkat pengguna dikirim ke `/api/galat`, hanya di build produksi. Cari `[galat-klien]` di log server.
 - Ukuran huruf panel dan kontrol peta diatur lima token `--huruf-*` di `src/app/globals.css`, terpisah untuk ponsel dan layar lebar.
+- Alamat situs untuk peta situs dan gambar tautan ada di `src/lib/situs.ts`.
 - Kunci terjemahan adalah kalimat Indonesia di kode. Terjemahan Inggrisnya ada di `src/lib/en.ts`.
 
 </details>
@@ -172,7 +178,8 @@ Buka [http://localhost:3000](http://localhost:3000).
 
 - Jadwal dan rel ada di `src/data/`. Setelah mengubahnya, jalankan `npm run cek-data`.
 - Untuk tipe kereta baru, tambah `KunciGaya` dan `GAYA_FOTO` di `src/lib/gerbong.ts`, profilnya di `src/lib/model3d/profil.ts`, lalu keterangannya di `src/data/tipe.ts`.
-- Libur nasional di `src/lib/hari.ts` harus diperbarui setiap tahun, karena MRT dan LRT Jabodebek memakai jadwal akhir pekan pada hari itu.
+- Tanggal mulai berlakunya jadwal cukup diganti di `src/data/berlaku.ts`.
+- Libur nasional di `src/lib/hari.ts` harus diperbarui setiap tahun, karena MRT dan LRT Jabodebek memakai jadwal akhir pekan pada hari itu. Mulai Oktober `cek-data` mengingatkan kalau tahun berikutnya belum diisi, dan mulai Desember pemeriksaannya gagal.
 
 </details>
 
@@ -181,7 +188,7 @@ Buka [http://localhost:3000](http://localhost:3000).
 
 | Lokasi | Isi |
 | --- | --- |
-| `src/app/` | Layout dan halaman utama (Next.js App Router) |
+| `src/app/` | Layout, halaman utama, dan halaman jadwal per stasiun (Next.js App Router) |
 | `src/components/` | `Gerbang` (pilih wilayah), `App` (panel), `Peta` (MapLibre), detail kereta, stasiun, dan CCTV |
 | `src/components/panel/` | Isi panel samping: daftar kereta, rute, stasiun, cari perjalanan |
 | `src/components/kontrol/` | Lapisan peta dan kontrol di atasnya, termasuk layar rancangan kereta |
@@ -189,9 +196,10 @@ Buka [http://localhost:3000](http://localhost:3000).
 | `src/lib/model3d/` | Kereta, stasiun, properti, dan cahaya dalam three.js. `pamer.ts` adalah penampil modelnya, dengan isi gerbong di `ruang.ts` dan `kabin.ts`, bahan di `bahanPamer.ts`, dan pascaproses di `pasca.ts` |
 | `src/lib/posisi.ts` | Posisi kereta dan keberangkatan dari jadwal |
 | `src/lib/perjalanan.ts` | Pencarian rute dengan ganti kereta dan pindah moda |
-| `src/lib/tarif.ts` | Perkiraan tarif Jabodetabek |
+| `src/lib/tarif.ts` | Tabel tarif MRT dan perkiraan tarif KRL dan LRT |
 | `src/data/` | Jadwal, geometri rel, keterangan foto, dan CCTV |
 | `public/foto/` | Foto kereta dan stasiun |
+| `tes/` | Tes otomatis |
 
 </details>
 
@@ -201,14 +209,15 @@ Buka [http://localhost:3000](http://localhost:3000).
 - Nomor KRL Jogja dan KA Bandara YIA adalah urutan jam berangkat, bukan nomor resmi.
 - Semua KRL digambar delapan kereta, padahal rangkaian aslinya empat sampai dua belas.
 - Jalur MRT bawah tanah digambar di permukaan pada mode 3D.
-- Tarif Jabodetabek dihitung dari jarak, jadi bisa meleset dari tarif resmi.
+- Tarif KRL Jabodetabek dan LRT Jabodebek dihitung dari jarak, jadi bisa meleset dari tarif resmi.
 
 ## Sumber data
 
-- Jadwal Jawa Tengah dan DIY: Tribun Jogja, detikJateng, dan 168Railway. Rinciannya di `catatan` dalam `src/data/jadwal.json`.
+- Jadwal Jawa Tengah dan DIY: Tribun Jogja, Harian Jogja, detikJateng, 168Railway, dan keretaapikita.com. Rinciannya di `catatan` dalam `src/data/jadwal.json`.
 - Jadwal Jabodetabek: GAPEKA 2026, dengan daftar stasiun dari Open-KRL (CC BY 4.0). Rinciannya di `catatan` dalam `src/data/jadwal-jabodetabek.json`.
 - Peta dan rel: © kontributor OpenStreetMap (ODbL), petak dari OpenFreeMap.
 - Foto: Wikimedia Commons. Pembuat dan lisensinya ada di `src/data/foto.json` dan tampil di aplikasi.
+- Tarif MRT: tabel antarstasiun di Wikipedia, dicocokkan dengan jadwalkeretaapi.com.
 - Cuaca: Open-Meteo (CC BY 4.0), gratis tanpa kunci untuk pemakaian nonkomersial.
 - Libur nasional: SKB 3 Menteri (setneg.go.id).
 - CCTV: kamera stasiun dari kanal YouTube [JITV Pemda DIY](https://www.youtube.com/channel/UCrWSGmkE4HciRa7VmSdnxZQ/streams), kamera jalan dari [Pemerintah Kota Yogyakarta](https://cctv.jogjakota.go.id), dan tautan ke halaman kamera [DJKA Kemenhub](https://cctv-stasiun.kemenhub.go.id). Daftarnya di `src/data/cctv.ts`. Kamera Pemkot perlu izin sebelum aplikasi dipublikasikan.

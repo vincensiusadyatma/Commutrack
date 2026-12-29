@@ -1,11 +1,11 @@
-import { tx, useBahasa } from "@/lib/bahasa";
+import { formatLagi, tx, useBahasa } from "@/lib/bahasa";
 import { memo } from "react";
 import type { InfoKereta } from "./keretaPilihan";
 import { Marker } from "react-map-gl/maplibre";
 import { Cctv } from "lucide-react";
 import type { Kamera } from "@/data/cctv";
 import { teksDi } from "@/lib/langit";
-import { formatLagi, type Keberangkatan, type Stasiun } from "@/lib/posisi";
+import type { Keberangkatan, Stasiun } from "@/lib/posisi";
 
 type Props = {
   berikut: InfoKereta["stasiunBerikut"];

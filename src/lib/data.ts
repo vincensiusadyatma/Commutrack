@@ -1,19 +1,19 @@
 import { CCTV_JOGJA, DJKA, DJKA_JABODETABEK, DJKA_JOGJA, type Kamera } from "@/data/cctv";
 import { RUTE as RUTE_JATENG, type Rute } from "@/data/rute";
-import { gayaDari } from "./gerbong";
+import { gayaDari, KRL } from "./gerbong";
 import { haluskan } from "./haluskan";
-import { hariLayanan } from "./hari";
+import { hariLayanan, type Hari } from "./hari";
+import { waktu } from "./jam";
 import type { Langkah, Pindah } from "./perjalanan";
-import { frekuensiJam, intervalMenit, type Garis, type Stasiun, type Trip } from "./posisi";
-import { tarifJarak, tulisTarif, type Harga } from "./tarif";
+import { frekuensiJam, intervalMenit, type Garis, type Jadwal, type Stasiun, type Trip } from "./posisi";
+import { tarifMrt, tarifJarak, tulisTarif, type Harga } from "./tarif";
 
 export type GrupSistem = "semua" | "krl" | "mrt" | "lrt";
 const grupDari = (sistem?: string): Exclude<GrupSistem, "semua"> => (sistem === "mrt" ? "mrt" : sistem === "jbdb" || sistem === "lrtj" ? "lrt" : "krl");
 
-type Sumber = {
+export type Sumber = {
   judul: string;
   atribusi: string;
-  berlaku: string;
   legenda: "ke" | "layanan";
   tarifDariJarak: boolean;
   stasiun: Record<string, Stasiun[]>;
@@ -26,13 +26,14 @@ type Sumber = {
 
 const JARAK_CCTV_M = 700;
 const PINDAH_M = 400;
+const TELAT_KRL_MENIT = 10 / 60;
 
 type Titik = { lat: number; lng: number };
 const meter = (a: Titik, b: Titik) => Math.hypot((a.lng - b.lng) * Math.cos((a.lat * Math.PI) / 180), a.lat - b.lat) * 111_320;
 
 export const kunciLegenda = (r: Rute) => r.layanan + r.warna;
 
-function buatData(s: Sumber) {
+function buatDasar(s: Sumber) {
   const STASIUN = s.stasiun;
   const ruasDi = new Map<string, Garis>();
   const nomorRuas = new Map<Garis, number>();
@@ -48,21 +49,6 @@ function buatData(s: Sumber) {
   };
   const REL = Object.fromEntries(Object.entries(s.rel).map(([id, gs]) => [id, gs.map(ruas)]));
   const RUTE = s.rute;
-  const hari = hariLayanan();
-  const TRIPS = s.trip.filter(
-    (t) => !t.hari || t.hari === "harian" || (t.hari === "akhir-pekan") === (t.jam[t.jam.length - 1] < t.jam[0] ? hari.lintas : hari.kini),
-  );
-  const FREKUENSI = frekuensiJam(TRIPS);
-
-  const tripDi = new Map<string, Trip[]>();
-  for (const t of TRIPS) {
-    const daftar = tripDi.get(t.rute);
-    if (daftar) daftar.push(t);
-    else tripDi.set(t.rute, [t]);
-  }
-  const tripRute = (rute: string): Trip[] => tripDi.get(rute) ?? [];
-  const interval = new Map(s.rute.map((r) => [r.id, intervalMenit(tripRute(r.id), r.id)]));
-  const intervalRute = (rute: string) => interval.get(rute) ?? null;
   const stasiunRute = (rute: string): Stasiun[] => STASIUN[rute] ?? [];
   const relRute = (rute: string): Garis[] | undefined => REL[rute];
 
@@ -121,10 +107,15 @@ function buatData(s: Sumber) {
     return total / 1000;
   };
 
+  const tarifPasti = (r: Rute) => r.sistem === "mrt" || r.sistem === "lrtj";
+  const tarifRuas = (sistem: string | undefined, km: number, dari: string, ke: string) => (sistem === "mrt" && tarifMrt(dari, ke)) || tarifJarak(sistem, km);
+
   const tarifRute = (r: Rute): [string, string] | null => {
     if (!s.tarifDariJarak) return r.tarif ? ["Tarif", r.tarif] : null;
     const st = stasiunRute(r.id);
-    return st.length ? ["Tarif terjauh", `±${tulisTarif(tarifJarak(r.sistem, jarakKm(r.id, st[0].kode, st[st.length - 1].kode)))}`] : null;
+    if (!st.length) return null;
+    const [dari, ke] = [st[0].kode, st[st.length - 1].kode];
+    return ["Tarif terjauh", `${tarifPasti(r) ? "" : "±"}${tulisTarif(tarifRuas(r.sistem, jarakKm(r.id, dari, ke), dari, ke))}`];
   };
 
   const tarifPerjalanan = (langkah: Langkah[]): Harga | null => {
@@ -133,11 +124,11 @@ function buatData(s: Sumber) {
       a += h[0];
       b += h[1];
     };
-    let ruas: { sistem: string; km: number } = { sistem: "", km: 0 };
+    let ruas = { sistem: "", km: 0, dari: "", ke: "" };
     let ruteLalu = "";
     const tutup = () => {
-      if (ruas.sistem) tambah(tarifJarak(ruas.sistem, ruas.km));
-      ruas = { sistem: "", km: 0 };
+      if (ruas.sistem) tambah(tarifRuas(ruas.sistem, ruas.km, ruas.dari, ruas.ke));
+      ruas = { sistem: "", km: 0, dari: "", ke: "" };
     };
     for (const l of langkah) {
       if (l.jenis === "jalan") {
@@ -149,7 +140,7 @@ function buatData(s: Sumber) {
       if (s.tarifDariJarak) {
         const sistem = r.sistem ?? "krl";
         if (ruas.sistem !== sistem) tutup();
-        ruas = { sistem, km: ruas.km + jarakKm(r.id, l.dari, l.ke) };
+        ruas = { sistem, km: ruas.km + jarakKm(r.id, l.dari, l.ke), dari: ruas.dari || l.dari, ke: l.ke };
       } else if (r.id !== ruteLalu) {
         ruteLalu = r.id;
         const h: Harga | undefined = r.id === "yia" ? (l.trip.no.startsWith("YIA-X") ? [40000, 50000] : [20000, 20000]) : r.harga;
@@ -161,31 +152,28 @@ function buatData(s: Sumber) {
     return [a, b];
   };
 
+  const tarifPerkiraan = (langkah: Langkah[]) => s.tarifDariJarak && langkah.some((l) => l.jenis === "naik" && !tarifPasti(ruteById.get(l.trip.rute)!));
+
   const CCTV = s.cctv ?? [];
   const cctvDekat = (x: Stasiun) => CCTV.filter((k) => (k.stasiun ? k.stasiun === x.kode : meter(k, x) <= JARAK_CCTV_M));
 
   const halamanDjka = (kode: string) => (s.djka[kode] ? DJKA + s.djka[kode] : null);
 
   return {
+    trip: s.trip,
     halamanDjka,
     judul: s.judul,
     atribusi: s.atribusi,
-    berlaku: s.berlaku,
-    tarifDariJarak: s.tarifDariJarak,
-    hari: hari.kunci,
+    tarifPerkiraan,
     legenda,
     RUTE,
-    TRIPS,
-    FREKUENSI,
     SEMUA_STASIUN,
     JALUR,
     CCTV,
     cctvDekat,
-    intervalRute,
     stasiunRute,
     relRute,
     nomorRuas: (g: Garis) => nomorRuas.get(g),
-    tripRute,
     warnaRute,
     gayaRute,
     grupRute,
@@ -196,15 +184,56 @@ function buatData(s: Sumber) {
   };
 }
 
-export type Data = ReturnType<typeof buatData>;
+type Dasar = ReturnType<typeof buatDasar>;
+
+const cocokHari = (t: Trip, libur: boolean) => !t.hari || t.hari === "harian" || (t.hari === "akhir-pekan") === libur;
+const lintasMalam = (t: Trip) => t.jam[t.jam.length - 1] < t.jam[0];
+
+function susunHari({ trip, ...dasar }: Dasar, perJenis: (libur: boolean) => Trip[], hari: Hari) {
+  const JADWAL: Jadwal = { kemarin: perJenis(hari.kemarin), kini: perJenis(hari.kini), besok: perJenis(hari.besok) };
+  const TRIPS = hari.lintas === hari.kini ? JADWAL.kini : trip.filter((t) => cocokHari(t, lintasMalam(t) ? hari.lintas : hari.kini));
+  const FREKUENSI = frekuensiJam(TRIPS);
+
+  const tripDi = new Map<string, Trip[]>();
+  for (const t of TRIPS) {
+    const daftar = tripDi.get(t.rute);
+    if (daftar) daftar.push(t);
+    else tripDi.set(t.rute, [t]);
+  }
+  const tripRute = (rute: string): Trip[] => tripDi.get(rute) ?? [];
+  const interval = new Map(dasar.RUTE.map((r) => [r.id, intervalMenit(tripRute(r.id), r.id)]));
+  const intervalRute = (rute: string) => interval.get(rute) ?? null;
+
+  const tripNo = (no: string) => [TRIPS, JADWAL.besok, JADWAL.kemarin].flatMap((x) => x.find((t) => t.no === no) ?? [])[0];
+
+  return { ...dasar, tripNo, JADWAL, TRIPS, FREKUENSI, tripRute, intervalRute };
+}
+
+export type Data = ReturnType<typeof susunHari>;
+
+export function penyusunHari(sumber: Sumber) {
+  const krl = new Set(sumber.rute.filter((r) => KRL.includes(gayaDari(r))).map((r) => r.id));
+  const s = { ...sumber, trip: sumber.trip.map((t) => (krl.has(t.rute) ? { ...t, telat: TELAT_KRL_MENIT } : t)) };
+  const dasar = buatDasar(s);
+  const adaLibur = s.trip.some((t) => t.hari === "akhir-pekan");
+  const kerja = adaLibur ? s.trip.filter((t) => cocokHari(t, false)) : s.trip;
+  const libur = adaLibur ? s.trip.filter((t) => cocokHari(t, true)) : s.trip;
+  const tersusun = new Map<string, Data>();
+  return (d: Date): Data => {
+    const hari = hariLayanan(d);
+    const kunci = adaLibur ? Object.values(hari).join() : "";
+    let data = tersusun.get(kunci);
+    if (!data) tersusun.set(kunci, (data = susunHari(dasar, (x) => (x ? libur : kerja), hari)));
+    return data;
+  };
+}
 
 const MUAT = {
   jateng: async (): Promise<Sumber> => {
     const [j, r] = await Promise.all([import("@/data/jadwal.json"), import("@/data/rel.json")]);
     return {
       judul: "Commuter Jogja Live",
-      atribusi: "Jadwal: Tribun Jogja, detikJateng, 168Railway",
-      berlaku: "1 Des 2026",
+      atribusi: "Jadwal: Tribun Jogja, Harian Jogja, detikJateng, 168Railway",
       legenda: "ke",
       tarifDariJarak: false,
       stasiun: j.default.stasiun as Record<string, Stasiun[]>,
@@ -220,7 +249,6 @@ const MUAT = {
     return {
       judul: "KRL · MRT · LRT Jabodetabek",
       atribusi: "Jadwal: GAPEKA 2026 (KP-DJKA 116/2026), stasiun dari Open-KRL (CC-BY 4.0)",
-      berlaku: "1 Des 2026",
       legenda: "layanan",
       tarifDariJarak: true,
       stasiun: j.default.stasiun as Record<string, Stasiun[]>,
@@ -234,16 +262,13 @@ const MUAT = {
 
 export type IdWilayah = keyof typeof MUAT;
 
-const cache = new Map<string, Promise<Data>>();
-export function muatWilayah(id: IdWilayah): Promise<Data> {
-  const kunci = `${id}:${hariLayanan().kunci}`;
-  let p = cache.get(kunci);
+const cache = new Map<IdWilayah, Promise<ReturnType<typeof penyusunHari>>>();
+export async function muatWilayah(id: IdWilayah): Promise<Data> {
+  let p = cache.get(id);
   if (!p) {
-    p = MUAT[id]().then(buatData, (e) => {
-      cache.delete(kunci);
-      throw e;
-    });
-    cache.set(kunci, p);
+    p = MUAT[id]().then(penyusunHari);
+    p.catch(() => cache.delete(id));
+    cache.set(id, p);
   }
-  return p;
+  return (await p)(waktu());
 }

@@ -14,8 +14,8 @@ const BAGIAN: [string, string[]][] = [
   [
     "Sumber data",
     [
-      "Jadwal Jawa Tengah & DIY: Tribun Jogja, detikJateng, dan 168Railway. Berlaku sejak 1 Des 2026.",
-      "Jadwal Jabodetabek: GAPEKA 2026 (KP-DJKA 116/2026); stasiun dari Open-KRL (CC-BY 4.0). Berlaku sejak 1 Des 2026.",
+      "Jadwal Jawa Tengah & DIY: Tribun Jogja, Harian Jogja, detikJateng, dan 168Railway. Berlaku sejak {berlaku}.",
+      "Jadwal Jabodetabek: GAPEKA 2026 (KP-DJKA 116/2026); stasiun dari Open-KRL (CC-BY 4.0). Berlaku sejak {berlaku}.",
       "Peta dan posisi rel: OpenFreeMap dan kontributor OpenStreetMap (ODbL).",
       "Foto: Wikimedia Commons; pembuat dan lisensi tertulis di bawah tiap foto.",
       "CCTV: Pemerintah Kota Yogyakarta, JITV Pemda DIY, dan situs CCTV stasiun DJKA Kemenhub.",
@@ -28,7 +28,7 @@ const BAGIAN: [string, string[]][] = [
     [
       "Posisi kereta adalah perkiraan menurut jadwal, bukan lokasi GPS.",
       "Cuaca di peta adalah ramalan per jam untuk area sekitar 11 km, bukan pengukuran di stasiun.",
-      "Tarif Jabodetabek dan lama jalan kaki adalah perkiraan.",
+      "Tarif KRL, tarif LRT Jabodebek, dan lama jalan kaki adalah perkiraan.",
       "Aplikasi ini tidak berafiliasi dengan KAI Commuter, MRT Jakarta, atau LRT.",
     ],
   ],

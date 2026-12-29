@@ -7,7 +7,8 @@ import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { ArrowRight } from "lucide-react";
 import type App from "./App";
 import { muatWilayah, type Data, type IdWilayah } from "@/lib/data";
-import { hariLayanan } from "@/lib/hari";
+import { tanggalSah } from "@/lib/hari";
+import { langgananJam, setelTanggal } from "@/lib/jam";
 import { kirimGalat } from "@/lib/galat";
 import { ambil, taruh } from "@/lib/simpan";
 import Link from "next/link";
@@ -18,7 +19,7 @@ const PILIHAN: { id: IdWilayah; nama: string; ket: string }[] = [
   { id: "jabodetabek", nama: "Jabodetabek", ket: "KRL, MRT, dan LRT" },
 ];
 
-const LAYAR_MENU_MS = 4500;
+const LAYAR_MENU_MS = 1000;
 const TUNGGU_PETA_MS = 12_000;
 
 export default function Gerbang() {
@@ -35,6 +36,7 @@ export default function Gerbang() {
     setPetaSiap(false);
     setSesi((n) => n + 1);
   };
+  const adaMuatan = muatan !== null;
   const onSiap = useCallback(() => setPetaSiap(true), []);
   useEffect(() => {
     const a = setTimeout(() => setCukup(true), LAYAR_MENU_MS);
@@ -62,20 +64,26 @@ export default function Gerbang() {
       .finally(() => setMemuat(false));
   };
   useEffect(() => {
-    const w = new URLSearchParams(window.location.search).get("wilayah") ?? ambil("wilayah");
+    const p = new URLSearchParams(window.location.search);
+    const tanggal = p.get("tanggal") ?? "";
+    if (tanggalSah(tanggal)) setelTanggal(tanggal);
+    const w = p.get("wilayah") ?? ambil("wilayah");
     if (PILIHAN.some((p) => p.id === w)) pilih(w as IdWilayah);
   }, []);
   useEffect(() => {
-    if (!muatan || !idAktif) return;
-    const id = setInterval(() => {
-      if (hariLayanan().kunci !== muatan.data.hari)
-        muatWilayah(idAktif).then(
-          (data) => setMuatan((m) => m && { ...m, data }),
-          () => {},
-        );
-    }, 60_000);
-    return () => clearInterval(id);
-  }, [muatan, idAktif]);
+    if (!adaMuatan || !idAktif) return;
+    const segarkan = () =>
+      muatWilayah(idAktif).then(
+        (data) => setMuatan((m) => (m && m.data !== data ? { ...m, data } : m)),
+        () => {},
+      );
+    const id = setInterval(segarkan, 1000);
+    const lepas = langgananJam(segarkan);
+    return () => {
+      clearInterval(id);
+      lepas();
+    };
+  }, [adaMuatan, idAktif]);
   const tampil = !cukup || memuat || Boolean(muatan && !petaSiap);
   const layar = <LayarMuat tampil={tampil} teks={memuat ? "Memuat jadwal…" : muatan ? "Memuat peta…" : "Memuat halaman…"} />;
   if (muatan && idAktif) {
@@ -152,6 +160,9 @@ export default function Gerbang() {
         <footer className="mx-auto flex w-full max-w-[35rem] items-center gap-5 px-5 pb-4 pt-6 text-[13px] text-teks-redup">
           <Link href="/tentang" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-teks">
             {tx("Tentang aplikasi")}
+          </Link>
+          <Link href="/stasiun" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-teks">
+            {tx("Jadwal per stasiun")}
           </Link>
           <TombolBahasa className="min-h-11" />
         </footer>

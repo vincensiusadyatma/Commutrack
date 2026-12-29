@@ -1,7 +1,7 @@
 import type { Pilihan } from "@/components/Peta";
 import { useMemo } from "react";
 import type { Data } from "@/lib/data";
-import { keberangkatan, posisi, sisaMenit, urutan, type Stasiun } from "@/lib/posisi";
+import { keberangkatan, posisi, sisaMenit, urutan, type Stasiun, type Trip } from "@/lib/posisi";
 
 const TANPA_STASIUN: Stasiun[] = [];
 
@@ -20,10 +20,6 @@ export function useKeretaPilihan(d: Data, pilihan: Pilihan | null, fokus: unknow
     () => (berjalan && tripKepala ? urutKepala.slice(mulaiBerikut, mulaiBerikut + 3).map((s, i) => ({ ...s, jam: tripKepala.jam[mulaiBerikut + i] })) : []),
     [berjalan, tripKepala, urutKepala, mulaiBerikut],
   );
-  const searah = useMemo(
-    () => (tripKepala ? d.tripRute(tripKepala.rute).filter((t) => t.tujuan === tripKepala.tujuan && t.no !== tripKepala.no) : []),
-    [d, tripKepala],
-  );
   const sisaStasiun = kepala ? urutKepala.length - mulaiBerikut : 0;
   const tigaStasiun =
     kepala && tripKepala
@@ -32,7 +28,8 @@ export function useKeretaPilihan(d: Data, pilihan: Pilihan | null, fokus: unknow
           .map((i) => ({ nama: urutKepala[i].nama, jam: tripKepala.jam[i], posisi: Math.sign(i - kepala.ke) }))
       : [];
   const tibaAkhir = tripKepala?.jam.at(-1);
-  const susulan = tripKepala && stasiunBerikut[0] ? keberangkatan(searah, d.stasiunRute, stasiunBerikut[0].kode, kini, 1)[0] : undefined;
+  const searah = (t: Trip) => t.rute === tripKepala?.rute && t.tujuan === tripKepala.tujuan && t.no !== tripKepala.no;
+  const susulan = stasiunBerikut[0] ? keberangkatan(d.JADWAL, d.stasiunRute, stasiunBerikut[0].kode, kini, 1, searah)[0] : undefined;
   const progres =
     kepala && stasiunKepala.length > 1 ? Math.min(1, Math.max(0, (kepala.berhenti ? kepala.ke : kepala.ke - 1 + kepala.maju) / (stasiunKepala.length - 1))) : 0;
   return {

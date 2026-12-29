@@ -1,6 +1,7 @@
 import { tx } from "@/lib/bahasa";
 import { kembaliSekarang, lajuJam, setelLaju, setelWaktu, waktu } from "@/lib/jam";
 import { jamDari, menitDari } from "@/lib/posisi";
+import PilihTanggal from "../PilihTanggal";
 
 export default function PanelWaktu({ kini, digeser }: { kini: number; digeser: boolean }) {
   const setelKeMenit = (m: number) => {
@@ -43,19 +44,22 @@ export default function PanelWaktu({ kini, digeser }: { kini: number; digeser: b
         <span>18:00</span>
         <span>23:59</span>
       </div>
-      <div role="group" aria-label={tx("Kecepatan jam")} className="mt-2 flex items-center gap-1.5">
-        <span className="mr-1 text-kecil text-teks-redup">{tx("Kecepatan")}</span>
-        {[1, 10, 60].map((x) => (
-          <button
-            key={x}
-            type="button"
-            onClick={() => setelLaju(x)}
-            aria-pressed={lajuJam() === x}
-            className={`rounded-full px-3 py-2 text-kecil md:px-2.5 md:py-0.5 font-medium tabular-nums focus-visible:outline-2 focus-visible:outline-teks ${lajuJam() === x ? "bg-aksen text-stone-950" : "bg-kartu text-teks hover:bg-hover"}`}
-          >
-            {x}×
-          </button>
-        ))}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <PilihTanggal />
+        <div role="group" aria-label={tx("Kecepatan jam")} className="flex items-center gap-1.5">
+          <span className="mr-1 text-kecil text-teks-redup">{tx("Kecepatan")}</span>
+          {[1, 10, 60].map((x) => (
+            <button
+              key={x}
+              type="button"
+              onClick={() => setelLaju(x)}
+              aria-pressed={lajuJam() === x}
+              className={`rounded-full px-3 py-2 text-kecil md:px-2.5 md:py-0.5 font-medium tabular-nums focus-visible:outline-2 focus-visible:outline-teks ${lajuJam() === x ? "bg-aksen text-stone-950" : "bg-kartu text-teks hover:bg-hover"}`}
+            >
+              {x}×
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

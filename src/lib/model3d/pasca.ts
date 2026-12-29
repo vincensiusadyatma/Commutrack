@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
 import { JARAK_GERBONG } from "@/lib/gerbong";
-import { GPU_LEMAH } from "@/lib/peta/mutu";
+import { GPU_LEMAH, MEMORI_HEMAT } from "@/lib/peta/mutu";
 import { SERAGAM } from "./bahanPamer";
 import { buatLulusan, type Lulusan } from "./lulusan";
 import { DETIK } from "./properti";
@@ -16,7 +16,7 @@ const LAPIS_SINAR = 2;
 
 export function buatPasca(renderer: THREE.WebGLRenderer, kamera: THREE.PerspectiveCamera, matahari: THREE.DirectionalLight) {
   const { lulusan, jalankan: lulus, susun, buang } = buatLulusan(renderer);
-  const sasaran = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: GPU_LEMAH ? 0 : 4, depthTexture: new THREE.DepthTexture(1, 1) });
+  const sasaran = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: MEMORI_HEMAT ? 0 : 4, depthTexture: new THREE.DepthTexture(1, 1) });
   const [udara, rata] = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }));
   const pendar = Array.from({ length: TINGKAT }, () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }));
   const ukuranUdara = new THREE.Vector2();

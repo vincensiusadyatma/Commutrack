@@ -1,35 +1,54 @@
-import { menitTrip, urutan, type Stasiun, type Trip } from "./posisi";
+import { menitTrip, SEHARI, urutan, type Jadwal, type Stasiun, type Trip } from "./posisi";
 
 export type Pindah = { stasiun: Stasiun; meter: number };
-export type Naik = { jenis: "naik"; trip: Trip; dari: string; ke: string; pergi: number; tiba: number; henti: number };
+export type Naik = { jenis: "naik"; trip: Trip; dari: string; ke: string; pergi: number; tiba: number; henti: number; hari: number };
 export type Jalan = { jenis: "jalan"; dari: string; ke: string; meter: number; menit: number };
 export type Langkah = Naik | Jalan;
 export type Perjalanan = { langkah: Langkah[]; pergi: number; tiba: number };
+export type Pilihan = { tiba?: boolean; sedikit?: boolean };
 
-type Sambungan = { dari: string; ke: string; pergi: number; tiba: number; trip: Trip; id: number; i: number };
+type Sambungan = { dari: string; ke: string; pergi: number; tiba: number; trip: Trip; id: number; i: number; hari: number };
+type Label = { saat: number; langkah?: Langkah; lapis: number };
 
 const GANTI_MENIT = 3;
 const METER_PER_MENIT = 75;
-const SEHARI = 1440;
+const TUNGGU_LANGSUNG = 60;
+const JENDELA_KEMARIN = 180;
 
-const cache = new WeakMap<Trip[], Sambungan[]>();
-function daftarSambungan(trips: Trip[], stasiunRute: (rute: string) => Stasiun[]) {
-  let hasil = cache.get(trips);
-  if (hasil) return hasil;
-  hasil = [];
-  let id = 0;
-  for (const trip of trips) {
-    const s = urutan(trip, stasiunRute(trip.rute));
-    const m = menitTrip(trip);
-    const geser = [0, ...(m[m.length - 1] >= SEHARI ? [-SEHARI] : []), ...(m[0] < SEHARI / 2 ? [SEHARI] : [])];
-    for (const g of geser) {
-      id++;
-      for (let i = 0; i + 1 < s.length; i++) hasil.push({ dari: s[i].kode, ke: s[i + 1].kode, pergi: m[i] + g, tiba: m[i + 1] + g, trip, id, i });
-    }
+type StasiunRute = (rute: string) => Stasiun[];
+
+const urut = (s: Sambungan[]) => s.sort((a, b) => a.pergi - b.pergi || a.tiba - b.tiba);
+
+const harianCache = new WeakMap<Trip[], Sambungan[]>();
+function sambunganHarian(trips: Trip[], stasiunRute: StasiunRute) {
+  let hasil = harianCache.get(trips);
+  if (!hasil) {
+    hasil = urut(
+      trips.flatMap((trip, id) => {
+        const s = urutan(trip, stasiunRute(trip.rute));
+        const m = menitTrip(trip);
+        return s.slice(1).map((x, i) => ({ dari: s[i].kode, ke: x.kode, pergi: m[i], tiba: m[i + 1], trip, id, i, hari: 0 }));
+      }),
+    );
+    harianCache.set(trips, hasil);
   }
-  hasil.sort((a, b) => a.pergi - b.pergi || a.tiba - b.tiba);
-  cache.set(trips, hasil);
   return hasil;
+}
+
+const geser = (s: Sambungan[], hari: number, sejak = -Infinity) =>
+  s
+    .filter((c) => c.pergi + hari * SEHARI >= sejak)
+    .map((c) => ({ ...c, pergi: c.pergi + hari * SEHARI, tiba: c.tiba + hari * SEHARI, id: c.id + (hari + 1) * 100_000, hari }));
+
+const cermin = (c: Sambungan): Sambungan => ({ ...c, dari: c.ke, ke: c.dari, pergi: -c.tiba, tiba: -c.pergi, i: -c.i });
+
+const sambunganCache = new WeakMap<Jadwal, { maju?: Sambungan[]; mundur?: Sambungan[] }>();
+function daftarSambungan(jadwal: Jadwal, stasiunRute: StasiunRute, mundur: boolean) {
+  let c = sambunganCache.get(jadwal);
+  if (!c) sambunganCache.set(jadwal, (c = {}));
+  const hari = (trips: Trip[]) => sambunganHarian(trips, stasiunRute);
+  if (mundur) return (c.mundur ??= urut([...geser(hari(jadwal.kemarin), -1, -JENDELA_KEMARIN), ...geser(hari(jadwal.kini), 0)].reverse().map(cermin)));
+  return (c.maju ??= urut([...geser(hari(jadwal.kemarin), -1, 0), ...geser(hari(jadwal.kini), 0), ...geser(hari(jadwal.besok), 1)]));
 }
 
 function mulaiDari(s: Sambungan[], m: number) {
@@ -43,44 +62,60 @@ function mulaiDari(s: Sambungan[], m: number) {
   return a;
 }
 
-function pindai(s: Sambungan[], pindah: (kode: string) => Pindah[], asal: string, tujuan: string, mulai: number): Perjalanan | null {
-  const tiba = new Map<string, number>([[asal, mulai]]);
-  const jejak = new Map<string, Langkah>();
-  const dinaiki = new Map<number, Sambungan>();
-  const jalanDari = (dari: string, saat: number) => {
+function pindai(
+  s: Sambungan[],
+  pindah: (kode: string) => Pindah[],
+  asal: string,
+  tujuan: string,
+  mulai: number,
+  maks = 0,
+  batas = Infinity,
+): Perjalanan | null {
+  if (asal === tujuan) return null;
+  const label = Array.from({ length: maks + 1 }, () => new Map<string, Label>());
+  const dinaiki = label.map(() => new Map<number, Sambungan>());
+  let sampai = Infinity;
+  let lapisSampai = 0;
+  const taruh = (n: number, ke: string, tiba: number, jeda: number, langkah: Langkah, lapis: number) => {
+    const saat = ke === tujuan ? tiba : tiba + jeda;
+    if (saat >= (label[n].get(ke)?.saat ?? Infinity)) return false;
+    label[n].set(ke, { saat, langkah, lapis });
+    if (ke === tujuan && saat < sampai) [sampai, lapisSampai] = [saat, n];
+    return true;
+  };
+  const jalanDari = (n: number, dari: string, saat: number, jeda: number) => {
     for (const p of pindah(dari)) {
       const menit = Math.ceil(p.meter / METER_PER_MENIT);
       const ke = p.stasiun.kode;
-      if (saat + menit >= (tiba.get(ke) ?? Infinity)) continue;
-      tiba.set(ke, saat + menit);
-      jejak.set(ke, { jenis: "jalan", dari, ke, meter: p.meter, menit });
+      taruh(n, ke, saat + menit, jeda, { jenis: "jalan", dari, ke, meter: p.meter, menit }, n);
     }
   };
-  jalanDari(asal, mulai);
+  label[0].set(asal, { saat: mulai, lapis: 0 });
+  jalanDari(0, asal, mulai, 0);
 
   for (let i = mulaiDari(s, mulai); i < s.length; i++) {
     const c = s[i];
-    if (c.pergi >= (tiba.get(tujuan) ?? Infinity)) break;
-    let naik = dinaiki.get(c.id);
-    if (!naik) {
-      const t = tiba.get(c.dari);
-      if (t === undefined || t + (jejak.get(c.dari)?.jenis === "naik" ? GANTI_MENIT : 0) > c.pergi) continue;
-      dinaiki.set(c.id, (naik = c));
+    if (c.pergi >= sampai || c.pergi > batas) break;
+    for (let n = 0; n < Math.max(1, maks); n++) {
+      let naik = dinaiki[n].get(c.id);
+      if (!naik) {
+        if ((label[n].get(c.dari)?.saat ?? Infinity) > c.pergi) continue;
+        dinaiki[n].set(c.id, (naik = c));
+      }
+      const ke = Math.min(n + 1, maks);
+      const langkah: Naik = { jenis: "naik", trip: c.trip, dari: naik.dari, ke: c.ke, pergi: naik.pergi, tiba: c.tiba, henti: c.i - naik.i + 1, hari: c.hari };
+      if (taruh(ke, c.ke, c.tiba, GANTI_MENIT, langkah, n)) jalanDari(ke, c.ke, c.tiba, GANTI_MENIT);
     }
-    if (c.tiba >= (tiba.get(c.ke) ?? Infinity)) continue;
-    tiba.set(c.ke, c.tiba);
-    jejak.set(c.ke, { jenis: "naik", trip: c.trip, dari: naik.dari, ke: c.ke, pergi: naik.pergi, tiba: c.tiba, henti: c.i - naik.i + 1 });
-    jalanDari(c.ke, c.tiba);
   }
 
-  const sampai = tiba.get(tujuan);
-  if (sampai === undefined || asal === tujuan) return null;
+  if (sampai === Infinity) return null;
   const langkah: Langkah[] = [];
-  for (let k = tujuan; k !== asal;) {
-    const l = jejak.get(k);
-    if (!l || langkah.length > 20) return null;
-    langkah.unshift(l);
-    k = l.dari;
+  for (let kode = tujuan, n = lapisSampai; kode !== asal;) {
+    const l = label[n].get(kode);
+    if (!l?.langkah || langkah.length > 20) return null;
+    langkah.unshift(l.langkah);
+    kode = l.langkah.dari;
+    n = l.lapis;
   }
   let jalan = 0;
   let pergi = mulai;
@@ -94,26 +129,48 @@ function pindai(s: Sambungan[], pindah: (kode: string) => Pindah[], asal: string
   return { langkah, pergi, tiba: sampai };
 }
 
+const balik = (p: Perjalanan): Perjalanan => ({
+  langkah: [...p.langkah].reverse().map((l) => ({ ...l, dari: l.ke, ke: l.dari, ...(l.jenis === "naik" && { pergi: -l.tiba, tiba: -l.pergi }) })),
+  pergi: -p.tiba,
+  tiba: -p.pergi,
+});
+
+export const jumlahNaik = (p: Perjalanan) => p.langkah.filter((l) => l.jenis === "naik").length;
+
 export function cariPerjalanan(
-  trips: Trip[],
-  stasiunRute: (rute: string) => Stasiun[],
+  jadwal: Jadwal,
+  stasiunRute: StasiunRute,
   pindah: (kode: string) => Pindah[],
   asal: string,
   tujuan: string,
-  mulai: number,
+  saat: number,
+  { tiba = false, sedikit = false }: Pilihan = {},
   banyak = 3,
 ) {
-  const s = daftarSambungan(trips, stasiunRute);
+  const s = daftarSambungan(jadwal, stasiunRute, tiba);
+  const [dariKode, keKode] = tiba ? [tujuan, asal] : [asal, tujuan];
+  const mulai = tiba ? -saat : saat;
+  const cari = (sejak: number, maks?: number, batas?: number) => pindai(s, pindah, dariKode, keKode, sejak, maks, batas);
+
+  let maks = 0;
+  const tercepat = sedikit ? cari(mulai) : null;
+  if (tercepat)
+    for (let n = 1; n <= jumlahNaik(tercepat) && !maks; n++) {
+      const batas = tercepat.tiba + TUNGGU_LANGSUNG;
+      const p = cari(mulai, n, batas);
+      if (p && p.tiba <= batas) maks = n;
+    }
+
   const hasil: Perjalanan[] = [];
   for (let dari = mulai; dari < mulai + SEHARI;) {
-    const p = pindai(s, pindah, asal, tujuan, dari);
-    if (!p) break;
+    const p = cari(dari, maks);
+    if (!p || (tiba && p.tiba > Math.max(0, mulai + JENDELA_KEMARIN))) break;
     const lalu = hasil[hasil.length - 1];
     if (lalu && p.tiba <= lalu.tiba) hasil[hasil.length - 1] = p;
     else if (hasil.length === banyak) break;
     else hasil.push(p);
-    if (!p.langkah.some((l) => l.jenis === "naik")) break;
+    if (!jumlahNaik(p)) break;
     dari = p.pergi + 1;
   }
-  return hasil;
+  return tiba ? hasil.map(balik) : hasil;
 }

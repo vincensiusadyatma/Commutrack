@@ -1,3 +1,4 @@
+"use client";
 import { gantiBahasa, useBahasa } from "@/lib/bahasa";
 
 export default function TombolBahasa({ className = "" }: { className?: string }) {

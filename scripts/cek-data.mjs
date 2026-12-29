@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { LIBUR } from "../src/lib/hari.ts";
 
 const baca = (nama) => JSON.parse(readFileSync(new URL(`../src/data/${nama}.json`, import.meta.url), "utf8"));
 const meter = (a, b) => Math.hypot((a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180), a[1] - b[1]) * 111_320;
@@ -55,6 +56,16 @@ for (const [namaJadwal, namaRel] of [
       lalu = kini;
     }
   }
+}
+
+const kini = new Date();
+const [tahun, bulan] = [kini.getFullYear(), kini.getMonth() + 1];
+const adaLibur = (t) => [...LIBUR].some((x) => x.startsWith(`${t}-`));
+if (!adaLibur(tahun)) masalah.push(`libur nasional ${tahun} belum diisi di src/lib/hari.ts`);
+if (bulan >= 10 && !adaLibur(tahun + 1)) {
+  const pesan = `libur nasional ${tahun + 1} belum diisi di src/lib/hari.ts`;
+  if (bulan === 12) masalah.push(pesan);
+  else console.warn(`Peringatan: ${pesan}`);
 }
 
 if (masalah.length) {

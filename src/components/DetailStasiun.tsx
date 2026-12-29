@@ -1,9 +1,9 @@
-import { tx } from "@/lib/bahasa";
+import { formatLagi, tx } from "@/lib/bahasa";
 import { Cctv, ExternalLink, Footprints, Star } from "lucide-react";
 import type { Kamera } from "@/data/cctv";
 import type { Rute } from "@/data/rute";
 import { useData } from "@/lib/konteks";
-import { formatLagi, type Keberangkatan, type Stasiun } from "@/lib/posisi";
+import type { Keberangkatan, Stasiun } from "@/lib/posisi";
 import { Foto, FOTO, IkonRute, TOMBOL_AKSI, TombolBagikan, TombolTutup } from "./Detail";
 import { BARIS_PAPAN, PAPAN } from "./panel/Umum";
 import JadwalStasiun from "./JadwalStasiun";
@@ -17,7 +17,7 @@ type Props = {
   salin: boolean;
   onBagikan: () => void;
   onFavorit: () => void;
-  onKereta: (no: string) => void;
+  onKereta: (no: string, besok?: boolean) => void;
   onKamera: (id: string) => void;
   onStasiun: (kode: string) => void;
   onTutup: () => void;
@@ -90,7 +90,7 @@ export default function DetailStasiun({
         <ul className={`divide-y divide-papan-garis ${PAPAN}`}>
           {berangkat.map((b) => (
             <li key={b.trip.no}>
-              <button type="button" onClick={() => onKereta(b.trip.no)} className={BARIS_PAPAN}>
+              <button type="button" onClick={() => onKereta(b.trip.no, b.besok)} className={BARIS_PAPAN}>
                 <IkonRute rute={b.rute} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sub font-semibold">{b.trip.tujuan}</span>

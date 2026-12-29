@@ -1,6 +1,6 @@
-import { tx } from "./bahasa";
 export type Stasiun = { kode: string; nama: string; lat: number; lng: number };
-export type Trip = { no: string; rute: string; tujuan: string; jam: string[]; hari?: string };
+export type Trip = { no: string; rute: string; tujuan: string; jam: string[]; hari?: string; telat?: number };
+export type Jadwal = { kemarin: Trip[]; kini: Trip[]; besok: Trip[] };
 export type Aktif = {
   no: string;
   rute: string;
@@ -18,6 +18,7 @@ export type Aktif = {
   pintu: number;
 };
 
+export const SEHARI = 1440;
 const BERHENTI_MENIT = 1;
 const AKSELERASI = 0.2;
 
@@ -33,14 +34,10 @@ export const menitDari = (d: Date) => {
   return w.getUTCHours() * 60 + w.getUTCMinutes() + w.getUTCSeconds() / 60 + w.getUTCMilliseconds() / 60_000;
 };
 
-export const formatLagi = (m: number) => {
-  if (m < 1) return tx("Sekarang");
-  if (m < 60) return tx("{0} mnt", { 0: Math.floor(m) });
-  const sisa = Math.floor(m % 60);
-  return tx("{0} j{1}", { 0: Math.floor(m / 60), 1: sisa ? ` ${tx("{0} mnt", { 0: sisa })}` : "" });
+export const jamDari = (m: number) => {
+  const n = ((m % SEHARI) + SEHARI) % SEHARI;
+  return `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(Math.floor(n % 60)).padStart(2, "0")}`;
 };
-
-export const jamDari = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(Math.floor(m % 60)).padStart(2, "0")}`;
 
 const stasiunTerbalik = new WeakMap<Stasiun[], Stasiun[]>();
 export const urutan = (t: { tujuan: string }, stasiun: Stasiun[]) => {
@@ -131,7 +128,8 @@ function titikPada(g: Garis, p: number): { titik: [number, number]; sebelum: num
   };
 }
 
-export function posisi(t: Trip, stasiun: Stasiun[], now: number, rel?: Garis[]): Aktif | null {
+export function posisi(t: Trip, stasiun: Stasiun[], jamKini: number, rel?: Garis[]): Aktif | null {
+  const now = jamKini - (t.telat ?? 0);
   const s = urutan(t, stasiun);
   const { m, henti } = waktu(t);
   const akhir = m.length - 1;
@@ -231,8 +229,6 @@ export const keretaAktif = (trips: Trip[], stasiunRute: (rute: string) => Stasiu
     .map((t) => posisi(t, stasiunRute(t.rute), now, relRute?.(t.rute)))
     .filter((k): k is Aktif => k !== null);
 
-const menuju = (m: number, now: number) => (((m - now) % 1440) + 1440) % 1440;
-
 const indeksCache = new WeakMap<Trip[], Map<string, [Trip, number][]>>();
 function indeksStasiun(trips: Trip[], stasiunRute: (rute: string) => Stasiun[]) {
   let x = indeksCache.get(trips);
@@ -251,20 +247,27 @@ function indeksStasiun(trips: Trip[], stasiunRute: (rute: string) => Stasiun[]) 
   return x;
 }
 
-export type Keberangkatan = { trip: Trip; jam: string; lagi: number };
+export type Keberangkatan = { trip: Trip; jam: string; lagi: number; besok: boolean };
 
-export function keberangkatan(trips: Trip[], stasiunRute: (rute: string) => Stasiun[], kode: string, now: number, batas = 6) {
-  const hasil = (indeksStasiun(trips, stasiunRute).get(kode) ?? []).map(([t, i]): Keberangkatan => ({
-    trip: t,
-    jam: t.jam[i],
-    lagi: menuju(menitTrip(t)[i], now),
-  }));
-  return hasil.sort((a, b) => a.lagi - b.lagi).slice(0, batas);
+export function keberangkatan(
+  jadwal: Jadwal,
+  stasiunRute: (rute: string) => Stasiun[],
+  kode: string,
+  now: number,
+  batas = 6,
+  saring: (t: Trip) => boolean = () => true,
+) {
+  const pada = (trips: Trip[], geser: number) =>
+    (indeksStasiun(trips, stasiunRute).get(kode) ?? [])
+      .map(([t, i]): Keberangkatan => ({ trip: t, jam: t.jam[i], lagi: menitTrip(t)[i] + geser - now, besok: geser > 0 }))
+      .filter((b) => b.lagi >= 0 && b.lagi < SEHARI && saring(b.trip));
+  return [...pada(jadwal.kemarin, -SEHARI), ...pada(jadwal.kini, 0), ...pada(jadwal.besok, SEHARI)].sort((a, b) => a.lagi - b.lagi).slice(0, batas);
 }
 
 export function sisaMenit(t: Trip, now: number) {
   const m = menitTrip(t);
-  const n = [now, now + 1440].find((x) => x >= m[0] - BERHENTI_MENIT && x < m[m.length - 1]);
+  const kini = now - (t.telat ?? 0);
+  const n = [kini, kini + SEHARI].find((x) => x >= m[0] - BERHENTI_MENIT && x < m[m.length - 1]);
   return n === undefined ? null : m[m.length - 1] - n;
 }
 

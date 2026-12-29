@@ -2,9 +2,9 @@ import * as THREE from "three";
 import { ANISOTROPI, XE, keWarna, kilap, Rakit, urut, type Cat } from "./rakit";
 import { OKLUSI_KERETA } from "./interior";
 import type { Profil } from "./profil";
-import { GPU_LEMAH } from "@/lib/peta/mutu";
+import { MEMORI_HEMAT } from "@/lib/peta/mutu";
 
-export const SKALA_PETA = !GPU_LEMAH && Math.max(window.innerWidth, window.innerHeight) > 1000 ? 2 : 1;
+export const SKALA_PETA = !MEMORI_HEMAT && Math.max(window.innerWidth, window.innerHeight) > 1000 ? 2 : 1;
 const L = 256;
 const T_MUKA = 256;
 const T_PITA = 48;

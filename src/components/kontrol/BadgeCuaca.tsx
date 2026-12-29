@@ -36,7 +36,7 @@ export default function BadgeCuaca({ data, cuaca, stasiun, efek, onEfek, turun }
   const hujan = jenis.hujan ? undefined : nanti.find((c) => jenisCuaca(c.kode).hujan > 0 && c.peluang >= PELUANG_HUJAN);
   return (
     <details
-      className={`group absolute left-3 max-w-[calc(100%-5rem)] rounded-2xl bg-latar text-kecil leading-snug text-teks shadow-[0_4px_16px_-4px_rgb(0_0_0/0.35)] md:left-4 md:top-4 ${turun ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+12rem)]" : "top-[max(0.75rem,env(safe-area-inset-top))]"}`}
+      className={`group absolute left-3 max-w-[calc(100%-5rem)] rounded-2xl bg-latar text-kecil leading-snug text-teks shadow-[0_4px_16px_-4px_rgb(0_0_0/0.35)] md:left-4 md:top-4 ${turun ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+15rem)]" : "top-[max(0.75rem,env(safe-area-inset-top))]"}`}
     >
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-2xl px-3 py-1.5 md:min-h-9 md:py-1 focus-visible:outline-2 focus-visible:outline-teks [&::-webkit-details-marker]:hidden">
         <IkonCuaca cuaca={cuaca} ukuran="h-6 w-6" />

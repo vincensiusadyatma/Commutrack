@@ -1,23 +1,29 @@
-import { tx } from "@/lib/bahasa";
+import { tx, useBahasa } from "@/lib/bahasa";
 import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useData } from "@/lib/konteks";
 import { keberangkatan } from "@/lib/posisi";
+import PilihTanggal, { tulisTanggal, useTanggal } from "./PilihTanggal";
 
 export default function JadwalStasiun({ kode, onKereta }: { kode: string; onKereta: (no: string) => void }) {
-  const { TRIPS, stasiunRute, warnaRute } = useData();
+  const { JADWAL, stasiunRute, warnaRute } = useData();
+  const bahasa = useBahasa();
+  const tanggal = useTanggal();
   const [buka, setBuka] = useState(false);
   const [tujuan, setTujuan] = useState("");
-  const semua = useMemo(() => (buka ? keberangkatan(TRIPS, stasiunRute, kode, 0, Infinity) : []), [buka, TRIPS, stasiunRute, kode]);
+  const semua = useMemo(() => (buka ? keberangkatan(JADWAL, stasiunRute, kode, 0, Infinity) : []), [buka, JADWAL, stasiunRute, kode]);
   const arah = useMemo(() => [...new Set(semua.map((b) => b.trip.tujuan))].sort((a, b) => a.localeCompare(b)), [semua]);
   const aktif = arah.includes(tujuan) ? tujuan : arah[0];
 
   return (
     <details onToggle={(e) => setBuka(e.currentTarget.open)} className="group mt-3 rounded-xl bg-kartu px-3">
       <summary className="flex min-h-11 cursor-pointer md:min-h-9 list-none items-center justify-between gap-2 text-isi font-semibold text-teks focus-visible:outline-2 focus-visible:outline-teks [&::-webkit-details-marker]:hidden">
-        {tx("Jadwal lengkap hari ini")}
+        {tx("Jadwal lengkap {0}", { 0: tulisTanggal(tanggal, bahasa) })}
         <ChevronDown className="h-4 w-4 text-teks-redup group-open:rotate-180" aria-hidden="true" />
       </summary>
+      <div className="mb-2">
+        <PilihTanggal className="bg-latar" />
+      </div>
       {buka && !aktif && <p className="pb-3 text-isi text-teks-redup">{tx("Tidak ada keberangkatan dari stasiun ini.")}</p>}
       {aktif && (
         <div className="pb-3">

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { JARAK_GERBONG, KRL, type JenisGerbong, type KunciGaya } from "@/lib/gerbong";
 import { langitPada } from "@/lib/langit";
-import { GPU_LEMAH } from "@/lib/peta/mutu";
+import { catatLambat, MEMORI_HEMAT } from "@/lib/peta/mutu";
 import { bahanBayangan, bahanKereta, olahStiker, SERAGAM } from "./bahanPamer";
 import { buatCahaya, langitPantul } from "./cahaya";
 import { teksturDalam } from "./gambarDalam";
@@ -17,12 +17,12 @@ import { ukuranRuang } from "./ruang";
 import { lepasBahan } from "./stiker";
 
 const LAYAR_BESAR = Math.max(window.innerWidth, window.innerHeight) > 1000;
-const SKALA = !LAYAR_BESAR ? 2 : GPU_LEMAH ? 3 : 4;
+const SKALA = !LAYAR_BESAR ? 2 : MEMORI_HEMAT ? 3 : 4;
 const SIANG = 8.25 * 60;
 const MALAM = 19.5 * 60;
 const MS_LAMBAT = 21;
-const PIKSEL_GERAK = GPU_LEMAH ? 900_000 : 2_600_000;
-const PIKSEL_DIAM = GPU_LEMAH ? 1_900_000 : 4_000_000;
+const PIKSEL_GERAK = MEMORI_HEMAT ? 900_000 : 2_600_000;
+const PIKSEL_DIAM = MEMORI_HEMAT ? 1_900_000 : 4_000_000;
 const TERANG_PANTUL = [1, 0.9];
 const JEDA_TAJAM = 8;
 
@@ -85,7 +85,7 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
   const cahaya = buatCahaya(scene, false);
   scene.remove(cahaya.tanah, cahaya.langit);
   const { matahari } = cahaya;
-  matahari.shadow.mapSize.setScalar(GPU_LEMAH || !LAYAR_BESAR ? 2048 : 4096);
+  matahari.shadow.mapSize.setScalar(MEMORI_HEMAT || !LAYAR_BESAR ? 2048 : 4096);
   matahari.shadow.normalBias = 0.02;
 
   const kamera = new THREE.PerspectiveCamera(32, 1, 0.1, 900);
@@ -269,6 +269,7 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
         if (jumlahMs / hitung > MS_LAMBAT && turun > 0.55) {
           turun *= 0.85;
           ubahUkuran();
+          if (turun < 0.62) catatLambat();
         }
         hitung = jumlahMs = 0;
       }

@@ -1,8 +1,8 @@
-import { tx } from "@/lib/bahasa";
+import { formatLagi, tx } from "@/lib/bahasa";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, LocateFixed } from "lucide-react";
 import { useData } from "@/lib/konteks";
-import { formatLagi, jamDari, keberangkatan, type Keberangkatan, type Stasiun } from "@/lib/posisi";
+import { jamDari, keberangkatan, type Keberangkatan, type Stasiun } from "@/lib/posisi";
 import { ambil, taruh } from "@/lib/simpan";
 import { IkonRute } from "../Detail";
 import { BARIS_PAPAN, PAPAN } from "./Umum";
@@ -46,10 +46,10 @@ const jarakKm = (s: Stasiun, lat: number, lng: number) => {
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 };
 
-type Props = Omit<ReturnType<typeof useStasiunku>, "gantiFavorit"> & { now: number | null; onKereta: (no: string) => void };
+type Props = Omit<ReturnType<typeof useStasiunku>, "gantiFavorit"> & { now: number | null; onKereta: (no: string, besok: boolean) => void };
 
 export default function Stasiunku({ stasiunku, setStasiunku, namaStasiunku, favorit, now, onKereta }: Props) {
-  const { RUTE, TRIPS: trips, SEMUA_STASIUN, stasiunRute } = useData();
+  const { RUTE, JADWAL, SEMUA_STASIUN, stasiunRute } = useData();
   const [semuaArah, setSemuaArah] = useState(false);
   const [mencari, setMencari] = useState(false);
   const [pesan, setPesan] = useState("");
@@ -57,13 +57,13 @@ export default function Stasiunku({ stasiunku, setStasiunku, namaStasiunku, favo
   const arahStasiunku = useMemo(() => {
     const arah = new Map<string, Keberangkatan[]>();
     if (now === null) return arah;
-    for (const b of keberangkatan(trips, stasiunRute, stasiunku, now, 24)) {
+    for (const b of keberangkatan(JADWAL, stasiunRute, stasiunku, now, 24)) {
       const a = arah.get(b.trip.tujuan) ?? [];
       if (a.length < 2) a.push(b);
       arah.set(b.trip.tujuan, a);
     }
     return arah;
-  }, [now, stasiunku, trips, stasiunRute]);
+  }, [now, stasiunku, JADWAL, stasiunRute]);
   const pilih = (kode: string) => {
     setPesan("");
     setStasiunku(kode);
@@ -155,7 +155,7 @@ export default function Stasiunku({ stasiunku, setStasiunku, namaStasiunku, favo
             const r = RUTE.find((x) => x.id === b.trip.rute)!;
             return (
               <li key={tujuan}>
-                <button type="button" onClick={() => onKereta(b.trip.no)} className={BARIS_PAPAN}>
+                <button type="button" onClick={() => onKereta(b.trip.no, b.besok)} className={BARIS_PAPAN}>
                   <IkonRute rute={r} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sub font-semibold">{tujuan}</span>

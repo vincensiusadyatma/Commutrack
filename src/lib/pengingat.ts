@@ -1,13 +1,11 @@
 const waktuIcs = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, "");
 const amankan = (s: string) => s.replace(/([\\;,])/g, "\\$1");
 
-export function msHariIni(menit: number) {
-  const wib = 7 * 3_600_000;
-  const awalHari = Math.floor((Date.now() + wib) / 86_400_000) * 86_400_000 - wib;
-  return awalHari + menit * 60_000;
-}
+const SEBELUM_MENIT = 10;
 
-export function unduhPengingat(nama: string, judul: string, mulaiMs: number, menitSebelum = 10) {
+export const bisaDiingatkan = (ms: number) => ms - Date.now() > SEBELUM_MENIT * 60_000;
+
+export function unduhPengingat(nama: string, judul: string, mulaiMs: number, menitSebelum = SEBELUM_MENIT) {
   const isi = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",

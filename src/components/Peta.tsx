@@ -23,7 +23,7 @@ import { useData } from "@/lib/konteks";
 import type { GrupSistem } from "@/lib/data";
 import { kirimGalat } from "@/lib/galat";
 import { jamDigeser, langgananJam, versiJam, waktu } from "@/lib/jam";
-import { jejak, keberangkatan, menitDari, menitTrip, posisi, type Keberangkatan, type Stasiun } from "@/lib/posisi";
+import { jejak, keberangkatan, menitDari, menitTrip, posisi, type Keberangkatan, type Stasiun, type Trip } from "@/lib/posisi";
 import type { KunciGaya } from "@/lib/gerbong";
 import { TINGGI_SEPARUH } from "@/components/panel/useLembar";
 import { X } from "lucide-react";
@@ -200,18 +200,12 @@ export default memo(function Peta({
   const jalurRute = dipilih && (!pilihan || dipilih.includes(pilihan.rute)) ? dipilih : null;
   const jalurRef = useRef(jalurRute);
   jalurRef.current = jalurRute;
-  const tripSaring = useMemo(
-    () =>
-      sistem === "semua" && !jalurRute
-        ? d.TRIPS
-        : d.TRIPS.filter((t) => (sistem === "semua" || d.grupRute(t.rute) === sistem) && (!jalurRute || jalurRute.includes(t.rute))),
-    [d, sistem, jalurRute],
-  );
   const berangkat = useMemo(() => {
     const hasil: Record<string, Keberangkatan | undefined> = {};
-    if (kameraTampak) for (const s of terlihat) hasil[s.kode] = keberangkatan(tripSaring, d.stasiunRute, s.kode, menitLangit, 1)[0];
+    const tersaring = (t: Trip) => (sistem === "semua" || d.grupRute(t.rute) === sistem) && (!jalurRute || jalurRute.includes(t.rute));
+    if (kameraTampak) for (const s of terlihat) hasil[s.kode] = keberangkatan(d.JADWAL, d.stasiunRute, s.kode, menitLangit, 1, tersaring)[0];
     return hasil;
-  }, [d, kameraTampak, terlihat, tripSaring, menitLangit]);
+  }, [d, kameraTampak, terlihat, sistem, jalurRute, menitLangit]);
   const [pesanLokasi, setPesanLokasi] = useState("");
   const menunggu = useRef(false);
   const ikut = useRef(false);
@@ -525,9 +519,19 @@ export default memo(function Peta({
         </p>
       )}
       {gagal && (
-        <p role="alert" className="absolute bottom-4 left-4 right-4 rounded-xl bg-latar px-4 py-3 text-isi text-teks shadow-md">
-          {tx("Peta dasar tidak bisa dimuat. Periksa koneksi internet, lalu muat ulang halaman.")}
-        </p>
+        <div
+          role="alert"
+          className="absolute inset-x-4 top-1/2 mx-auto flex max-w-sm -translate-y-1/2 flex-col items-center gap-3 rounded-2xl bg-latar px-5 py-4 text-center text-isi text-teks shadow-md max-md:group-data-[lembar=separuh]/app:top-1/4"
+        >
+          {tx("Peta dasar tidak bisa dimuat. Periksa koneksi internet, lalu coba lagi.")}
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="min-h-11 rounded-full bg-aksen px-5 font-semibold text-stone-950 hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teks"
+          >
+            {tx("Coba lagi")}
+          </button>
+        </div>
       )}
       {!siap && !gagal && <div className="absolute inset-0 animate-pulse bg-kartu" aria-hidden="true" />}
       {!gagal && <Legenda isi={d.legenda} pilih={jalur} onPilih={setJalur} minggir={tersaring} />}
