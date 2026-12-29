@@ -33,6 +33,9 @@ import {
 } from "./properti";
 import { aturDalam, gerbongNyata, nyataSiap } from "./gerbongNyata";
 import { muatOrang } from "./asetOrang";
+import { LAJU_PENUH, sudutJarum } from "./gambarDalam";
+import { letakJarum } from "./kabin";
+import { KURSI_MASINIS } from "./penumpang";
 import { buatKeramaian, type GerbongRamai, type Keramaian, type Pemain, type PeronRamai } from "./keramaian";
 import { buatCahaya, langitPantul, LAPIS_BAYANG } from "./cahaya";
 import { HEMAT } from "./interior";
@@ -46,6 +49,8 @@ import { mpp, ZOOM_3D } from "@/lib/peta/konstanta";
 import { JANGKAU_POHON, mercX, mercY, ZOOM_POHON } from "@/lib/langit";
 
 export { denahGerbong } from "./denah";
+export { mataMasinis } from "./kabin";
+export { KURSI_MASINIS };
 export type { Denah } from "./denah";
 export type { Pemain } from "./keramaian";
 export type Peron = { lng: number; lat: number; arah: number; nama: string; besar: boolean; modern: boolean; listrik: boolean };
@@ -139,6 +144,8 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
   berkasIm.renderOrder = 1;
   const kilauIm = tambah(instans(KILAU().geo, KILAU().mat, KILAU_MAKS));
   kilauIm.renderOrder = 1;
+  const jarum = tambah(new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.005, 0.001).translate(0.021, 0, 0), new THREE.MeshBasicMaterial({ color: "#c4262b" })));
+  Object.assign(jarum, { frustumCulled: false, matrixAutoUpdate: false, visible: false });
   for (const im of [lampuPalang, kilauIm, ...pohonIm]) im.setColorAt(0, new THREE.Color());
   const NYATA = "|nyata";
   type SetGerbong = {
@@ -487,6 +494,8 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
     for (const daftar of kelompok.values()) daftar.length = 0;
     pandang.setFromProjectionMatrix(L);
     const naik = pemain?.kereta;
+    const disopiri = naik?.kursi === KURSI_MASINIS ? naik.no : null;
+    jarum.visible = false;
     urutDekat.length = 0;
     jauhMelaju = Infinity;
     if (pemain)
@@ -553,11 +562,20 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
           .compose(v.set(x, y, 0), putar.setFromAxisAngle(sumbuZ, ps.arah), ukuran.set(skala.panjang, skala.lebar, skala.lebar))
           .multiply(T.compose(v.set(lx / 2, ly / 2, 0.03), tanpaPutar, ukuran.set(1 + Math.abs(lx) / (PANJANG + 2.5), 1 + Math.abs(ly) / 4.6, 1)));
         bayanganIm.setMatrixAt(nBay++, bantu);
+        const kemudi = ps.jenis === "depan" && ps.no === disopiri;
+        if (kemudi) {
+          jarum.visible = true;
+          jarum.matrix
+            .copy(M)
+            .multiply(letakJarum(ps.gaya))
+            .multiply(T.makeRotationZ(-sudutJarum(ps.laju / LAJU_PENUH)));
+          jarum.matrixWorldNeedsUpdate = true;
+        }
         if (ps.jenis === "depan" && nSorot < SOROT_MAKS) {
-          berkasIm.setMatrixAt(nSorot, M);
+          berkasIm.setMatrixAt(nSorot, kemudi ? T.makeScale(0, 0, 0) : M);
           sorotIm.setMatrixAt(nSorot++, bantu.copy(M).multiply(T.makeTranslation(XE + 23, 0, 0.06)));
         }
-        if (malam > LAMPU_MATI && (ps.jenis === "depan" || ps.jenis === "belakang")) {
+        if (malam > LAMPU_MATI && !kemudi && (ps.jenis === "depan" || ps.jenis === "belakang")) {
           const depan = ps.jenis === "depan";
           for (let sy = -1; sy <= 1; sy += 2)
             tambahKilau(

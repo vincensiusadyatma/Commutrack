@@ -221,7 +221,7 @@ const ISI: Mat[] = ["panel", "licin", "kain", "pipa", "alas", "sekat", "lampu", 
 const poster = new Map<KunciGaya, THREE.Texture>();
 const petaPoster = (g: KunciGaya) => {
   let t = poster.get(g);
-  if (!t) poster.set(g, (t = teksturDalam(g)));
+  if (!t) poster.set(g, (t = teksturDalam(g, null)));
   return t;
 };
 

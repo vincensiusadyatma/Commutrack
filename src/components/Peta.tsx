@@ -4,7 +4,7 @@ import { ZOOM_IKON_STASIUN, ZOOM_CCTV, ZOOM_LABEL_DETAIL, KOSONG, ZOOM_LAPANG, L
 import { gayaPeta, LAPIS_DIAM, LAPIS_JALAN } from "@/lib/peta/gaya";
 import { geoWilayah, lahanStasiun } from "@/lib/peta/geo";
 import { GPU_LEMAH } from "@/lib/peta/mutu";
-import { mulaiAnimasi, type ModeKamera } from "@/lib/peta/animasi";
+import { mulaiAnimasi, type ModeKamera, setinggiMata } from "@/lib/peta/animasi";
 import { DIAM, type Dunia, pejalanDi, type Pejalan, type StatusJalan } from "@/lib/peta/jalan";
 import { type mataOrang, zoomOrang } from "@/lib/peta/mataOrang";
 import { useKeretaPilihan } from "@/components/kontrol/keretaPilihan";
@@ -89,6 +89,7 @@ export default memo(function Peta({
   const [mode, setMode] = useState<ModeKamera>(null);
   const [statusJalan, setStatusJalan] = useState<StatusJalan>(DIAM);
   const berjalan = mode === "jalan";
+  const diMata = setinggiMata(mode);
   const [zoomJalan, setZoomJalan] = useState(0);
   useEffect(() => {
     const id = setInterval(() => setDetik((x) => x + 1), pilihan || mode || geserBuka || digeser ? 1000 : kameraTampak ? 10_000 : 60_000);
@@ -135,6 +136,7 @@ export default memo(function Peta({
   const miniKeretaRef = useRef<SVGPathElement>(null);
   const miniPilihRef = useRef<SVGCircleElement>(null);
   const info = useKeretaPilihan(d, statusJalan.naik ?? pilihan, statusJalan.naik ?? fokus, kini);
+  const adaKepala = Boolean(info.kepala);
   const dataCuaca = useCuaca(SEMUA_STASIUN);
   const [stasiunTengah, setStasiunTengah] = useState<Stasiun | null>(null);
   const [efekCuaca, setEfekCuaca] = useState(() => ambil("efek-cuaca") !== "0");
@@ -176,21 +178,21 @@ export default memo(function Peta({
   useEffect(() => {
     const map = ref.current?.getMap();
     if (!map || !siap) return;
-    for (const lapis of gayaPeta(suasana, [], berjalan ? zoomJalan : undefined).layers) {
+    for (const lapis of gayaPeta(suasana, [], diMata ? zoomJalan : undefined).layers) {
       for (const [sifat, nilai] of Object.entries(lapis.paint ?? {})) map.setPaintProperty(lapis.id, sifat as never, nilai as never);
       if (lapis.type === "background") map.getContainer().style.backgroundColor = String(lapis.paint?.["background-color"]);
       if ("filter" in lapis && LAPIS_JALAN.includes(lapis.id)) map.setFilter(lapis.id, lapis.filter);
     }
-  }, [suasana, siap, berjalan, zoomJalan]);
+  }, [suasana, siap, diMata, zoomJalan]);
   useEffect(() => {
     const map = ref.current?.getMap();
-    if (!map || !siap || !berjalan) return;
+    if (!map || !siap || !diMata) return;
     const aturLapis = (nilai: "none" | "visible") => {
       for (const id of LAPIS_DIAM) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", nilai);
     };
     aturLapis("none");
     return () => aturLapis("visible");
-  }, [siap, berjalan]);
+  }, [siap, diMata]);
   const tersembunyiRef = useRef(tersembunyi);
   tersembunyiRef.current = tersembunyi;
   const berhentiRef = useRef(berhenti);
@@ -246,7 +248,12 @@ export default memo(function Peta({
     if (melewati.current) kembaliSekarang();
     melewati.current = false;
   };
-  const masukMode = (m: "kabin" | "sinema" | "jalan") => {
+  const masukMode = (m: "masinis" | "sinema" | "jalan") => {
+    const map = ref.current?.getMap();
+    if (map && setinggiMata(m)) {
+      setZoomJalan(zoomOrang(map.getContainer().clientHeight));
+      setMaju3d((x) => Math.min(x, 0.9));
+    }
     if (!modeRef.current) tigaSebelum.current = tiga;
     if (m !== "jalan") akhiriJalan();
     modeRef.current = m;
@@ -264,8 +271,6 @@ export default memo(function Peta({
     const urut = trip ? urutan(trip, d.stasiunRute(trip.rute)) : [];
     jalanRef.current = pejalanDi(PERON, s, urut[urut.findIndex((x) => x.kode === s.kode) + 1]);
     menunggu.current = false;
-    setZoomJalan(zoomOrang(map.getContainer().clientHeight));
-    setMaju3d((x) => Math.min(x, 0.9));
     masukMode("jalan");
     setJalur(null);
     onLepas();
@@ -291,6 +296,7 @@ export default memo(function Peta({
   const [mundur, setMundur] = useState(0);
   const mundurSelesai = useRef(0);
   const lihatSemua = () => {
+    akhiriJalan();
     if (modeRef.current) aturTiga(tigaSebelum.current);
     modeRef.current = null;
     ikut.current = false;
@@ -301,13 +307,9 @@ export default memo(function Peta({
     onLepas();
   };
   useEffect(() => {
-    if (pilihan || !modeRef.current || modeRef.current === "jalan") return;
-    modeRef.current = null;
-    setMode(null);
-    setBatasLepas(false);
-    aturTiga(tigaSebelum.current);
-    if (!tigaRef.current) ref.current?.easeTo({ pitch: 0, bearing: 0 });
-  }, [pilihan]);
+    if ((pilihan && adaKepala) || !modeRef.current || modeRef.current === "jalan") return;
+    keluarMode();
+  }, [pilihan, adaKepala]);
 
   useEffect(() => {
     const map = ref.current?.getMap();
@@ -445,7 +447,7 @@ export default memo(function Peta({
         refreshExpiredTiles={false}
         maxBounds={BATAS.maks}
         minZoom={10}
-        maxPitch={berjalan ? 140 : batasLepas ? 85 : 55}
+        maxPitch={diMata ? 140 : batasLepas ? 85 : 55}
         maxZoom={batasLepas ? 24 : 22}
         sky={langit}
         light={cahaya}
@@ -473,7 +475,7 @@ export default memo(function Peta({
               <T,>(baru: T[]) =>
               (lama: T[]) =>
                 lama.length === baru.length && lama.every((s, i) => s === baru[i]) ? lama : baru;
-            if (modeRef.current === "jalan") {
+            if (setinggiMata(modeRef.current)) {
               const pusat = e.target.getCenter();
               const [perlu, muat] = JANGKAU_LAHAN.map((r) => PERON.filter((p) => pusat.distanceTo(new LngLat(p.lng, p.lat)) < r));
               setPeronDekat((lama) => (perlu.every((p) => lama.includes(p)) ? lama : muat));
@@ -489,7 +491,7 @@ export default memo(function Peta({
           setKameraTampak(e.viewState.zoom >= ZOOM_CCTV);
         }}
         onResize={(e) => {
-          if (berjalan) setZoomJalan(zoomOrang(e.target.getContainer().clientHeight));
+          if (diMata) setZoomJalan(zoomOrang(e.target.getContainer().clientHeight));
         }}
         onMouseDown={sentuhPeta}
         onTouchStart={sentuhPeta}
@@ -522,7 +524,7 @@ export default memo(function Peta({
         <LapisanPeta
           pal={pal}
           tiga={tiga}
-          berjalan={berjalan}
+          berjalan={diMata}
           lahan={lahan}
           suasana={suasana}
           cahaya={arahSinar}
@@ -534,7 +536,7 @@ export default memo(function Peta({
           lebarFrek={lebarFrek}
           jalur={jalurRute && jalur}
         />
-        {!berjalan && (
+        {!diMata && (
           <PenandaPeta
             berikut={info.stasiunBerikut}
             warna={info.warnaKepala}
@@ -625,7 +627,7 @@ export default memo(function Peta({
         </div>
       )}
       {!siap && !gagal && <div className="absolute inset-0 animate-pulse bg-kartu" aria-hidden="true" />}
-      {!gagal && !berjalan && <Legenda isi={d.legenda} pilih={jalur} onPilih={setJalur} minggir={tersaring} />}
+      {!gagal && !diMata && <Legenda isi={d.legenda} pilih={jalur} onPilih={setJalur} minggir={tersaring} />}
       {!berjalan && (
         <TombolPeta
           petaRef={ref}
@@ -634,7 +636,7 @@ export default memo(function Peta({
           toggle3d={toggle3d}
           lokasiku={lokasiku}
           onModel={() => onModel(d.gayaRute((pilihan ? pilihan.rute : jalurRute?.[0]) ?? d.RUTE[0].id))}
-          adaPilihan={Boolean(pilihan)}
+          adaPilihan={Boolean(pilihan) && adaKepala}
           mode={mode}
           masukMode={masukMode}
           mulaiJalan={mulaiJalan}

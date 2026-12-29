@@ -70,6 +70,7 @@ const JEDA_IKUT = 1.1;
 const PUTAR_SAMPING = 0.9;
 const PUTAR_BADAN = 7.5;
 const LAJU_PUTAR = 0.42;
+const TUNDUK_MASINIS = 0.1;
 const TINGGI_MATA = { berdiri: 1.58, duduk: 1.17 };
 const TINGGI_POROS = { berdiri: 1.44, duduk: 1 };
 
@@ -595,7 +596,7 @@ function lenganLuar(j: Pejalan, w: Dunia, arah: number, [datar, , naik]: Arah, j
   return jarak;
 }
 
-export type Pandangan = { lng: number; lat: number; tinggi: number; arah: number; tunduk: number };
+export type Pandangan = { lng: number; lat: number; tinggi: number; arah: number; tunduk: number; miring?: number };
 export function kameraJalan(j: Pejalan, dt: number, w: Dunia, tenang = false): Pandangan {
   const g = j.gerbong;
   const t = j.duduk ? halus(j.duduk.t) : 0;
@@ -618,6 +619,12 @@ export function kameraJalan(j: Pejalan, dt: number, w: Dunia, tenang = false): P
   const poros = titikDari(keDunia({ lng, lat, arah: 0 }, j.susul[0], j.susul[1]));
   const [mx, my] = keDunia({ ...poros, arah }, 0.1 * dekat - j.lengan * c, g ? 0 : -0.2 * (1 - dekat));
   return { lng: mx, lat: my, tinggi: j.z + j.susul[2] + j.pinggang + j.lengan * s + ayun, arah, tunduk: j.tunduk };
+}
+
+export function kameraMasinis(g: Pose, [x, y, z]: Arah): Pandangan {
+  const [c, s] = [Math.cos(g.miring), Math.sin(g.miring)];
+  const [lng, lat] = keDunia(g, x, y * c - z * s);
+  return { lng, lat, tinggi: y * s + z * c, arah: g.arah, tunduk: TUNDUK_MASINIS, miring: g.miring };
 }
 
 export function pemainDari(j: Pejalan, w: Dunia): Pemain {

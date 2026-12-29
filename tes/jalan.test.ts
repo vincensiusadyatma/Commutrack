@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { denahGerbong } from "@/lib/model3d/denah";
+import { mataMasinis } from "@/lib/model3d/kabin";
+import { PROFIL } from "@/lib/model3d/profil";
+import type { KunciGaya } from "@/lib/gerbong";
 import { geoWilayah } from "@/lib/peta/geo";
 import {
   type Dunia,
   gantiDuduk,
   gantiSudut,
   kameraJalan,
+  kameraMasinis,
   keDunia,
   keLokal,
   type KeretaDekat,
@@ -290,4 +294,17 @@ test("sudut pandang orang pertama setinggi mata", () => {
   const mata = kameraJalan(j, 1 / 60, dunia());
   assert.ok(Math.abs(mata.tinggi - j.z - 1.58) < 0.03);
   assert.ok(Math.hypot(...keLokal({ ...j, arah: 0 }, mata)) < 0.2);
+});
+
+test("mata masinis di dalam kabin, di antara tepi bawah dan atas kaca depan, dan ikut miring", () => {
+  const [g] = keretaPada(saatHenti(1))[0].gerbong;
+  for (const gaya of Object.keys(PROFIL) as KunciGaya[]) {
+    const { xb, yw } = denahGerbong(gaya, "depan");
+    const [, bawah, atas] = PROFIL[gaya].kacaMuka;
+    const mata = kameraMasinis({ ...g, miring: 0 }, mataMasinis(gaya));
+    const [x, y] = keLokal(g, mata);
+    assert.ok(x > xb && x < 10.5 && Math.abs(y) < yw, `${gaya}: ${x}, ${y}`);
+    assert.ok(mata.tinggi > bawah + 0.2 && mata.tinggi < atas, `${gaya}: ${mata.tinggi}`);
+    assert.ok(keLokal(g, kameraMasinis({ ...g, miring: 0.07 }, mataMasinis(gaya)))[1] < y - 0.1);
+  }
 });

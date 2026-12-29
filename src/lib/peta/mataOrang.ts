@@ -24,7 +24,7 @@ export function mataOrang(map: MaplibreMap) {
     sumber.calculateTileZoom = (_zoom, datar) => PETAK.dekat - Math.max(0, Math.log2((datar * KELILING_BUMI * Math.cos(LINTANG / DERAJAT)) / PETAK.jangkau));
   map.setCenterClampedToGround(false);
   return {
-    arahkan({ lng, lat, tinggi, arah, tunduk }: Pandangan) {
+    arahkan({ lng, lat, tinggi, arah, tunduk, miring = 0 }: Pandangan) {
       const { clientWidth: l, clientHeight: t } = map.getContainer();
       const fov = sudutTegak(l / t);
       if (Math.abs(fov - map.getVerticalFieldOfView()) > 0.01) map.setVerticalFieldOfView(fov);
@@ -36,13 +36,14 @@ export function mataOrang(map: MaplibreMap) {
         zoom,
         bearing: 90 - arah * DERAJAT,
         pitch: 90 - tunduk * DERAJAT,
+        roll: miring * DERAJAT,
       });
     },
     lepas() {
       if (sumber) sumber.calculateTileZoom = undefined;
       map.setCenterClampedToGround(true);
       map.setVerticalFieldOfView(fovAwal);
-      map.jumpTo({ elevation: 0, pitch: Math.min(PITCH_LEPAS, map.getPitch()) });
+      map.jumpTo({ elevation: 0, roll: 0, pitch: Math.min(PITCH_LEPAS, map.getPitch()) });
     },
   };
 }

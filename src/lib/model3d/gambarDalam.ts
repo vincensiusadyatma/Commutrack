@@ -37,7 +37,9 @@ const LIN: Record<KunciGaya, [string, string]> = {
   lrtj: ["#d7263d", "Pegangsaan Dua,Boulevard Utara,Boulevard Selatan,Pulomas,Equestrian,Velodrome"],
 };
 
-export function teksturDalam(tipe: KunciGaya) {
+export const LAJU_PENUH = 120;
+export const sudutJarum = (bagian: number) => Math.PI * (0.75 + 1.5 * Math.min(1, bagian));
+export function teksturDalam(tipe: KunciGaya, laju: number | null = 0) {
   const c = document.createElement("canvas");
   c.width = c.height = L;
   const g = c.getContext("2d")!;
@@ -307,7 +309,7 @@ export function teksturDalam(tipe: KunciGaya) {
   ];
   POSTER.forEach((w, i) => di(w, lukisPoster[i]));
 
-  const jarum = (l: number, judul: string, maks: number, nilai: number, satuan: string) => {
+  const jarum = (l: number, judul: string, maks: number, nilai: number | null, satuan: string) => {
     isi("#0b0d0f", 0, 0, l, l);
     const [m, r] = [l / 2, l / 2 - 8];
     bulat("#1a1e22", m, m, r);
@@ -319,13 +321,15 @@ export function teksturDalam(tipe: KunciGaya) {
       garis("#15181b", besar ? 4 : 2, [m + k * (r - 14), m + s * (r - 14), m + k * (r - (besar ? 32 : 24)), m + s * (r - (besar ? 32 : 24))]);
       if (besar) teks(String((maks * i) / 24), m + k * (r - 48), m + s * (r - 48), 18, "#15181b");
     }
-    const a = Math.PI * (0.75 + (1.5 * nilai) / maks);
-    garis("#c4262b", 6, [m - Math.cos(a) * 18, m - Math.sin(a) * 18, m + Math.cos(a) * (r - 30), m + Math.sin(a) * (r - 30)]);
+    if (nilai !== null) {
+      const a = sudutJarum(nilai / maks);
+      garis("#c4262b", 6, [m - Math.cos(a) * 18, m - Math.sin(a) * 18, m + Math.cos(a) * (r - 30), m + Math.sin(a) * (r - 30)]);
+    }
     bulat("#15181b", m, m, 10);
     teks(judul, m, m + 40, 15, "#15181b");
     teks(satuan, m, m + 62, 14, "#4a5056", "center", 400);
   };
-  di(LETAK.laju, (l) => jarum(l, "KECEPATAN", 120, 0, "km/jam"));
+  di(LETAK.laju, (l) => jarum(l, "KECEPATAN", LAJU_PENUH, laju, "km/jam"));
   di(LETAK.tekanan, (l) => jarum(l, "PIPA REM", 12, 5, "bar"));
   di(LETAK.tims, (l, t) => {
     isi("#06131c", 0, 0, l, t);

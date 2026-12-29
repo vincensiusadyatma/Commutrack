@@ -43,6 +43,7 @@ export const ramaiPada = (menit: number) => {
   return Math.min(1, 0.22 + 0.72 * puncak(jam, 7.2, 1.5) + 0.75 * puncak(jam, 17.8, 1.7) + 0.2 * puncak(jam, 12.5, 3));
 };
 
+export const KURSI_MASINIS = -1;
 const MAKS_GERBONG = 48;
 const TINGGI_KURSI = 0.44;
 const gerbongCache = new Map<string, Penumpang[]>();
@@ -110,7 +111,15 @@ export function penumpangGerbong(no: string, urut: number, g: KunciGaya, jenis: 
   });
   if (jenis === "depan") {
     const [x, y, z] = kursiMasinis(PROFIL[g]);
-    hasil.push({ x, y, z: z - TINGGI_KURSI, hadap: 0, tingkah: buatTingkah("masinis", false, a), sosok: sosokPetugas(benih) });
+    hasil.push({
+      x,
+      y,
+      z: z - TINGGI_KURSI,
+      hadap: 0,
+      tingkah: buatTingkah("masinis", false, a),
+      sosok: sosokPetugas(benih),
+      kursi: KURSI_MASINIS,
+    });
   }
   if (gerbongCache.size >= MAKS_GERBONG) gerbongCache.delete(gerbongCache.keys().next().value!);
   gerbongCache.set(kunci, hasil);

@@ -19,7 +19,7 @@ type Props = {
   onModel: () => void;
   adaPilihan: boolean;
   mode: ModeKamera;
-  masukMode: (m: "kabin" | "sinema") => void;
+  masukMode: (m: "masinis" | "sinema") => void;
   mulaiJalan: () => void;
   keluarMode: () => void;
   geserBuka: boolean;
@@ -43,7 +43,7 @@ export default function TombolPeta({
   setGeserBuka,
   digeser,
 }: Props) {
-  const kamera = (m: "kabin" | "sinema", nama: string, keterangan: string, ikon: ReactNode) => (
+  const kamera = (m: "masinis" | "sinema", nama: string, keterangan: string, ikon: ReactNode) => (
     <button
       type="button"
       className={TOMBOL}
@@ -70,7 +70,7 @@ export default function TombolPeta({
       </button>
       {adaPilihan && (
         <div className={KOTAK}>
-          {kamera("kabin", tx("Kabin"), tx("Pandangan kabin masinis"), <IkonKabin />)}
+          {kamera("masinis", tx("Masinis"), tx("Pandangan dari kursi masinis"), <IkonKabin />)}
           {kamera("sinema", tx("Sinema"), tx("Kamera sinematik"), <Clapperboard className="h-5 w-5" aria-hidden="true" />)}
         </div>
       )}

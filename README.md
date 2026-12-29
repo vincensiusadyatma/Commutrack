@@ -63,7 +63,7 @@ Tekan Jalan untuk berdiri di peronnya sendiri, di antara penumpang yang mengobro
 
 ## Duduk di kursi masinis
 
-Pilih satu kereta, tekan Kabin, dan pemandanganmu berganti menjadi rel di depan kereta itu.
+Pilih satu kereta, tekan Masinis, dan kamu duduk di kursinya: meja kendali di depanmu, rel di balik kaca.
 
 <p align="center">
   <img src="docs/kabin.webp" width="100%" alt="Pandangan kabin MRT: melewati jalan raya, menyeberangi kanal di dekat Stasiun Sudirman, lalu masuk ke peron Dukuh Atas">

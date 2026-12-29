@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { UV } from "./gambarDalam";
-import { hidungX, type Profil } from "./profil";
+import type { KunciGaya } from "@/lib/gerbong";
+import { hidungX, type Profil, PROFIL } from "./profil";
 import { type Cat, Rakit, type V3 } from "./rakit";
 import { ukuranRuang } from "./denah";
 
@@ -20,14 +21,34 @@ const letakMeja = (p: Profil) => {
   return { yd, zh, xg, xd: xg - 0.8 };
 };
 export const kursiMasinis = (p: Profil): V3 => [letakMeja(p).xd - 0.27, Y_MASINIS, ukuranRuang(p, true).zl + 0.52];
+export const mataMasinis = (g: KunciGaya): V3 => {
+  const p = PROFIL[g];
+  const [x, y, z] = kursiMasinis(p);
+  return [x + 0.12, y, Math.max(z + 0.76, p.kacaMuka[1] + 0.32)];
+};
+const panelMeja = (p: Profil) => {
+  const { zh, xd } = letakMeja(p);
+  const [xi, xa, zw] = [xd + 0.34, xd + 0.52, ukuranRuang(p, true).zl + 0.74];
+  const naik = new THREE.Vector3(xa - xi, 0, zh - zw).normalize();
+  const kanan = new THREE.Vector3(0, -1, 0);
+  const keluar = new THREE.Vector3().crossVectors(kanan, naik);
+  const tinggi = Math.hypot(xa - xi, zh - zw);
+  const di = (y: number, t: number, k: number): V3 => [xi + naik.x * t + keluar.x * k, y, zw + naik.z * t + keluar.z * k];
+  return { xi, xa, zw, naik, kanan, keluar, tinggi, di };
+};
+const Y_LAJU = Y_MASINIS + 0.09;
+export const letakJarum = (g: KunciGaya) => {
+  const { naik, kanan, keluar, tinggi, di } = panelMeja(PROFIL[g]);
+  return new THREE.Matrix4().makeBasis(kanan, naik, keluar).setPosition(...di(Y_LAJU, tinggi / 2, 0.018));
+};
 
 export function kabinMasinis(p: Profil, bundar = 1) {
   const r = new Rakit(bundar);
   const { yw, zl, zp, xb } = ukuranRuang(p, true);
   const [lebarKaca, , kaca1] = p.kacaMuka;
   const ym = Y_MASINIS;
-  const zw = zl + 0.74;
   const { yd, zh, xg, xd } = letakMeja(p);
+  const { xi, xa, zw, naik, kanan, keluar, tinggi, di } = panelMeja(p);
 
   const pos: number[] = [];
   const ix: number[] = [];
@@ -50,7 +71,6 @@ export function kabinMasinis(p: Profil, bundar = 1) {
   r.kotak(GELAP, xd + 0.5, xg, ym - 0.37, ym + 0.37, zl, zw - 0.02);
   r.bulat(["pipa", "#6d7378"], xd + 0.3, xd + 0.48, ym - 0.16, ym + 0.16, zl + 0.05, zl + 0.085, 0.01);
   r.bulat(["licin", "#565d63"], xd, xg, -yd, yd, zw - 0.035, zw, 0.014);
-  const [xi, xa] = [xd + 0.34, xd + 0.52];
   r.prisma(
     MEJA,
     -yd,
@@ -64,18 +84,13 @@ export function kabinMasinis(p: Profil, bundar = 1) {
     new THREE.Matrix4().makeRotationZ(Math.PI / 2),
   );
   r.bulat(LICIN, xa - 0.035, xg, -yd, yd, zh - 0.004, zh + 0.018, 0.009);
-  const naik = new THREE.Vector3(xa - xi, 0, zh - zw).normalize();
-  const kanan = new THREE.Vector3(0, -1, 0);
-  const keluar = new THREE.Vector3().crossVectors(kanan, naik);
-  const tinggi = Math.hypot(xa - xi, zh - zw);
-  const di = (y: number, t: number, k: number): V3 => [xi + naik.x * t + keluar.x * k, y, zw + naik.z * t + keluar.z * k];
   const kotakPanel = (w: Cat, y: number, t: number, l: number, h: number, tebal: number, jari: number) =>
     r.bulat(w, -l / 2, l / 2, -h / 2, h / 2, 0, tebal, jari, false, new THREE.Matrix4().makeBasis(kanan, naik, keluar).setPosition(...di(y, t, 0)));
   const h = Math.min(0.2, tinggi - 0.05);
   const t = tinggi / 2;
   for (const [y, l, uv, jenis] of [
     [ym + 0.36, 0.3, UV.tims, "layar"],
-    [ym + 0.09, 0.19, UV.laju, "gambar"],
+    [Y_LAJU, 0.19, UV.laju, "gambar"],
     [ym - 0.11, 0.19, UV.tekanan, "gambar"],
     [ym - 0.38, 0.3, UV.kamera, "layar"],
   ] as const) {
