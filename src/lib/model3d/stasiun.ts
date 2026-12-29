@@ -1,4 +1,5 @@
 import { ANISOTROPI, BAHAN, type Cat, type Cetak, type V3, HITAM, KACA, kilap, panggangAO, Rakit, susun } from "./rakit";
+import { GPU_LEMAH } from "@/lib/peta/mutu";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -147,13 +148,14 @@ const poles = <T extends THREE.Material>(m: T) => {
   m.customProgramCacheKey = () => "stasiun";
   return m;
 };
-const bahan = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+const bahan = new Map<THREE.Material, THREE.Material>();
 export const bahanStasiun = (m: THREE.Material) => {
   if (m === BAHAN().nyala) return m;
   let x = bahan.get(m);
   if (!x) {
-    x = poles((m as THREE.MeshStandardMaterial).clone());
-    if (m === BAHAN().cat) x.roughness = 0.72;
+    const { cat, baja } = BAHAN();
+    x = poles(GPU_LEMAH && (m === cat || m === baja) ? new THREE.MeshLambertMaterial({ vertexColors: true }) : m.clone());
+    if (m === cat && x instanceof THREE.MeshStandardMaterial) x.roughness = 0.72;
     bahan.set(m, x);
   }
   return x;

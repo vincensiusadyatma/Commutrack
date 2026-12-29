@@ -35,18 +35,18 @@ export type Pejalan = Titik & {
   laju: number;
   langkah: number;
   diam: number;
-  santai: number;
   bebas: number;
   gelap: number;
   naik: Tumpangan | null;
   gerbong: Pose | null;
+  berbalik: boolean;
   duduk: { kursi: number; t: number; bangun: boolean; dari: [number, number, number] } | null;
   tuju: Tujuan | null;
 };
 
 export const DIAM: StatusJalan = { naik: null, pintu: null, kursi: null };
 const M_PER_DERAJAT = 111_320;
-const LAJU = { jalan: 1.9, lari: 5, dalam: 1.35, bergegas: 2.3 };
+const LAJU = { jalan: 1.75, lari: 4.8, dalam: 1.3, bergegas: 2.2 };
 const JARI = 0.24;
 const JARI_DALAM = 0.19;
 const TINGGI_PERON = 0.9;
@@ -65,8 +65,11 @@ const JARAK_BIASA = { luar: 3.6, dalam: 2.1 };
 const JARAK_MAKS = { luar: 7, dalam: 2.6 };
 const ORANG_PERTAMA = 0.55;
 const BADAN_TAMPAK = 0.62;
+const LEHER = 1.1;
 const JEDA_IKUT = 1.1;
 const PUTAR_SAMPING = 0.9;
+const PUTAR_BADAN = 7.5;
+const LAJU_PUTAR = 0.42;
 const TINGGI_MATA = { berdiri: 1.58, duduk: 1.17 };
 const TINGGI_POROS = { berdiri: 1.44, duduk: 1 };
 
@@ -88,6 +91,10 @@ export function keDunia(r: Rangka, x: number, y: number): [number, number] {
   const [c, s] = [Math.cos(r.arah), Math.sin(r.arah)];
   return [r.lng + (x * c - y * s) / perBujur(r.lat), r.lat + (x * s + y * c) / M_PER_DERAJAT];
 }
+export const panjangSiklus = (laju: number) => {
+  const lari = halus(jepit((laju - 2.5) / 0.8, 0, 1));
+  return Math.max(0.35, 1.18 * Math.sqrt(laju)) * (1 - lari) + (0.62 * laju + 0.3) * lari;
+};
 const jarakKe = (r: Titik, j: Titik) => Math.hypot((r.lng - j.lng) * perBujur(j.lat), (r.lat - j.lat) * M_PER_DERAJAT);
 const terdekat = (peron: Peron[], j: Titik) => peron.reduce((a, b) => (jarakKe(b, j) < jarakKe(a, j) ? b : a));
 
@@ -192,11 +199,11 @@ export function pejalanDi(peron: Peron[], stasiun: Titik, berikut?: Titik): Peja
     laju: 0,
     langkah: 0,
     diam: 0,
-    santai: 0,
     bebas: 0,
     gelap: 0,
     naik: null,
     gerbong: null,
+    berbalik: false,
     duduk: null,
     tuju: null,
   };
@@ -314,13 +321,18 @@ function kemudi(j: Pejalan, dt: number, haluan: Xy | null) {
   const tekan = haluan ? 1 : Math.min(1, Math.hypot(j.maju, j.samping));
   const cepat = j.lari && !haluan;
   const batas = j.naik ? (cepat ? LAJU.bergegas : LAJU.dalam) : cepat ? LAJU.lari : LAJU.jalan;
-  j.laju += (tekan * batas - j.laju) * susut(tekan ? 8 : 12, dt);
-  if (!tekan && j.laju < 0.04) j.laju = 0;
+  j.laju += (tekan * batas - j.laju) * susut(tekan ? 6 : 9, dt);
+  if (!tekan && j.laju < 0.05) j.laju = 0;
   if (tekan) {
     const arah = haluan ? Math.atan2(haluan.y, haluan.x) : j.pandang - Math.atan2(j.samping, j.maju);
-    j.hadap += beda(arah, j.hadap) * susut(12, dt);
+    j.hadap += jepit(beda(arah, j.hadap) * susut(11, dt), -PUTAR_BADAN * dt, PUTAR_BADAN * dt);
+    j.berbalik = false;
+  } else if (!j.laju) {
+    const sisa = beda(j.pandang, j.hadap);
+    j.berbalik = Math.abs(sisa) > (j.berbalik ? 0.1 : 1.15);
+    if (j.berbalik) j.hadap += jepit(sisa * susut(6, dt), -2.6 * dt, 2.6 * dt);
   }
-  j.langkah += (j.laju * dt) / (j.laju > 2.9 ? 2.5 : 1.24 + 0.16 * j.laju);
+  j.langkah += ((j.laju || (j.berbalik ? LAJU_PUTAR : 0)) * dt) / panjangSiklus(j.laju || LAJU_PUTAR);
   j.diam = j.laju ? 0 : j.diam + dt;
 }
 
@@ -533,7 +545,6 @@ export function majukan(j: Pejalan, dt: number, w: Dunia): StatusJalan {
   if (j.naik && kereta) diDalam(j, dt, w, kereta);
   else diLuar(j, dt, w);
   ikutiPandang(j, dt);
-  j.santai += (+(j.diam > 5) - j.santai) * susut(1.6, dt);
   if (!j.naik || !j.gerbong) return { naik: null, pintu: tawaranNaik(j, w), kursi: null };
   const boleh = j.tuju?.jenis === "duduk" || kursiKosong(j, j.gerbong, w) >= 0;
   const kursi = j.duduk ? (j.duduk.bangun ? null : "berdiri") : boleh ? "duduk" : null;
@@ -607,24 +618,22 @@ export function kameraJalan(j: Pejalan, dt: number, w: Dunia, tenang = false): P
   return { lng: mx, lat: my, tinggi: j.z + j.susul[2] + j.pinggang + j.lengan * s + ayun, arah, tunduk: j.tunduk };
 }
 
-export function pemainDari(j: Pejalan, w: Dunia, detik: number): Pemain {
+export function pemainDari(j: Pejalan, w: Dunia): Pemain {
   const g = j.gerbong;
   const [lng, lat] = g ? keDunia(g, j.x, j.y) : [j.lng, j.lat];
-  const u = j.duduk ? halus(j.duduk.t) : 0;
-  const napas = detik / 5.6;
-  const dasar = {
+  return {
     lng,
     lat,
-    z: j.z + (g ? w.denah(g).tinggiKursi * u : 0),
+    z: j.z,
     hadap: j.hadap + (g?.arah ?? 0),
-    tampak: j.lengan > BADAN_TAMPAK || j.lengan < 0.06,
-    tanpaKepala: j.lengan < BADAN_TAMPAK,
+    tampak: j.lengan > BADAN_TAMPAK,
+    laju: j.laju || (j.berbalik ? LAJU_PUTAR : 0),
+    fase: j.langkah,
+    toleh: jepit(beda(j.pandang, j.hadap), -LEHER, LEHER),
+    angguk: 0.55 * j.tunduk,
+    diam: j.diam,
+    duduk: j.duduk ? halus(j.duduk.t) : 0,
+    kursi: g ? w.denah(g).tinggiKursi : 0,
     kereta: j.naik && { no: j.naik.no, urut: j.naik.urut, kursi: j.duduk?.kursi ?? null },
-    a: "diam" as const,
-    faseA: napas,
   };
-  if (j.duduk) return { ...dasar, b: j.santai > 0.5 ? "toleh" : "duduk", faseB: napas / 2, campur: u };
-  if (j.laju > 2.7) return { ...dasar, a: "jalan", faseA: j.langkah, b: "lari", faseB: j.langkah, campur: Math.min(1, (j.laju - 2.7) / 1.2) };
-  if (j.laju) return { ...dasar, b: "jalan", faseB: j.langkah, campur: Math.min(1, j.laju / 1.05) };
-  return { ...dasar, b: "santai", faseB: napas, campur: j.santai };
 }

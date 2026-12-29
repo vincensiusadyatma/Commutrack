@@ -117,8 +117,9 @@ export const TULANG = {
   paha: 11,
   betis: 13,
   kaki: 15,
+  jari: 17,
 } as const;
-export const INDUK = [-1, 0, 1, 2, 3, 2, 2, 5, 6, 7, 8, 0, 0, 11, 12, 13, 14];
+export const INDUK = [-1, 0, 1, 2, 3, 2, 2, 5, 6, 7, 8, 0, 0, 11, 12, 13, 14, 15, 16];
 export const SUDUT_LENGAN = (35 * Math.PI) / 180;
 const ARAH_LENGAN: V3 = [0, Math.sin(SUDUT_LENGAN), -Math.cos(SUDUT_LENGAN)];
 export const PANJANG_LENGAN = 0.285;
@@ -132,13 +133,14 @@ const PERGELANGAN = maju(SIKU, ARAH_LENGAN, PANJANG_HASTA);
 const PAHA: V3 = [0, 0.088, 0.9];
 const LUTUT: V3 = [0.012, 0.098, 0.49];
 const TUMIT: V3 = [-0.012, 0.105, 0.085];
+const BOLA: V3 = [0.12, 0.119, 0.012];
 export const SENDI: V3[] = [
   [0, 0, 0.94],
   [-0.01, 0, 1.03],
   [-0.015, 0, 1.17],
   [-0.015, 0, 1.44],
   [-0.004, 0, 1.51],
-  ...[BAHU, SIKU, PERGELANGAN, PAHA, LUTUT, TUMIT].flatMap((p) => [p, sisi(p, -1)]),
+  ...[BAHU, SIKU, PERGELANGAN, PAHA, LUTUT, TUMIT, BOLA].flatMap((p) => [p, sisi(p, -1)]),
 ];
 
 const BAGIAN = { kulit: 0, wajah: 1, baju: 2, celana: 3, rambut: 4, sepatu: 5, tas: 6, ponsel: 7, layar: 8, kain: 9 } as const;
@@ -951,7 +953,7 @@ function sepatu(r: Perajut, rinci: Rinci) {
       },
       m,
       BAGIAN.sepatu,
-      tetap(T.kaki + +(s < 0)),
+      (x) => [T.kaki + +(s < 0), T.jari + +(s < 0), halus(0.095, 0.145, x)],
     );
     r.catat(m);
   }

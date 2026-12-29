@@ -158,9 +158,11 @@ const bahanKaca = (seragam: Record<string, THREE.IUniform>) =>
     blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: `${UMUM}${PUNCAK}
 varying vec3 vArah;
+flat varying float vDalam;
 void main() {
   letak();
   vArah = mat3(instanceMatrix) * reflect(vP - vMata, vN);
+  vDalam = step(abs(vMata.y), kaca.z) * step(abs(vMata.x), ${f(XE + 0.7)});
 }`,
     fragmentShader: `${UMUM}
 uniform float malam;
@@ -168,6 +170,7 @@ varying vec3 vP;
 varying vec3 vN;
 varying vec3 vMata;
 varying vec3 vArah;
+flat varying float vDalam;
 void main() {
   vec3 v = normalize(vMata - vP);
   vec3 n = normalize(vN);
@@ -175,12 +178,14 @@ void main() {
   float serong = 1.0 - dot(n, v);
   float s2 = serong * serong;
   float fresnel = 0.05 + 0.95 * s2 * s2 * serong;
-  bool didalam = abs(vMata.y) < kaca.z && abs(vMata.x) < ${f(XE + 0.7)};
-  vec3 d = normalize(vArah);
-  vec3 luar = mix(vec3(0.42, 0.4, 0.37), mix(vec3(1.0, 1.04, 1.08), vec3(0.36, 0.58, 0.95), sqrt(max(d.z, 0.0))), smoothstep(-0.03, 0.03, d.z)) * langit;
-  vec3 w = didalam ? pantul(vP, reflect(-v, n), 0.02) : luar;
+  bool didalam = vDalam > 0.5;
   float dasar = didalam ? 0.03 : 0.2;
   if (didalam) fresnel *= mix(0.16, 0.55, malam);
+  vec3 w = vec3(0.0);
+  if (!didalam) {
+    vec3 d = normalize(vArah);
+    w = mix(vec3(0.42, 0.4, 0.37), mix(vec3(1.0, 1.04, 1.08), vec3(0.36, 0.58, 0.95), sqrt(max(d.z, 0.0))), smoothstep(-0.03, 0.03, d.z)) * langit;
+  } else if (fresnel > 0.02) w = pantul(vP, reflect(-v, n), 0.02);
   gl_FragColor = vec4(w * fresnel + vec3(0.012, 0.018, 0.02) * dasar, min(1.0, dasar + fresnel));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

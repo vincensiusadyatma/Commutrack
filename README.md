@@ -138,7 +138,7 @@ Kodenya ada di `src/lib/posisi.ts`.
 
 Petaknya dari OpenFreeMap, tetapi gaya petanya ditulis sendiri di `src/lib/peta/gaya.ts`. Isinya 17 lapisan, sedangkan gaya Bright milik OpenFreeMap 119, dan setiap lapisan digambar ulang tiap kali peta digeser. Kereta 2D punya kanvas sendiri supaya kereta yang bergerak tidak ikut menggambar ulang petanya.
 
-Repo ini tidak memuat berkas 3D. Badan kereta disusun dari ukuran di `src/lib/model3d/profil.ts`, sedangkan muka dan livery dilukis ke kanvas lalu ditempel. Orangnya pun begitu: delapan bentuk tubuh dengan kerangka 17 tulang, sedangkan wajah, warna baju, dan geraknya diacak.
+Repo ini tidak memuat berkas 3D. Badan kereta disusun dari ukuran di `src/lib/model3d/profil.ts`, sedangkan muka dan livery dilukis ke kanvas lalu ditempel. Orangnya pun begitu: delapan bentuk tubuh dengan kerangka 19 tulang. Wajah dan warna bajunya diacak, dan geraknya dihitung per orang, jadi tidak ada dua orang yang bergerak seirama.
 
 three.js baru diunduh saat tombol 3D atau Model ditekan. Layar rancangan yang tampil selama menunggu memasang bagian keretanya sesuai kemajuan yang sebenarnya. Kalau geraknya tersendat, mutunya diturunkan bertahap, dan perangkat itu memulai dari mutu rendah selama dua minggu berikutnya.
 
@@ -196,7 +196,7 @@ GitHub Actions menjalankan lint dan ketiga pemeriksaan itu setiap push dan setia
 | `src/components/panel/` | Isi panel samping: daftar kereta, rute, stasiun, cari perjalanan |
 | `src/components/kontrol/` | Lapisan peta dan kontrol di atasnya, termasuk layar rancangan kereta |
 | `src/lib/peta/` | Gaya peta, loop animasi, kereta 2D, GeoJSON, pencari perlintasan dan pohon, serta mode jalan di `jalan.ts` dan `mataOrang.ts` |
-| `src/lib/model3d/` | Kereta, stasiun, properti, dan cahaya dalam three.js. `pamer.ts` adalah penampil modelnya, dengan isi gerbong di `ruang.ts` dan `kabin.ts`, bahan di `bahanPamer.ts`, dan pascaproses di `pasca.ts`. Orang disusun di `tubuh.ts`, `pose.ts`, dan `orang.ts`, lalu disebar oleh `penumpang.ts` dan `keramaian.ts` |
+| `src/lib/model3d/` | Kereta, stasiun, properti, dan cahaya dalam three.js. `pamer.ts` adalah penampil modelnya, dengan isi gerbong di `ruang.ts` dan `kabin.ts`, bahan di `bahanPamer.ts`, dan pascaproses di `pasca.ts`. Orang disusun di `tubuh.ts` dan `orang.ts`, digerakkan oleh `pose.ts` dan `tingkah.ts`, lalu disebar oleh `penumpang.ts` dan `keramaian.ts` |
 | `src/lib/posisi.ts` | Posisi kereta dan keberangkatan dari jadwal |
 | `src/lib/perjalanan.ts` | Pencarian rute dengan ganti kereta dan pindah moda |
 | `src/lib/tarif.ts` | Tabel tarif MRT dan perkiraan tarif KRL dan LRT |

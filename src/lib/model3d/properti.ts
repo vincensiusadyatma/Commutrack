@@ -1,7 +1,8 @@
-import { keWarna, Rakit, type Cetak, KACA, HITAM } from "./rakit";
+import { keWarna, MALAM, Rakit, type Cetak, KACA, HITAM } from "./rakit";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PANJANG } from "@/lib/gerbong";
+import { PALET } from "@/lib/peta/konstanta";
 import { XE } from "./rakit";
 
 let bayangan: { geo: THREE.PlaneGeometry; mat: THREE.MeshBasicMaterial } | null = null;
@@ -95,6 +96,30 @@ export const BERKAS_KERETA = () =>
     .translate(17, 0, 0)
     .rotateY(0.045)
     .translate(XE + 0.1, 0, 1.6));
+
+const mentah = (hex: string) => `vec3(${[1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(4))})`;
+const siangMalam = (k: "kerikil" | "bantalan" | "rel") => `mix(${mentah(PALET.terang[k])}, ${mentah(PALET.gelap[k])}, malam)`;
+export const SETENGAH_BALAS = 1.7;
+export const BAHAN_REL = new THREE.ShaderMaterial({
+  uniforms: { malam: MALAM },
+  vertexShader: `attribute vec2 letak;
+varying vec2 vLetak;
+void main() {
+  vLetak = letak;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+  fragmentShader: `uniform float malam;
+varying vec2 vLetak;
+void main() {
+  vec2 e = fwidth(vLetak);
+  float y = abs(vLetak.y);
+  float bantalan = smoothstep(-e.x, e.x, 0.12 - 0.6 * abs(fract(vLetak.x / 0.6) - 0.5));
+  bantalan = mix(bantalan, 0.4, smoothstep(0.12, 0.4, e.x)) * (1.0 - smoothstep(1.2, 1.2 + e.y, y));
+  vec3 w = mix(${siangMalam("kerikil")}, ${siangMalam("bantalan")}, bantalan);
+  w = mix(w, ${siangMalam("rel")}, 1.0 - smoothstep(0.036, 0.036 + e.y, abs(y - 0.5335)));
+  gl_FragColor = vec4(w, 1.0);
+}`,
+});
 
 let tiangGeo: THREE.BufferGeometry | null = null;
 export const TIANG = () =>

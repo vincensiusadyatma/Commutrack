@@ -1,7 +1,7 @@
 "use client";
 import { tx, useBahasa } from "@/lib/bahasa";
 import { ZOOM_IKON_STASIUN, ZOOM_CCTV, ZOOM_LABEL_DETAIL, KOSONG, ZOOM_LAPANG, LABEL_LAIN, PALET } from "@/lib/peta/konstanta";
-import { gayaPeta, LAPIS_DIAM } from "@/lib/peta/gaya";
+import { gayaPeta, LAPIS_DIAM, LAPIS_JALAN } from "@/lib/peta/gaya";
 import { geoWilayah, lahanStasiun } from "@/lib/peta/geo";
 import { GPU_LEMAH } from "@/lib/peta/mutu";
 import { mulaiAnimasi, type ModeKamera } from "@/lib/peta/animasi";
@@ -176,8 +176,11 @@ export default memo(function Peta({
   useEffect(() => {
     const map = ref.current?.getMap();
     if (!map || !siap) return;
-    for (const { id, paint } of gayaPeta(suasana, [], berjalan ? zoomJalan : undefined).layers)
-      for (const [sifat, nilai] of Object.entries(paint ?? {})) map.setPaintProperty(id, sifat as never, nilai as never);
+    for (const lapis of gayaPeta(suasana, [], berjalan ? zoomJalan : undefined).layers) {
+      for (const [sifat, nilai] of Object.entries(lapis.paint ?? {})) map.setPaintProperty(lapis.id, sifat as never, nilai as never);
+      if (lapis.type === "background") map.getContainer().style.backgroundColor = String(lapis.paint?.["background-color"]);
+      if ("filter" in lapis && LAPIS_JALAN.includes(lapis.id)) map.setFilter(lapis.id, lapis.filter);
+    }
   }, [suasana, siap, berjalan, zoomJalan]);
   useEffect(() => {
     const map = ref.current?.getMap();
@@ -518,6 +521,7 @@ export default memo(function Peta({
         <LapisanPeta
           pal={pal}
           tiga={tiga}
+          berjalan={berjalan}
           lahan={lahan}
           suasana={suasana}
           cahaya={arahSinar}

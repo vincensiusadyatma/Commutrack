@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { BARIS_TARI, KOLOM_TARI, panggangTari } from "./pose";
+import { LAPIS_BAYANG } from "./cahaya";
+import { KOLOM_RANGKA, type Raga, rangkai } from "./pose";
 import { ANISOTROPI, MALAM, TEPI } from "./rakit";
 import { rajutOrang, type Rupa, TINGKAT_ORANG } from "./tubuh";
 
@@ -210,36 +211,29 @@ function lukisWajah() {
   return x;
 }
 
-const KOLOM_PAPAN = 7;
-const MUATAN = 40;
+const KOLOM = KOLOM_RANGKA + 3;
+const MUATAN = 112;
 const RANGKA = `
 attribute vec4 sendi;
 attribute float bagian;
-attribute float nomor;
-uniform sampler2D tari;
 uniform sampler2D papan;
-vec4 papanKe(int k) { return texelFetch(papan, ivec2(k, int(nomor + 0.5)), 0); }
-vec4 tulang(float b, float k, vec4 gerak) {
-  float u = (b * 3.0 + k + 0.5) / ${KOLOM_TARI.toFixed(1)};
-  vec4 p = texture2D(tari, vec2(u, (gerak.x + 0.5) / ${BARIS_TARI.toFixed(1)}));
-  return gerak.z > 0.0 ? mix(p, texture2D(tari, vec2(u, (gerak.y + 0.5) / ${BARIS_TARI.toFixed(1)})), gerak.z) : p;
-}
-mat4 rangka(vec4 gerak) {
-  mat4 m = mat4(tulang(sendi.x, 0.0, gerak), tulang(sendi.x, 1.0, gerak), tulang(sendi.x, 2.0, gerak), vec4(0.0, 0.0, 0.0, 1.0));
+vec4 papanKe(int k) { return texelFetch(papan, ivec2(k, int(modelMatrix[3].x + 0.5) + gl_InstanceID), 0); }
+mat3x4 rangka() {
+  int a = int(sendi.x) * 3;
+  mat3x4 m = mat3x4(papanKe(a), papanKe(a + 1), papanKe(a + 2));
   if (sendi.z > 0.004) {
-    mat4 n = mat4(tulang(sendi.y, 0.0, gerak), tulang(sendi.y, 1.0, gerak), tulang(sendi.y, 2.0, gerak), vec4(0.0, 0.0, 0.0, 1.0));
-    m = m * (1.0 - sendi.z) + n * sendi.z;
+    int b = int(sendi.y) * 3;
+    m = m * (1.0 - sendi.z) + mat3x4(papanKe(b), papanKe(b + 1), papanKe(b + 2)) * sendi.z;
   }
-  return m * mat4(papanKe(0), papanKe(1), papanKe(2), vec4(0.0, 0.0, 0.0, 1.0));
+  return m;
 }
 vec3 tapak(float bendera) {
-  bool rebah = bendera > 3.5 && bagian > 1.5 && bagian < 2.5;
+  bool rebah = bendera > 1.5 && bagian > 1.5 && bagian < 2.5;
   return rebah ? vec3(position.xy, mix(position.z, max(position.z, 0.84), smoothstep(0.06, -0.03, position.x))) : position;
 }
 bool lenyap(float bendera) {
-  if (bagian > 5.5 && bagian < 6.5) return bendera > 3.5;
-  if (bagian > 6.5 && bagian < 8.5) return mod(bendera, 2.0) < 0.5;
-  return mod(bendera, 4.0) > 1.5 && position.z > 1.4 && max(sendi.x, sendi.y) < 4.5;
+  if (bagian > 5.5 && bagian < 6.5) return bendera > 1.5;
+  return bagian > 6.5 && bagian < 8.5 && mod(bendera, 2.0) < 0.5;
 }
 `;
 
@@ -270,12 +264,11 @@ vec3 bermotif(vec3 w, float motif, vec2 q, float s, vec3 samar) {
 
 const lengkapi = (sh: Parameters<THREE.Material["onBeforeCompile"]>[0], seragam: Record<string, THREE.IUniform>, bayang: boolean) => {
   Object.assign(sh.uniforms, seragam);
-  sh.vertexShader = sh.vertexShader
-    .replace("#include <common>", `#include <common>\n${RANGKA}`)
-    .replace(
-      "#include <begin_vertex>",
-      `${bayang ? "vec4 gerak = papanKe(3);\nmat4 kerangka = rangka(gerak);\n" : ""}vec3 transformed = lenyap(gerak.w) ? vec3(0.0) : (vec4(tapak(gerak.w), 1.0) * kerangka).xyz;`,
-    );
+  sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${RANGKA}`).replace(
+    "#include <begin_vertex>",
+    `${bayang ? `vec4 sifat = papanKe(${KOLOM_RANGKA});\nmat3x4 kerangka = rangka();\n` : ""}vec3 transformed = lenyap(sifat.w) ? vec3(0.0) : vec4(tapak(sifat.w), 1.0) * kerangka;
+transformed.x -= modelMatrix[3].x;`,
+  );
 };
 
 function bahanOrang(seragam: Record<string, THREE.IUniform>) {
@@ -284,8 +277,8 @@ function bahanOrang(seragam: Record<string, THREE.IUniform>) {
     lengkapi(sh, seragam, false);
     sh.vertexShader = sh.vertexShader
       .replace(
-        "attribute float nomor;",
-        `attribute float nomor;
+        "attribute float bagian;",
+        `attribute float bagian;
 flat varying vec3 vWarna;
 flat varying float vBagian;
 flat varying vec4 vRagam;
@@ -298,15 +291,15 @@ vec3 pilih(float t, vec3 a, vec3 b, vec3 c, vec3 d) { return t < 0.25 ? a : t < 
       )
       .replace(
         "#include <beginnormal_vertex>",
-        `vec4 gerak = papanKe(3);
-vec4 warna = papanKe(4);
-vec4 ragam = papanKe(5);
-mat4 kerangka = rangka(gerak);
+        `vec4 sifat = papanKe(${KOLOM_RANGKA});
+vec4 warna = papanKe(${KOLOM_RANGKA + 1});
+vec4 ragam = papanKe(${KOLOM_RANGKA + 2});
+mat3x4 kerangka = rangka();
 vec3 objectNormal = normalize(normal * mat3(kerangka));
 vRest = position;
 vHadap = normal;
 vRagam = ragam;
-vTerang = papanKe(6).xyz;
+vTerang = sifat.xyz;
 vBagian = bagian;
 vOklusi = sendi.w;
 float benih = ragam.z;
@@ -373,78 +366,91 @@ if (vBagian > 7.5 && vBagian < 8.5) totalEmissiveRadiance += vec3(0.55, 0.75, 1.
 }
 
 const PIKSEL = [210, 62, 9];
-type Regu = { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; awal: number; n: number };
-export type Laku = { a: number; b: number; campur: number; bendera: number; sinar: number; langit: number; lampu: number; tutupMata: boolean };
+type Badan = THREE.Mesh<THREE.InstancedBufferGeometry>;
+type Antrean = { m: Float64Array; kunci: number; sosok: Sosok; raga: Raga; sifat: [number, number, number, number]; pejam: boolean };
 
 export function buatOrang(scene: THREE.Scene) {
-  const baris = TUGAS_ORANG * MUATAN;
-  const data = new Float32Array(baris * KOLOM_PAPAN * 4);
-  const papan = new THREE.DataTexture(data, KOLOM_PAPAN, baris, THREE.RGBAFormat, THREE.FloatType);
-  const seragam = { tari: { value: panggangTari() }, papan: { value: papan }, wajah: { value: lukisWajah() }, malam: MALAM, tepi: TEPI };
+  const data = new Float32Array(MUATAN * KOLOM * 4);
+  const papan = new THREE.DataTexture(data, KOLOM, MUATAN, THREE.RGBAFormat, THREE.FloatType);
+  const seragam = { papan: { value: papan }, wajah: { value: lukisWajah() }, malam: MALAM, tepi: TEPI };
   const bahan = bahanOrang(seragam);
   const dalam = new THREE.MeshDepthMaterial();
   dalam.onBeforeCompile = (sh) => lengkapi(sh, seragam, true);
   dalam.customProgramCacheKey = () => "orang-bayang";
-  const regu: (Regu | undefined)[] = [];
+  const badan: (Badan | undefined)[] = [];
+  const bayangan: (Badan | undefined)[] = [];
   const bola = new THREE.Sphere(new THREE.Vector3(), 1.1);
+  const antrean: Antrean[] = [];
+  let n = 0;
 
-  const rakit = (i: number) => {
-    const tingkat = i % TINGKAT_ORANG;
-    const asal = rajutOrang(RUPA[Math.floor(i / TINGKAT_ORANG)], tingkat);
+  const pasang = (asal: THREE.BufferGeometry, bayang: boolean): Badan => {
     const geo = new THREE.InstancedBufferGeometry();
     geo.setIndex(asal.index);
     for (const [nama, x] of Object.entries(asal.attributes)) geo.setAttribute(nama, x);
-    const awal = i * MUATAN;
-    geo.setAttribute(
-      "nomor",
-      new THREE.InstancedBufferAttribute(
-        Float32Array.from({ length: MUATAN }, (_, k) => awal + k),
-        1,
-      ),
-    );
-    geo.instanceCount = 0;
-    const mesh = new THREE.Mesh(geo, bahan);
-    Object.assign(mesh, {
-      frustumCulled: false,
-      matrixAutoUpdate: false,
-      castShadow: tingkat < 2,
-      receiveShadow: true,
-      customDepthMaterial: dalam,
-      visible: false,
-    });
+    const mesh: Badan = new THREE.Mesh(geo, bahan);
+    Object.assign(mesh, { frustumCulled: false, matrixAutoUpdate: false, castShadow: bayang, receiveShadow: true, customDepthMaterial: dalam, visible: false });
+    if (bayang) mesh.layers.set(LAPIS_BAYANG);
     scene.add(mesh);
-    return (regu[i] = { mesh, awal, n: 0 });
+    return mesh;
+  };
+  const rakit = (i: number) => {
+    const [model, tingkat] = [Math.floor(i / TINGKAT_ORANG), i % TINGKAT_ORANG];
+    const asal = rajutOrang(RUPA[model], tingkat);
+    badan[i] = pasang(asal, false);
+    if (tingkat === TINGKAT_ORANG - 1) bayangan[model] = pasang(asal, true);
+  };
+  const tampilkan = (mesh: Badan | undefined, awal: number, jumlah: number) => {
+    if (!mesh) return;
+    mesh.visible = jumlah > 0;
+    mesh.geometry.instanceCount = jumlah;
+    mesh.matrix.elements[12] = awal;
+    mesh.matrixWorldNeedsUpdate = true;
   };
 
   return {
     rakit,
     mulai() {
-      for (const r of regu) if (r) r.n = 0;
+      n = 0;
     },
-    tambah(m: THREE.Matrix4, { model, warna, ragam }: Sosok, l: Laku, mata: THREE.Vector3, pandang: THREE.Frustum, fokus: number) {
+    tingkat(m: THREE.Matrix4, mata: THREE.Vector3, pandang: THREE.Frustum, fokus: number) {
       const e = m.elements;
       bola.center.set(e[12], e[13], e[14] + 0.9);
-      if (!pandang.intersectsSphere(bola)) return;
+      if (n >= MUATAN || !pandang.intersectsSphere(bola)) return -1;
       const piksel = (1.7 * fokus) / Math.max(0.1, bola.center.distanceTo(mata));
-      const tingkat = PIKSEL.findIndex((p) => piksel >= p);
-      if (tingkat < 0) return;
-      const i = model * TINGKAT_ORANG + tingkat;
-      const r = regu[i] ?? rakit(i);
-      if (r.n >= MUATAN) return;
-      const k = (r.awal + r.n++) * KOLOM_PAPAN * 4;
-      for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++) data[k + y * 4 + x] = e[x * 4 + y];
-      data.set([l.a, l.b, l.campur, l.bendera], k + 12);
-      data.set(warna, k + 16);
-      data.set([ragam[0] + (l.tutupMata ? 2 * KOTAK_WAJAH.kolom : 0), ragam[1], ragam[2], ragam[3]], k + 20);
-      data.set([l.sinar, l.langit, l.lampu, 0], k + 24);
+      return PIKSEL.findIndex((p) => piksel >= p);
+    },
+    tambah(m: THREE.Matrix4, sosok: Sosok, raga: Raga, tingkat: number, sinar: number, langit: number, lampu: number, bendera: number, pejam: boolean) {
+      const x = (antrean[n] ??= { m: new Float64Array(16), kunci: 0, sosok, raga, sifat: [0, 0, 0, 0], pejam });
+      n++;
+      x.m.set(m.elements);
+      Object.assign(x, { kunci: sosok.model * TINGKAT_ORANG + tingkat, sosok, raga, pejam });
+      [x.sifat[0], x.sifat[1], x.sifat[2], x.sifat[3]] = [sinar, langit, lampu, bendera];
     },
     selesai() {
-      for (const r of regu) {
-        if (!r) continue;
-        r.mesh.geometry.instanceCount = r.n;
-        r.mesh.visible = r.n > 0;
-      }
+      const urut = antrean.slice(0, n).sort((a, b) => a.kunci - b.kunci);
+      urut.forEach(({ m, raga, sosok: { warna, ragam }, sifat, pejam }, i) => {
+        const o = i * KOLOM * 4;
+        rangkai(raga, m, data, o);
+        const p = o + KOLOM_RANGKA * 4;
+        data.set(sifat, p);
+        data.set(warna, p + 4);
+        data.set(ragam, p + 8);
+        if (pejam) data[p + 8] += 2 * KOTAK_WAJAH.kolom;
+      });
       papan.needsUpdate = true;
+      let awal = 0;
+      for (let model = 0; model < RUPA.length; model++) {
+        const awalModel = awal;
+        for (let t = 0; t < TINGKAT_ORANG; t++) {
+          const i = model * TINGKAT_ORANG + t;
+          let akhir = awal;
+          while (akhir < n && urut[akhir].kunci === i) akhir++;
+          if (akhir > awal && !badan[i]) rakit(i);
+          tampilkan(badan[i], awal, akhir - awal);
+          awal = akhir;
+        }
+        tampilkan(bayangan[model], awalModel, awal - awalModel);
+      }
     },
   };
 }

@@ -248,6 +248,7 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
     if (model && peronUntuk !== model) {
       model.aturPeron(geoWilayah(d).PERON);
       model.aturKawat(geoWilayah(d).KAWAT);
+      model.aturRel(geoWilayah(d).SEMUA_REL);
       model.aturPalang(palang);
       model.aturPohon([...pohon.values()]);
       peronUntuk = model;
@@ -319,7 +320,7 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
     const status = majukan(j, dt, w);
     mataRef.current ??= mataOrang(map);
     mataRef.current.arahkan(kameraJalan(j, dt, w, tenang));
-    model.aturPemain(pemainDari(j, w, t / 1000));
+    model.aturPemain(pemainDari(j, w));
     if (gelapJalanRef.current) setel(gelapJalanRef.current, "opacity", j.gelap.toFixed(2));
     lapor(status);
   };

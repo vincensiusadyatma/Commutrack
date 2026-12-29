@@ -16,6 +16,7 @@ import {
 } from "./stasiun";
 import {
   BAHAN_BERKAS,
+  BAHAN_REL,
   BAYANGAN,
   BERKAS_KERETA,
   DETIK,
@@ -28,6 +29,7 @@ import {
   KILAU,
   BAHAN_POHON,
   POHON,
+  SETENGAH_BALAS,
 } from "./properti";
 import { aturDalam, gerbongNyata, nyataSiap } from "./gerbongNyata";
 import { TUGAS_ORANG } from "./orang";
@@ -66,9 +68,13 @@ const SETENGAH_PERON = 84;
 const JANGKAU_PERON = 1500;
 const PAPAN_JANGKAU = 1200;
 const JANGKAU_WARGA = 520;
+const JANGKAU_REL = 1500;
 const JANGKAU_NYATA = 14;
 const NYATA_MAKS = 3;
 const JARI_BAYANG_JALAN = 26;
+const LAJU_TANPA_BAYANG = [12, 35];
+const LAJU_TERLIHAT = 4;
+const JANGKAU_MELAJU = 140;
 const PAPAN_BUANG = 4000;
 const POHON_MAKS = 700;
 const jangkauPohon = (zoom: number) => Math.min(JANGKAU_POHON, Math.max(500, 500 * 2 ** (17 - zoom)));
@@ -110,6 +116,8 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
   kawatGeo.setAttribute("position", new THREE.BufferAttribute(kawatPos, 3));
   const kawat = tambah(new THREE.LineSegments(kawatGeo, new THREE.LineBasicMaterial({ color: "#2f3338" })));
   kawat.frustumCulled = false;
+  const rel = tambah(new THREE.Mesh(new THREE.BufferGeometry(), BAHAN_REL));
+  Object.assign(rel, { frustumCulled: false, matrixAutoUpdate: false, visible: false });
   type Susunan = { c: Cetak; ims: THREE.InstancedMesh[] };
   const peronIm: Susunan[] = [];
   const bangunanIm: Partial<Record<"besar" | "kecil" | "gantri", Susunan>> = {};
@@ -146,6 +154,7 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
   let peronData: (Peron & { mx: number; my: number })[] = [];
   const papanObj: (ReturnType<typeof papanStasiun> | undefined)[] = [];
   let tiangData: Tiang[] = [];
+  let relData: [number, number][][] = [];
   let palangData: DataPalang[] = [];
   let pohonData: Pohon[] = [];
   let pose: Pose[] = [];
@@ -162,6 +171,8 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
   let tugasNyata = 0;
   const gerbongRamai: GerbongRamai[] = [];
   const urutDekat: { ps: Pose; jarak: number }[] = [];
+  const melaju = new THREE.Vector3();
+  let jauhMelaju = Infinity;
   let siap: (() => void) | null = null;
   let versiData = 0;
   const bukaPalang = new WeakMap<Perlintasan, number>();
@@ -209,8 +220,45 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
   const jangkar = { x: 0, y: 0, s: 1, versi: 0 };
   const ke = (mx: number, my: number, z = 0) => v.set((mx - jangkar.x) / jangkar.s, -(my - jangkar.y) / jangkar.s, z);
 
+  const bangunRel = (px: number, py: number, s: number) => {
+    const r = JANGKAU_REL * s;
+    const pos: number[] = [];
+    const letak: number[] = [];
+    const ix: number[] = [];
+    relData.forEach((g, n) => {
+      let jarak = 0;
+      let lalu = -1;
+      for (let i = 0; i < g.length; i++) {
+        const [x, y] = g[i];
+        const [a, b] = [g[Math.max(0, i - 1)], g[Math.min(g.length - 1, i + 1)]];
+        jarak += Math.hypot(x - a[0], y - a[1]) / s;
+        if (Math.abs(x - px) > r || Math.abs(y - py) > r) {
+          lalu = -1;
+          continue;
+        }
+        const panjang = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const [nx, ny] = [(b[1] - a[1]) / panjang, (b[0] - a[0]) / panjang];
+        const k = pos.length / 3;
+        ke(x, y);
+        for (const t of [-SETENGAH_BALAS, SETENGAH_BALAS]) {
+          pos.push(v.x + t * nx, v.y + t * ny, 0.012 + 0.004 * (n % 3));
+          letak.push(jarak, t);
+        }
+        if (lalu >= 0) ix.push(lalu, k, k + 1, lalu, k + 1, lalu + 1);
+        lalu = k;
+      }
+    });
+    rel.geometry.dispose();
+    rel.geometry = new THREE.BufferGeometry();
+    rel.geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    rel.geometry.setAttribute("letak", new THREE.Float32BufferAttribute(letak, 2));
+    rel.geometry.setIndex(ix);
+  };
+
   const bangunStatis = (px: number, py: number, s: number, zoom: number) => {
     const lebar = skala.lebar;
+    rel.visible = Boolean(pemain);
+    if (pemain) bangunRel(px, py, s);
 
     let nTiang = 0;
     let nKawat = 0;
@@ -433,10 +481,16 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
     pandang.setFromProjectionMatrix(L);
     const naik = pemain?.kereta;
     urutDekat.length = 0;
+    jauhMelaju = Infinity;
     if (pemain)
       for (const ps of pose) {
         const { x, y } = ke(mercX(ps.lng), mercY(ps.lat));
-        const jarak = naik ? (ps.no === naik.no ? Math.abs(ps.urut - naik.urut) : Infinity) : Math.hypot(x - mataV.x, y - mataV.y) - XE;
+        const jauh = Math.hypot(x - mataV.x, y - mataV.y);
+        if (ps.laju > LAJU_TERLIHAT && jauh < jauhMelaju) {
+          jauhMelaju = jauh;
+          melaju.set(x, y, 0);
+        }
+        const jarak = naik ? (ps.no === naik.no ? Math.abs(ps.urut - naik.urut) : Infinity) : jauh - XE;
         if (jarak < (naik ? 1.5 : JANGKAU_NYATA) && nyataSiap(ps.gaya, ps.jenis)) urutDekat.push({ ps, jarak });
       }
     urutDekat.sort((a, b) => a.jarak - b.jarak);
@@ -635,9 +689,13 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
       const kini = performance.now();
       DETIK.value = (kini / 1000) % 3600;
       const menit = menitDari(waktu());
-      const { f, malam } = cahaya.atur(menit, mendung, hemat, kini / 1000);
+      const naik = pemain?.kereta;
+      const laju = naik ? (pose.find((x) => x.no === naik.no)?.laju ?? 0) : 0;
+      const [pelan, cepat] = LAJU_TANPA_BAYANG;
+      const teduh = Math.min(1, Math.max(0, (cepat - laju) / (cepat - pelan)));
+      const { f, malam } = cahaya.atur(menit, mendung, hemat, kini / 1000, teduh);
       aturDalam(f, malam, cahaya.matahari, arahMatahari);
-      renderer.shadowMap.autoUpdate = !hemat && (!GPU_LEMAH || bingkai % 2 === 0);
+      renderer.shadowMap.autoUpdate = !hemat && teduh > 0 && (!GPU_LEMAH || bingkai % (naik ? 4 : 2) === 0);
       if (!hemat) {
         if (!rentang || bingkai % 60 === 0) rentang = gl.getParameter(gl.DEPTH_RANGE)[1];
         const cx = (pusat.x - jangkar.x) / jangkar.s;
@@ -674,6 +732,7 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
         pandang,
         fokus: map.getContainer().clientHeight / (2 * Math.tan((map.getVerticalFieldOfView() * Math.PI) / 360)),
         gerbong: gerbongRamai,
+        melaju: jauhMelaju < JANGKAU_MELAJU ? melaju : null,
         pemain: pemain && { ...pemain, x: ke(mercX(pemain.lng), mercY(pemain.lat)).x, y: v.y },
       });
       selesai(kilauIm, nKilau);
@@ -776,6 +835,10 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
       });
       versiData++;
       map?.triggerRepaint();
+    },
+    aturRel(garis: [number, number][][]) {
+      relData = garis.map((g) => g.map(([lng, lat]): [number, number] => [mercX(lng), mercY(lat)]));
+      versiData++;
     },
     aturPalang(p: Perlintasan[]) {
       palangData = p.map((x) => ({ ...x, mx: mercX(x.lng), my: mercY(x.lat), asli: x }));

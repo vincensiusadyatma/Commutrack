@@ -45,6 +45,7 @@ export const gradasi = (siang: string, malam: string, s: Suasana) => campur(camp
 
 const KELAS: ExpressionSpecification = ["get", "class"];
 const kelas = (...k: string[]): FilterSpecification => ["in", KELAS, ["literal", k]];
+const sejak = (k: string, zoom: number) => ["all", ["==", KELAS, k], [">=", ["zoom"], zoom]] as ExpressionSpecification;
 const LEBAR: [number, number, number, number, number, number][] = [
   [9, 0.5, 1.1, 0.8, 0.4, 0],
   [13, 1.3, 4, 3.2, 2.3, 1.2],
@@ -82,6 +83,7 @@ const lebarAir: ExpressionSpecification = [
 const NAMA: ExpressionSpecification = ["coalesce", ["get", "name:latin"], ["get", "name"]];
 
 export function gayaPeta(suasana: Suasana, koridor: [number, number][][], zoomJalan?: number): StyleSpecification {
+  const kecil = zoomJalan ? 15 : 13;
   const lebar = (tepi: 0 | 1) => (zoomJalan ? jalanNyata(zoomJalan, tepi) : lebarJalan(tepi));
   const w = Object.fromEntries(Object.entries(WARNA).map(([k, [siang, malam]]) => [k, gradasi(siang, malam, suasana)])) as Record<keyof typeof WARNA, string>;
   const petak = { source: "openmaptiles" } as const;
@@ -194,7 +196,7 @@ export function gayaPeta(suasana: Suasana, koridor: [number, number][][], zoomJa
         type: "line",
         ...jalan,
         minzoom: 11,
-        filter: ["any", kelas(...BESAR), ["all", ["==", KELAS, "minor"], [">=", ["zoom"], 13]]] as unknown as FilterSpecification,
+        filter: ["any", kelas(...BESAR), sejak("minor", kecil)] as unknown as FilterSpecification,
         layout: { "line-join": "round", "line-cap": "round", "line-sort-key": URUT_JALAN },
         paint: { "line-color": ["match", KELAS, "motorway", w.tepiTol, ["trunk", "primary"], w.tepiBesar, w.tepi], "line-width": lebar(1) },
       },
@@ -203,7 +205,7 @@ export function gayaPeta(suasana: Suasana, koridor: [number, number][][], zoomJa
         type: "line",
         ...jalan,
         minzoom: 13,
-        filter: ["any", ["==", KELAS, "minor"], ["all", ["==", KELAS, "service"], [">=", ["zoom"], 16]]],
+        filter: ["any", sejak("minor", kecil), sejak("service", 16)],
         layout: { "line-join": "round", "line-cap": "round" },
         paint: { "line-color": w.jalan, "line-width": lebar(0) },
       },
@@ -298,7 +300,11 @@ export const geserBayangan = ([x, y]: [number, number]) =>
     ...[14, 25].flatMap((z) => [z, ["literal", [x / mpp(z, -7), y / mpp(z, -7)]]]),
   ] as unknown as ExpressionSpecification;
 
+export const TINGGI_GEDUNG: ExpressionSpecification = ["coalesce", ["get", "render_height"], 10];
+export const GEDUNG_DEKAT: ExpressionSpecification = [">=", TINGGI_GEDUNG, ["step", ["zoom"], 35, 14, 14, 15, 0]];
+export const LAPIS_JALAN = ["jalan-tepi", "jalan-kecil"];
 export const LAPIS_DIAM = [
+  "tanah",
   "bandara",
   "landasan",
   "bangunan",
@@ -313,6 +319,10 @@ export const LAPIS_DIAM = [
   "jangkauan-label",
   "rute-tepi",
   "rute-garis",
+  "rel-kerikil",
+  "rel-bantalan",
+  "rel-batang--1",
+  "rel-batang-1",
   "pilihan-lewat",
   "pilihan-depan-tepi",
   "pilihan-depan",

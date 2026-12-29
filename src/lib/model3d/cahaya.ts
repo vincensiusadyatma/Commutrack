@@ -147,7 +147,7 @@ export function buatCahaya(scene: THREE.Scene, gelap: boolean) {
     tanah.matrixWorldNeedsUpdate = true;
   };
 
-  const atur = (menit: number, mendung: number, hemat: boolean, detik: number) => {
+  const atur = (menit: number, mendung: number, hemat: boolean, detik: number, teduh = 1) => {
     const siang = faktorSiang(menit) * (temaGelap ? 0.08 : 1);
     const malam = 1 - siang;
     const f = siang * redup(mendung);
@@ -188,8 +188,8 @@ export function buatCahaya(scene: THREE.Scene, gelap: boolean) {
     const lipat = (v: number) => ((v % PERIODE_AWAN) + PERIODE_AWAN) % PERIODE_AWAN;
     AWAN.value.set(lipat(awan.x - 8 * detik), lipat(awan.y - 3.5 * detik), siang * Math.max(0, 0.5 + mendung - 2.2 * mendung * mendung));
     LAMPU_PERON.color.copy(LAMPU_MATI).lerp(LAMPU_NYALA, malam);
-    shadow.intensity = hemat ? 0 : 1 - 0.55 * mendung;
-    tanah.visible = !hemat;
+    shadow.intensity = hemat ? 0 : (1 - 0.55 * mendung) * teduh;
+    tanah.visible = !hemat && teduh > 0;
     tanah.material.opacity = 0.16 + 0.3 * f;
     BAYANGAN().mat.opacity = hemat ? 0.18 + 0.32 * f : 0.42;
     return { f, malam };

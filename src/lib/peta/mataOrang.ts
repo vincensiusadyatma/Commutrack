@@ -15,18 +15,13 @@ export const zoomOrang = (tinggi: number) => {
 };
 const sudutTegak = (rasio: number) => jepit(2 * DERAJAT * Math.atan(Math.tan(25 / DERAJAT) / rasio), 58, 78);
 
-const PETAK: [string, number, number][] = [
-  ["openmaptiles", 16.6, 170],
-  ["rel", 18.3, 110],
-];
+const PETAK = { sumber: "openmaptiles", dekat: 16.6, jangkau: 170 };
 
 export function mataOrang(map: MaplibreMap) {
   const fovAwal = map.getVerticalFieldOfView();
-  const sumber = PETAK.map(([id, dekat, jangkau]) => {
-    const s = map.getSource(id);
-    if (s) s.calculateTileZoom = (_zoom, datar) => dekat - Math.max(0, Math.log2((datar * KELILING_BUMI * Math.cos(LINTANG / DERAJAT)) / jangkau));
-    return s;
-  });
+  const sumber = map.getSource(PETAK.sumber);
+  if (sumber)
+    sumber.calculateTileZoom = (_zoom, datar) => PETAK.dekat - Math.max(0, Math.log2((datar * KELILING_BUMI * Math.cos(LINTANG / DERAJAT)) / PETAK.jangkau));
   map.setCenterClampedToGround(false);
   return {
     arahkan({ lng, lat, tinggi, arah, tunduk }: Pandangan) {
@@ -44,7 +39,7 @@ export function mataOrang(map: MaplibreMap) {
       });
     },
     lepas() {
-      for (const s of sumber) if (s) s.calculateTileZoom = undefined;
+      if (sumber) sumber.calculateTileZoom = undefined;
       map.setCenterClampedToGround(true);
       map.setVerticalFieldOfView(fovAwal);
       map.jumpTo({ elevation: 0, pitch: Math.min(PITCH_LEPAS, map.getPitch()) });

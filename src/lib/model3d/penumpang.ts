@@ -2,18 +2,17 @@ import type { JenisGerbong, KunciGaya } from "@/lib/gerbong";
 import { denahGerbong } from "./denah";
 import { kursiMasinis } from "./kabin";
 import { acakDari, type Sosok, sosokAcak } from "./orang";
-import type { NamaKlip } from "./pose";
 import { PROFIL } from "./profil";
+import { buatTingkah, type Kebiasaan, type Tingkah } from "./tingkah";
 
-export type Langkah = { laju: number; arah: 1 | -1; jeda: number; tempuh: number; gerak: number; bolak?: number };
+export type Langkah = { laju: number; arah: 1 | -1; jeda: number; y: number; bolak?: number };
 export type Penumpang = {
   x: number;
   y: number;
   z: number;
   hadap: number;
-  klip: NamaKlip;
-  fase: number;
   sosok: Sosok;
+  tingkah: Tingkah;
   langkah?: Langkah;
   kursi?: number;
 };
@@ -28,17 +27,14 @@ const undi = <T>(a: () => number, pilihan: [number, T][]): T => {
   for (const [bobot, x] of pilihan) if ((t -= bobot) < 0) return x;
   return pilihan[pilihan.length - 1][1];
 };
-const DUDUK: [number, NamaKlip][] = [
+const DUDUK: [number, Kebiasaan][] = [
   [0.46, "dudukPonsel"],
-  [0.24, "duduk"],
+  [0.4, "duduk"],
   [0.14, "tidur"],
-  [0.16, "toleh"],
 ];
-const BERDIRI: [number, NamaKlip][] = [
+const BERDIRI: [number, Kebiasaan][] = [
   [0.36, "ponsel"],
-  [0.26, "santai"],
-  [0.2, "diam"],
-  [0.18, "silang"],
+  [0.64, "santai"],
 ];
 
 const puncak = (jam: number, tengah: number, lebar: number) => Math.exp(-(((jam - tengah) / lebar) ** 2));
@@ -48,6 +44,7 @@ export const ramaiPada = (menit: number) => {
 };
 
 const MAKS_GERBONG = 48;
+const TINGGI_KURSI_MASINIS = 0.5;
 const gerbongCache = new Map<string, Penumpang[]>();
 export function penumpangGerbong(no: string, urut: number, g: KunciGaya, jenis: JenisGerbong, ramai: number): Penumpang[] {
   const tingkat = Math.round(ramai * 5) / 5;
@@ -60,29 +57,51 @@ export function penumpangGerbong(no: string, urut: number, g: KunciGaya, jenis: 
   const hasil: Penumpang[] = [];
   const isi = 0.24 + 0.58 * tingkat;
   d.kursi.forEach((k, i) => {
-    const [u, w, f, s] = [a(), a(), a(), Math.floor(a() * 1e6)];
+    const [u, w, f, s] = [a(), a(), Math.floor(a() * 1e6), Math.floor(a() * 1e6)];
     if (u > isi) return;
-    hasil.push({ x: k.x, y: k.y, z: d.zl + d.tinggiKursi, hadap: k.hadap, klip: undi(() => w, DUDUK), fase: f, sosok: sosokAcak(s), kursi: i });
+    const sosok = sosokAcak(s);
+    hasil.push({
+      x: k.x,
+      y: k.y,
+      z: d.zl,
+      hadap: k.hadap,
+      sosok,
+      tingkah: buatTingkah(
+        undi(() => w, DUDUK),
+        acakDari(f),
+        d.tinggiKursi / sosok.tinggi,
+      ),
+      kursi: i,
+    });
   });
   for (const { x, y } of d.gantungan) {
-    const [u, f, n] = [a(), a(), Math.floor(a() * 1e6)];
+    const [u, f, n] = [a(), Math.floor(a() * 1e6), Math.floor(a() * 1e6)];
     if (u > 1.5 * (tingkat - 0.3)) continue;
     const s = Math.sign(y);
     const sosok = sosokAcak(n);
-    hasil.push({ x: x - s * 0.11 * sosok.tinggi, y: y - s * 0.27 * sosok.tinggi, z: d.zl, hadap: (s * Math.PI) / 2, klip: "pegang", fase: f, sosok });
+    hasil.push({
+      x: x - s * 0.11 * sosok.tinggi,
+      y: y - s * 0.27 * sosok.tinggi,
+      z: d.zl,
+      hadap: (s * Math.PI) / 2,
+      sosok,
+      tingkah: buatTingkah("pegang", acakDari(f)),
+    });
   }
   d.pintu.forEach((c) => {
     for (const s of [-1, 1]) {
-      const [u, w, f, n, e] = [a(), a(), a(), Math.floor(a() * 1e6), a() < 0.5 ? -1 : 1];
+      const [u, w, f, n, e] = [a(), a(), Math.floor(a() * 1e6), Math.floor(a() * 1e6), a() < 0.5 ? -1 : 1];
       if (u > 0.12 + 0.5 * tingkat) continue;
       hasil.push({
         x: c + e * (d.lebarPintu / 2 - 0.03),
         y: s * (d.yw - 0.3),
         z: d.zl,
         hadap: (-s * Math.PI) / 2 + (w - 0.5) * 0.9,
-        klip: undi(() => w, BERDIRI),
-        fase: f,
         sosok: sosokAcak(n),
+        tingkah: buatTingkah(
+          undi(() => w, BERDIRI),
+          acakDari(f),
+        ),
       });
     }
   });
@@ -92,10 +111,9 @@ export function penumpangGerbong(no: string, urut: number, g: KunciGaya, jenis: 
     hasil.push({
       x,
       y,
-      z,
+      z: z - TINGGI_KURSI_MASINIS,
       hadap: 0,
-      klip: "duduk",
-      fase: 0.2,
+      tingkah: buatTingkah("masinis", a, TINGGI_KURSI_MASINIS / sosok.tinggi),
       sosok: { ...sosok, model: 1, ragam: [1, 0, 0.93, 0], warna: [sosok.warna[0], 0xe8ecef, 0x1d2430, 0] },
     });
   }
@@ -108,11 +126,13 @@ const BANGKU = [-48, -36, -24, -12, 0, 12, 24, 36, 48];
 export function penumpangPeron(nama: string, bangunan: "besar" | "kecil" | null): Penumpang[] {
   const a = acakDari(benihTeks(nama));
   const hasil: Penumpang[] = [];
-  const tambah = (x: number, y: number, z: number, hadap: number, klip: NamaKlip, langkah?: Langkah) =>
-    hasil.push({ x, y, z, hadap, klip, fase: a(), sosok: sosokAcak(Math.floor(a() * 1e6)), langkah });
+  const tambah = (x: number, y: number, z: number, hadap: number, kebiasaan: Kebiasaan, langkah?: Langkah, kursi = 0) => {
+    const sosok = sosokAcak(Math.floor(a() * 1e6));
+    hasil.push({ x, y, z, hadap, sosok, tingkah: buatTingkah(kebiasaan, a, kursi / sosok.tinggi, sosok.langkahKecil ? 0.72 : 1), langkah });
+  };
   for (const s of [-1, 1]) {
     const keRel = (-s * Math.PI) / 2;
-    for (const x of BANGKU) for (const dx of [-0.6, 0.05, 0.65]) if (a() < 0.38) tambah(x + dx, s * 4.62, 1.34, keRel, undi(a, DUDUK));
+    for (const x of BANGKU) for (const dx of [-0.6, 0.05, 0.65]) if (a() < 0.38) tambah(x + dx, s * 4.62, 0.9, keRel, undi(a, DUDUK), undefined, 0.44);
     tambah(15.5, s * 4.52, 0.9, keRel, "obrol");
     for (let i = 0; i < 15; i++) {
       const x = -55 + a() * 110;
@@ -121,26 +141,23 @@ export function penumpangPeron(nama: string, bangunan: "besar" | "kecil" | null)
         const putar = a() * 2 * Math.PI;
         for (const k of [0, 1]) {
           const t = putar + k * Math.PI;
-          tambah(x + Math.cos(t) * 0.42, y + Math.sin(t) * 0.3, 0.9, t + Math.PI, k ? "obrol" : "santai");
+          tambah(x + Math.cos(t) * 0.42, y + Math.sin(t) * 0.3, 0.9, t + Math.PI, "obrol");
         }
       } else tambah(x, y, 0.9, keRel + (a() - 0.5) * (a() < 0.3 ? 5 : 0.9), undi(a, BERDIRI));
     }
-    for (let i = 0; i < 3; i++)
-      tambah(-60 + 45 * i + 20 * a(), s * 3.6, 0.9, s > 0 ? 0 : Math.PI, "jalan", { laju: 1.18, arah: s as 1 | -1, jeda: 0, tempuh: 0, gerak: 1 });
+    for (let i = 0; i < 4; i++) {
+      const arah = (i % 2 ? -s : s) as 1 | -1;
+      const y = s * (i % 2 ? 3.95 : 3.42);
+      tambah(-60 + 34 * i + 14 * a(), y, 0.9, arah > 0 ? 0 : Math.PI, "jalan", { laju: i % 2 ? 1.12 : 1.28, arah, jeda: 0, y });
+    }
   }
   if (bangunan) {
     const [n, x0, y0, l] = bangunan === "besar" ? [10, 10, -24.5, 2.4] : [6, 6, -17, 1.6];
     for (let i = 0; i < n; i++) tambah((a() * 2 - 1) * x0, y0 + a() * l, 0.06, a() * 2 * Math.PI, undi(a, BERDIRI));
     for (let i = 0; i < 3; i++) {
       const arah = i % 2 ? 1 : -1;
-      tambah(-14 + a() * 28, y0 - 0.9 - 0.7 * i, 0.06, arah > 0 ? 0 : Math.PI, "jalan", {
-        laju: 1.1 + 0.3 * a(),
-        arah,
-        jeda: 0,
-        tempuh: 0,
-        gerak: 1,
-        bolak: 18,
-      });
+      const y = y0 - 0.9 - 0.7 * i;
+      tambah(-14 + a() * 28, y, 0.06, arah > 0 ? 0 : Math.PI, "jalan", { laju: 1.05 + 0.3 * a(), arah, jeda: 0, y, bolak: 18 });
     }
   }
   return hasil;

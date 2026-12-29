@@ -5,7 +5,7 @@ import { Layer, Source } from "react-map-gl/maplibre";
 import { skalaZoom } from "@/lib/gerbong";
 import type { arahCahaya } from "@/lib/langit";
 import type { lahanStasiun } from "@/lib/peta/geo";
-import { bayangGedung, geserBayangan, gradasi, type Suasana } from "@/lib/peta/gaya";
+import { bayangGedung, GEDUNG_DEKAT, geserBayangan, gradasi, type Suasana, TINGGI_GEDUNG } from "@/lib/peta/gaya";
 import { GPU_LEMAH } from "@/lib/peta/mutu";
 
 const meterPx = (m: number, min = 0) =>
@@ -13,10 +13,9 @@ const meterPx = (m: number, min = 0) =>
     "interpolate",
     ["exponential", 2],
     ["zoom"],
-    ...[15, 16, 17, 18, 20, 25].flatMap((z) => [z, Math.sign(m) * Math.max(min, (Math.abs(m) * skalaZoom(z).lebar) / mpp(z, -7.5))]),
+    ...[15, 16, 17, 18, 20, 22].flatMap((z) => [z, Math.sign(m) * Math.max(min, (Math.abs(m) * skalaZoom(z).lebar) / mpp(z, -7.5))]),
   ] as ExpressionSpecification;
 const LEBAR_SEPUR = 1.067;
-const TINGGI_GEDUNG: ExpressionSpecification = ["coalesce", ["get", "render_height"], 10];
 const TEBAL_ATAP = 0.7;
 const JARAK_LAHAN_M = 14;
 const OPAS_PILIHAN: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 15.5, 1, 16.5, 0.45];
@@ -24,6 +23,7 @@ const OPAS_PILIHAN: ExpressionSpecification = ["interpolate", ["linear"], ["zoom
 type Props = {
   pal: (typeof PALET)["terang" | "gelap"];
   tiga: boolean;
+  berjalan: boolean;
   lahan: ReturnType<typeof lahanStasiun> | null;
   suasana: Suasana;
   cahaya: ReturnType<typeof arahCahaya> | null;
@@ -39,6 +39,7 @@ type Props = {
 export default memo(function LapisanPeta({
   pal,
   tiga,
+  berjalan,
   lahan,
   suasana,
   cahaya,
@@ -52,7 +53,8 @@ export default memo(function LapisanPeta({
 }: Props) {
   const saring: FilterSpecification = jalur ? ["==", ["get", "kunci"], jalur] : ["has", "kunci"];
   const warna = (jenis: "gedung" | "atap", i: 0 | 1 | 2) => gradasi(PALET.terang[jenis][i], PALET.gelap[jenis][i], suasana);
-  const diLuarStasiun: FilterSpecification = lahan ? [">", ["distance", lahan], JARAK_LAHAN_M] : ["all"];
+  const diLuarStasiun: ExpressionSpecification = lahan ? [">", ["distance", lahan], JARAK_LAHAN_M] : ["all"];
+  const gedungTampak: FilterSpecification = berjalan ? ["all", GEDUNG_DEKAT, diLuarStasiun] : diLuarStasiun;
   const dipilih: ExpressionSpecification = ["in", `|${rutePilih}|`, ["get", "rute"]];
   return (
     <>
@@ -80,7 +82,7 @@ export default memo(function LapisanPeta({
             source-layer="building"
             minzoom={14.5}
             beforeId="rute-tepi"
-            filter={diLuarStasiun}
+            filter={gedungTampak}
             paint={{
               "fill-extrusion-color": ["interpolate", ["linear"], TINGGI_GEDUNG, 4, warna("gedung", 0), 22, warna("gedung", 1), 90, warna("gedung", 2)],
               "fill-extrusion-vertical-gradient": true,
@@ -97,7 +99,7 @@ export default memo(function LapisanPeta({
               source-layer="building"
               minzoom={15.5}
               beforeId="rute-tepi"
-              filter={diLuarStasiun}
+              filter={gedungTampak}
               paint={{
                 "fill-extrusion-color": ["step", TINGGI_GEDUNG, warna("atap", 0), 11, warna("atap", 1), 26, warna("atap", 2)],
                 "fill-extrusion-height": ["+", TINGGI_GEDUNG, TEBAL_ATAP],
