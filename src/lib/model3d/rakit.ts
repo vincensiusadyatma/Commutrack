@@ -147,7 +147,10 @@ const kotakTumpul = (ukuran: V3, r: number) => {
 };
 
 export class Rakit {
-  constructor(readonly bundar = 1) {}
+  bundar: number;
+  constructor(bundar = 1) {
+    this.bundar = bundar;
+  }
   pos = kosong<number>();
   col = kosong<number>();
   ekstra = kosong<THREE.BufferGeometry>();

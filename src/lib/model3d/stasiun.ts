@@ -163,65 +163,9 @@ const jadi = (tingkat: Rakit[]): Cetak => panggangAO(susun(tingkat.map((r) => r.
 const acakDari = (benih: number) => () => (benih = (Math.imul(benih, 1664525) + 1013904223) >>> 0) / 4294967296;
 const pilih = <T>(xs: readonly T[], a: () => number) => xs[Math.floor(a() * xs.length)];
 const BAJU = ["#c0392b", "#2e86de", "#f5f6fa", "#27ae60", "#f39c12", "#8e44ad", "#2c3e50", "#e84393", "#16a085", "#d35400", "#7f8c8d", "#1e3799", "#f1c40f"];
-const CELANA = ["#2d3436", "#34495e", "#1e272e", "#576574", "#3d3d3d", "#4a3b2a"];
-const KULIT = ["#c68642", "#e0ac69", "#8d5524", "#d9a066", "#b5774a"];
-const KERUDUNG = ["#e84393", "#0984e3", "#6c5ce7", "#f8f8f8", "#2d3436", "#a29bfe", "#fd79a8", "#00b894"];
-const TAS = ["#1b1b1b", "#2f3640", "#c23616", "#273c75", "#6d4c41"];
 const BAJA: Cat = ["baja", "#8b929a"];
 const BAJA_GELAP: Cat = ["baja", "#4c535b"];
-const SUMBU_Y = new THREE.Vector3(0, 1, 0);
 const geser = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z);
-
-const tabung = (atas: number, bawah: number, t: number, segi = 7, terbuka = true) =>
-  new THREE.CylinderGeometry(atas, bawah, t, segi, 1, terbuka).rotateX(Math.PI / 2);
-function orang(r: Rakit, x: number, y: number, hadap: number, a: () => number, duduk = false) {
-  const t = 0.9 + a() * 0.18;
-  const M = geser(x, y, 0.9)
-    .multiply(new THREE.Matrix4().makeRotationZ(hadap))
-    .scale(new THREE.Vector3(t, t, t));
-  const pasang = (warna: string, g: THREE.BufferGeometry, px: number, py: number, pz: number, miring = 0, skala: V3 = [1, 1, 1]) =>
-    r.geo(
-      ["cat", warna],
-      g,
-      M.clone().multiply(
-        new THREE.Matrix4().compose(new THREE.Vector3(px, py, pz), new THREE.Quaternion().setFromAxisAngle(SUMBU_Y, miring), new THREE.Vector3(...skala)),
-      ),
-    );
-  const celana = pilih(CELANA, a);
-  const baju = pilih(BAJU, a);
-  const kulit = pilih(KULIT, a);
-  const langkah = duduk ? 0 : a() < 0.3 ? 0.3 : 0.05;
-  const z = duduk ? -0.34 : 0;
-  for (const s of [-1, 1]) {
-    const m = s * langkah;
-    if (duduk) {
-      pasang(celana, tabung(0.065, 0.075, 0.42), 0.2, s * 0.09, 0.5, Math.PI / 2);
-      pasang(celana, tabung(0.06, 0.05, 0.46), 0.4, s * 0.09, 0.27);
-    } else pasang(celana, tabung(0.078, 0.055, 0.82), -0.41 * Math.sin(m), s * 0.085, 0.84 - 0.41 * Math.cos(m), m);
-    pasang("#17181b", new THREE.BoxGeometry(0.25, 0.09, 0.07), duduk ? 0.45 : 0.04 - 0.82 * Math.sin(m), s * 0.088, 0.035);
-    const l = duduk ? -0.55 : -0.8 * m;
-    pasang(baju, tabung(0.052, 0.04, 0.56), -0.28 * Math.sin(l), s * 0.225, 1.38 + z - 0.28 * Math.cos(l), l);
-  }
-  pasang(baju, tabung(0.17, 0.145, 0.58, 8, false), 0, 0, 1.12 + z, 0, [0.62, 1.15, 1]);
-  const kepala = () => new THREE.SphereGeometry(0.105, 8, 6);
-  if (a() < 0.35) {
-    const kain = pilih(KERUDUNG, a);
-    pasang(kain, new THREE.SphereGeometry(0.135, 8, 6), -0.02, 0, 1.575 + z, 0, [1, 0.95, 1.15]);
-    pasang(kain, tabung(0.09, 0.2, 0.24, 8), 0, 0, 1.4 + z, 0, [0.75, 1.05, 1]);
-    pasang(kulit, kepala(), 0.035, 0, 1.57 + z, 0, [1, 0.85, 1.05]);
-  } else {
-    pasang(kulit, kepala(), 0, 0, 1.58 + z, 0, [1, 0.92, 1.18]);
-    pasang(kulit, tabung(0.05, 0.055, 0.1, 6), 0, 0, 1.45 + z);
-    pasang("#1b1716", new THREE.SphereGeometry(0.118, 8, 4, 0, Math.PI * 2, 0, 1.7).rotateX(Math.PI / 2), -0.014, 0, 1.6 + z);
-  }
-  if (duduk) return;
-  const bawaan = a();
-  if (bawaan < 0.35) pasang(pilih(TAS, a), new THREE.BoxGeometry(0.15, 0.28, 0.4), -0.19, 0, 1.16);
-  else if (bawaan < 0.45) {
-    pasang(pilih(TAS, a), new THREE.BoxGeometry(0.22, 0.38, 0.56), 0.02, 0.46, 0.34);
-    pasang("#8b929a", new THREE.BoxGeometry(0.02, 0.2, 0.36), 0.02, 0.46, 0.78);
-  }
-}
 
 const semak = (r: Rakit, x: number, y: number, z: number, besar: number) => {
   for (const [dx, dy, dz, j] of [
@@ -346,7 +290,6 @@ function kios(r: Rakit, x: number, s: number, warna: string, a: () => number) {
   ];
   const miring = s > 0 ? tenda : tenda.map(([v, z]): [number, number] => [-v, z]).reverse();
   for (let i = 0; i < 8; i++) r.prisma(["cat", i % 2 ? "#f6f4ee" : warna], x - 1.4 + i * 0.35, x - 1.05 + i * 0.35, miring);
-  orang(r, x + 0.3, s * 4.5, -s * (Math.PI / 2), a);
 }
 
 function rangkaKlasik(aksen: string) {
@@ -385,7 +328,6 @@ function isiPeron(benih: number, aksen: string, atap: (y: number) => number) {
   const acak = acakDari(benih * 7919 + 17);
   for (const s of [-1, 1]) {
     const y = cermin(s);
-    const keRel = -s * (Math.PI / 2);
     for (const x of rentang(-78, 78, 6)) r.kotak(["cat", "#686b70"], x - 0.04, x + 0.04, ...y(1.95, 1.99), 0, 0.72);
     for (const x of [-41.4, -38.6, 38.6, 41.4, -0.6, 0.6]) r.kotak(BAJA, x - 0.02, x + 0.02, ...y(4.585, 4.615), 3.3, atap(4.6));
     for (const x of [-X_KLASIK, X_KLASIK]) for (const dx of [-1.5, 1.5]) r.kotak(BAJA, x + dx - 0.06, x + dx + 0.06, ...y(4.91, 4.96), 0.9, 3.42);
@@ -399,10 +341,7 @@ function isiPeron(benih: number, aksen: string, atap: (y: number) => number) {
     r.kotak(HITAM, -0.082, 0.082, ...y(3.1, 3.28), 4.485, 4.515);
     r.kotak(BAJA, -0.02, 0.02, ...y(3.08, 3.12), 4.85, atap(3.1));
 
-    for (const x of BANGKU) {
-      bangku(r, x, y, aksen);
-      for (const dx of [-0.6, 0.05, 0.65]) if (acak() < 0.4) orang(r, x + dx, s * 4.62, keRel, acak, true);
-    }
+    for (const x of BANGKU) bangku(r, x, y, aksen);
     for (const x of [-21, 27])
       ["#2e8b57", "#e0a526", "#b9382c"].forEach((w, k) => {
         r.silinder(["cat", w], 0.17, 0.62, x + k * 0.42, s * 4.82, 1.21, "z");
@@ -438,10 +377,6 @@ function isiPeron(benih: number, aksen: string, atap: (y: number) => number) {
       const [a, b] = e > 0 ? [6, 79] : [-79, -6];
       for (const x of rentang(a, b, 2)) r.kotak(BAJA, x - 0.025, x + 0.025, ...y(5.13, 5.18), 0.9, 2.02);
       for (const z of [1.12, 1.55, 1.98]) r.kotak(BAJA, a, b, ...y(5.14, 5.17), z, z + 0.04);
-    }
-    for (let i = 0; i < 24; i++) {
-      const hadap = keRel + (acak() < 0.3 ? acak() * Math.PI * 2 : (acak() - 0.5) * 0.9);
-      orang(r, -56 + acak() * 112, s * (2.65 + acak() * 1.05), hadap, acak);
     }
   }
   return r;
@@ -948,11 +883,6 @@ export const GEDUNG_KECIL = () => {
   for (const x of [7.9, 12.5, 17.1]) for (const y of [-20.3, -17.9]) rinci.silinder(BAJA_GELAP, 0.05, 2.5, x, y, 1.25, "z");
   for (let i = 0; i < 11; i++) motor(rinci, 8.3 + i * 0.84, -19.1, Math.PI / 2 + (acak() - 0.5) * 0.14, pilih(BAJU, acak));
   ["#d9dde1", "#7b1f1a", "#2b2f34"].forEach((w, i) => mobil(rinci, -16.5 + i * 5.4, -19.3, acak() < 0.5 ? 0 : Math.PI, w));
-  for (let k = 0; k < 6; k++) {
-    const o = new Rakit();
-    orang(o, -6 + acak() * 12, -17 + acak() * 1.6, acak() * Math.PI * 2, acak);
-    for (const g of o.ekstra.cat) rinci.ekstra.cat.push(g.translate(0, 0, -0.84));
-  }
   return (gedungKecil = jadi([kasar, rinci]));
 };
 
@@ -1083,10 +1013,5 @@ export const GEDUNG = () => {
   for (let i = 0; i < 9; i++) motor(rinci, 22 + i * 0.84, -20.8, Math.PI / 2 + (acak() - 0.5) * 0.14, pilih(BAJU, acak));
   for (const [i, w] of ["#d9dde1", "#1f3f73", "#b3261e", "#2b2f34", "#e8e4d8", "#4c6b57"].entries())
     mobil(rinci, -23 + i * 9.2 + acak(), -27.2, acak() < 0.5 ? 0 : Math.PI, w);
-  for (let k = 0; k < 10; k++) {
-    const o = new Rakit();
-    orang(o, -10 + acak() * 20, -24.5 + acak() * 2.4, acak() * Math.PI * 2, acak);
-    for (const g of o.ekstra.cat) rinci.ekstra.cat.push(g.translate(0, 0, -0.84));
-  }
   return (gedungCetak = jadi([kasar, rinci]));
 };

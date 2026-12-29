@@ -10,7 +10,8 @@ export const GESER: Record<string, number> = { yia: -3.5, kebumen: 3.5 };
 export const GESER_ZOOM: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 14, ["get", "geser"], 16, 0];
 
 export const ZOOM_3D = 15;
-export const mpp = (zoom: number, lat: number) => (40_075_016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
+export const KELILING_BUMI = 40_075_016.686;
+export const mpp = (zoom: number, lat: number) => (KELILING_BUMI * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
 export const ZOOM_LAPANG = 15.5;
 export const LABEL_LAIN = 6;
 export const MINI = { w: 168, h: 120 };

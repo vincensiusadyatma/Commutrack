@@ -5,6 +5,7 @@ import { langitPada } from "@/lib/langit";
 import { catatLambat, MEMORI_HEMAT } from "@/lib/peta/mutu";
 import { bahanBayangan, bahanKereta, olahStiker, SERAGAM } from "./bahanPamer";
 import { buatCahaya, langitPantul } from "./cahaya";
+import { ukuranRuang } from "./denah";
 import { teksturDalam } from "./gambarDalam";
 import { rakitPamer, stikerPamer } from "./gerbongPamer";
 import { buatLatar } from "./latar";
@@ -13,7 +14,6 @@ import { siapkanPermukaan } from "./permukaan";
 import { PROFIL } from "./profil";
 import { DETIK } from "./properti";
 import { type V3, XE } from "./rakit";
-import { ukuranRuang } from "./ruang";
 import { lepasBahan } from "./stiker";
 
 const LAYAR_BESAR = Math.max(window.innerWidth, window.innerHeight) > 1000;

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { UV } from "./gambarDalam";
 import { hidungX, type Profil } from "./profil";
 import { type Cat, Rakit, type V3 } from "./rakit";
-import { ukuranRuang } from "./ruang";
+import { ukuranRuang } from "./denah";
 
 const MEJA: Cat = ["panel", "#3b4147"];
 const GELAP: Cat = ["panel", "#17191c"];
@@ -12,17 +12,22 @@ const BAJA: Cat = ["pipa", "#c3c8cc"];
 const TOMBOL = ["#2a2e32", "#d8d8d2", "#2a2e32", "#9c2a26", "#2a2e32", "#b98f2c", "#2a2e32", "#3f7a50"];
 
 export const Y_MASINIS = 0.42;
-
-export function kabinMasinis(p: Profil) {
-  const r = new Rakit();
-  const { yw, zl, zp, xb } = ukuranRuang(p, true);
-  const [lebarKaca, kaca0, kaca1] = p.kacaMuka;
-  const ym = Y_MASINIS;
+const letakMeja = (p: Profil) => {
+  const { zl } = ukuranRuang(p, true);
   const yd = p.lebar / 2 - 0.12 - 0.36 * p.sudut;
-  const zw = zl + 0.74;
-  const zh = Math.min(kaca0 - 0.03, zl + 1.03);
+  const zh = Math.min(p.kacaMuka[1] - 0.03, zl + 1.03);
   const xg = Math.min(hidungX(p, 0, zh), hidungX(p, yd, zh)) - 0.07;
-  const xd = xg - 0.8;
+  return { yd, zh, xg, xd: xg - 0.8 };
+};
+export const kursiMasinis = (p: Profil): V3 => [letakMeja(p).xd - 0.27, Y_MASINIS, ukuranRuang(p, true).zl + 0.52];
+
+export function kabinMasinis(p: Profil, bundar = 1) {
+  const r = new Rakit(bundar);
+  const { yw, zl, zp, xb } = ukuranRuang(p, true);
+  const [lebarKaca, , kaca1] = p.kacaMuka;
+  const ym = Y_MASINIS;
+  const zw = zl + 0.74;
+  const { yd, zh, xg, xd } = letakMeja(p);
 
   const pos: number[] = [];
   const ix: number[] = [];

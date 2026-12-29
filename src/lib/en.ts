@@ -155,6 +155,22 @@ export const EN: Record<string, string> = {
   Lokasi: "Location",
   Kabin: "Cab",
   Sinema: "Cinema",
+  Jalan: "Walk",
+  "Jalan kaki dan naik kereta": "Walk around and board a train",
+  "Naik kereta ke {0}": "Board the train to {0}",
+  "Turun di {0}": "Get off at {0}",
+  Duduk: "Sit down",
+  Berdiri: "Stand up",
+  "Lewati menunggu": "Skip the wait",
+  "Keluar dari mode jalan": "Leave walk mode",
+  "Ganti sudut pandang": "Change the view",
+  "Kereta ke {0} sedang berhenti. Masuk lewat pintunya.": "The train to {0} is here. Walk in through its doors.",
+  "Kereta ke {0} pukul {1}, {2} mnt lagi": "Train to {0} at {1}, in {2} min",
+  "W A S D untuk jalan, Shift untuk lari, seret untuk melihat sekitar. Klik untuk mengunci tetikus.":
+    "W A S D to walk, Shift to run, drag to look around. Click to lock the mouse.",
+  "W A S D untuk jalan di dalam gerbong. Gulir untuk mendekat, V untuk ganti sudut pandang.":
+    "W A S D to walk inside the carriage. Scroll to zoom, V to change the view.",
+  "Geser di kiri untuk jalan, di kanan untuk melihat sekitar.": "Slide on the left to walk, on the right to look around.",
   "Lihat semua kereta": "Show all trains",
 
   "Menyiapkan tampilan 3D": "Preparing the 3D view",

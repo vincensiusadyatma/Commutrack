@@ -1,5 +1,6 @@
 import type { Peron } from "@/lib/model3d";
 import { GESER, LEBAR_KORIDOR_KM, MINI } from "./konstanta";
+import { keDunia } from "./jalan";
 import { koridor } from "@/lib/koridor";
 import { kunciLegenda, type Data } from "@/lib/data";
 import type { Rute } from "@/data/rute";
@@ -21,10 +22,7 @@ export const ruteDipilih = (k: Aktif, d: Data) => {
 export const lahanStasiun = (peron: Peron[]) => ({
   type: "MultiLineString" as const,
   coordinates: peron.flatMap((p) => {
-    const kx = 111_320 * Math.cos((p.lat * Math.PI) / 180);
-    const [c, s] = [Math.cos(p.arah), Math.sin(p.arah)];
-    const titik = (x: number, y: number) => [p.lng + (x * c - y * s) / kx, p.lat + (x * s + y * c) / 111_320];
-    const garis = (setengah: number, y: number) => [titik(-setengah, y), titik(setengah, y)];
+    const garis = (setengah: number, y: number) => [keDunia(p, -setengah, y), keDunia(p, setengah, y)];
     return [garis(82, 0), ...(p.modern ? [] : [p.besar ? garis(26, -17) : garis(9, -13)])];
   }),
 });

@@ -1,6 +1,6 @@
 export type KunciGaya = "krl" | "kfw" | "jr205" | "tm7000" | "cli125" | "prameks" | "yia" | "mrt" | "jbdb" | "lrtj";
 export const KRL: KunciGaya[] = ["krl", "kfw", "jr205", "tm7000", "cli125"];
-type Kereta3d = { gaya: KunciGaya; pintu: number; laju: number; jejak: [number, number][] };
+type Kereta3d = { gaya: KunciGaya; pintu: number; laju: number; jejak: [number, number][]; no?: string };
 type Xy = [number, number];
 export type Skala = { panjang: number; lebar: number };
 
@@ -45,6 +45,7 @@ export type Pose = {
   miring: number;
   laju: number;
   urut: number;
+  no?: string;
 };
 
 function titikJejak(p: Xy[], d: number): Xy {
@@ -93,7 +94,7 @@ export function gerbong3d(kereta: Kereta3d[], skala: Skala = { panjang: 1, lebar
       if (belok < -Math.PI) belok += 2 * Math.PI;
       const miring = Math.max(-0.07, Math.min(0.07, -2.5 * belok));
       const jenis: JenisGerbong = i === 0 ? "depan" : i === n - 1 ? "belakang" : berpantograf(k.gaya, i) ? "panto" : "tengah";
-      pose.push({ gaya: k.gaya, jenis, lng, lat, arah: Math.atan2(dy, dx), pintu: k.pintu, miring, laju: k.laju, urut: i });
+      pose.push({ gaya: k.gaya, jenis, lng, lat, arah: Math.atan2(dy, dx), pintu: k.pintu, miring, laju: k.laju, urut: i, no: k.no });
     }
   }
   return pose;

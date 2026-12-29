@@ -2,7 +2,7 @@ import { tx } from "@/lib/bahasa";
 import type { MapRef } from "react-map-gl/maplibre";
 import type { ReactNode, RefObject, Dispatch, SetStateAction } from "react";
 import type { ModeKamera } from "@/lib/peta/animasi";
-import { Box, Clapperboard, Clock, Navigation2, TrainFront } from "lucide-react";
+import { Box, Clapperboard, Clock, Navigation2, PersonWalking, TrainFront } from "lucide-react";
 import { IkonKabin, IkonKurang, IkonLokasi, IkonTambah } from "@/components/Ikon";
 
 const TOMBOL =
@@ -20,6 +20,7 @@ type Props = {
   adaPilihan: boolean;
   mode: ModeKamera;
   masukMode: (m: "kabin" | "sinema") => void;
+  mulaiJalan: () => void;
   keluarMode: () => void;
   geserBuka: boolean;
   setGeserBuka: Dispatch<SetStateAction<boolean>>;
@@ -36,6 +37,7 @@ export default function TombolPeta({
   adaPilihan,
   mode,
   masukMode,
+  mulaiJalan,
   keluarMode,
   geserBuka,
   setGeserBuka,
@@ -80,6 +82,16 @@ export default function TombolPeta({
         <button type="button" className={`${TOMBOL} ${SAAT_RINGKAS}`} onClick={toggle3d} aria-pressed={tiga} aria-label={tx("Tampilan 3D")}>
           <Box className="h-5 w-5" aria-hidden="true" />
           3D
+        </button>
+        <button
+          type="button"
+          className={`${TOMBOL} ${SAAT_RINGKAS}`}
+          onClick={mulaiJalan}
+          aria-label={tx("Jalan kaki dan naik kereta")}
+          title={tx("Jalan kaki dan naik kereta")}
+        >
+          <PersonWalking className="h-5 w-5" aria-hidden="true" />
+          {tx("Jalan")}
         </button>
         <button
           type="button"

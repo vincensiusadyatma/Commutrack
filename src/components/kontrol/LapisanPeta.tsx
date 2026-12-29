@@ -13,7 +13,7 @@ const meterPx = (m: number, min = 0) =>
     "interpolate",
     ["exponential", 2],
     ["zoom"],
-    ...[15, 16, 17, 18, 20, 22].flatMap((z) => [z, Math.sign(m) * Math.max(min, (Math.abs(m) * skalaZoom(z).lebar) / mpp(z, -7.5))]),
+    ...[15, 16, 17, 18, 20, 25].flatMap((z) => [z, Math.sign(m) * Math.max(min, (Math.abs(m) * skalaZoom(z).lebar) / mpp(z, -7.5))]),
   ] as ExpressionSpecification;
 const LEBAR_SEPUR = 1.067;
 const TINGGI_GEDUNG: ExpressionSpecification = ["coalesce", ["get", "render_height"], 10];

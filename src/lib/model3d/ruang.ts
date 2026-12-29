@@ -1,19 +1,9 @@
 import * as THREE from "three";
 import { Y_LAMPU } from "./bahanPamer";
+import { barisLintang, jumlahDuduk, LEBAR_GANTUNGAN, letakGantungan, letakTiang, ruasBangku, tepiBangku, type Ukuran, ukuranRuang, Y_LINTANG } from "./denah";
 import { UV, UV_POSTER } from "./gambarDalam";
 import type { Profil } from "./profil";
 import { type Cat, Rakit, urut, type V3, XE } from "./rakit";
-
-export const TEBAL_DINDING = 0.085;
-export const ukuranRuang = (p: Profil, kabin: boolean) => ({
-  yw: p.lebar / 2 - TEBAL_DINDING,
-  zl: p.lantai + 0.015,
-  zp: p.puncak - 0.25,
-  zc: p.sisiAtas - 0.17,
-  xa: -XE + 0.12,
-  xb: kabin ? XE - p.kabinSisi : XE - 0.12,
-});
-type Ukuran = ReturnType<typeof ukuranRuang>;
 
 const DINDING: Cat = ["panel", "#e3e0d7"];
 const PLAFON: Cat = ["panel", "#eceae3"];
@@ -58,17 +48,6 @@ const bagi = (a: number, b: number, petak: number) => {
   return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
 };
 
-function ruasBangku(p: Profil, { xa, xb }: Ukuran): [number, number, boolean, boolean][] {
-  const h = p.lebarPintu / 2 + 0.17;
-  const batas = [xa + 0.03, ...p.pintu.flatMap((c) => [c - h, c + h]), xb - 0.03];
-  return Array.from({ length: batas.length / 2 }, (_, i): [number, number, boolean, boolean] => [
-    batas[2 * i],
-    batas[2 * i + 1],
-    i > 0,
-    2 * i + 2 < batas.length,
-  ]).filter(([a, b]) => b - a > 0.42);
-}
-
 function lantai(r: Rakit, p: Profil, { yw, zl, xa, xb }: Ukuran) {
   const h = p.lebarPintu / 2 + 0.05;
   const xs = [xa, ...p.pintu.flatMap((c) => [c - h, c + h]), xb];
@@ -90,7 +69,7 @@ function lantai(r: Rakit, p: Profil, { yw, zl, xa, xb }: Ukuran) {
     }
   }
   for (const s of SISI)
-    for (const [a, b] of ruasBangku(p, { xa, xb } as Ukuran))
+    for (const [a, b] of ruasBangku(p, { xa, xb }))
       sapu(
         r,
         KARET,
@@ -269,7 +248,7 @@ function plafon(r: Rakit, p: Profil, { yw, zp, zc, xa, xb }: Ukuran) {
 
 function bangku(r: Rakit, p: Profil, { yw, zl }: Ukuran, s: Sisi, x0: number, x1: number) {
   const plastik = p.modern === "plastik";
-  const orang = Math.max(1, Math.round((x1 - x0) / 0.46));
+  const orang = jumlahDuduk(x0, x1);
   const l = (x1 - x0) / orang;
   const irisan = r.bundar < 1 ? [0, 0.04, 0.5, 0.96] : [0, 0.025, 0.09, 0.28, 0.5, 0.72, 0.91, 0.975];
   const xs = [...Array.from({ length: orang }, (_, i) => irisan.map((t) => x0 + (i + t) * l)).flat(), x1];
@@ -413,8 +392,7 @@ function gantungan(r: Rakit, p: Profil, { zp, xa, xb }: Ukuran, yb: number, zb: 
       10,
       1,
     );
-    const jarak = 1.55;
-    for (let x = xa + 0.7; x < xb - 0.3; x += jarak) {
+    for (const x of letakTiang({ xa, xb })) {
       r.pipa(
         NIRKARAT,
         [
@@ -428,8 +406,7 @@ function gantungan(r: Rakit, p: Profil, { zp, xa, xb }: Ukuran, yb: number, zb: 
       r.silinder(["pipa", "#a9aeb2"], 0.0195, 0.05, x, y, zb, "x");
     }
     let k = 0;
-    for (let x = xa + 0.42; x < xb - 0.3; x += 0.34) {
-      if (Math.abs(((x - xa - 0.7) % jarak) - jarak / 2) > jarak / 2 - 0.06) continue;
+    for (const x of letakGantungan({ xa, xb })) {
       const ayun = 0.045 * Math.sin(k * 2.4 + s) + 0.02 * Math.sin(k++ * 5.1);
       m.makeTranslation(x, y, zb)
         .multiply(q.makeRotationX(ayun))
@@ -520,16 +497,12 @@ function hiasan(r: Rakit, p: Profil, { yw, zl, zc, zp }: Ukuran, s: Sisi, x0: nu
 function kursiLintang(r: Rakit, p: Profil, u: Ukuran, s: Sisi, x0: number, x1: number) {
   const { yw, zl } = u;
   const KAIN: Cat = ["kain", p.kursi[0]];
-  const JARAK = 0.95;
-  const n = Math.floor((x1 - x0 + 0.1) / JARAK);
-  const mulai = (x0 + x1 - n * JARAK) / 2 + 0.2;
-  for (let i = 0; i < n; i++) {
-    const x = mulai + i * JARAK;
+  for (const x of barisLintang(x0, x1)) {
     const miring = (w: Cat, l: number, d: number, t: number, jari: number, dx: number, y: number, dz: number, sudut = -0.2) =>
       r.bulat(w, -l / 2, l / 2, -d / 2, d / 2, -t / 2, t / 2, jari, jari > 0.03, new THREE.Matrix4().makeRotationY(sudut).setPosition(x + dx, s * y, zl + dz));
     r.bulat(["pipa", "#8e9499"], x - 0.02, x + 0.36, ...apit(s, 0.5, yw - 0.14), zl + 0.02, zl + 0.28, 0.02);
     for (const k of [0, 1]) {
-      const y = 0.36 + 0.235 + k * 0.475;
+      const y = Y_LINTANG[k];
       miring(KAIN, 0.46, 0.45, 0.13, 0.05, 0.2, y, 0.4, -0.06);
       miring(KAIN, 0.11, 0.45, 0.66, 0.05, -0.06, y, 0.75);
       miring(KAIN, 0.1, 0.36, 0.2, 0.045, -0.145, y, 1.17);
@@ -641,12 +614,12 @@ export function ruangGerbong(p: Profil, kabin: boolean, panes: [number, number][
     sambungan(r, p, u, 1);
   }
   const lintang = p.kursi[1];
-  const [yb, zb] = [yw - 0.54, zl + 1.86];
+  const [yb, zb] = [yw - LEBAR_GANTUNGAN, zl + 1.86];
   ruasBangku(p, u).forEach(([a, b, pintuA, pintuB], i) => {
     for (const s of SISI) {
       if (lintang) kursiLintang(r, p, u, s, a, b);
       else {
-        bangku(r, p, u, s, a + (pintuA ? 0.03 : 0), b - (pintuB ? 0.03 : 0));
+        bangku(r, p, u, s, ...tepiBangku([a, b, pintuA, pintuB]));
         if (pintuA) sekat(r, p, u, s, a, yb, zb);
         if (pintuB) sekat(r, p, u, s, b, yb, zb);
       }

@@ -2,7 +2,9 @@ import type { Perlintasan, Pohon, lapisanKereta3d } from "@/lib/model3d";
 import { KOSONG, ZOOM_3D, ZOOM_LABEL_DETAIL, mpp, LABEL_LAIN } from "./konstanta";
 import { LAPIS_DASAR } from "./gaya";
 import { ruteDipilih, geoWilayah } from "./geo";
-import { badanKereta, kanvasKereta, type KanvasKereta } from "./kereta2d";
+import { DIAM, type Dunia, kameraJalan, majukan, type Pejalan, pemainDari, type StatusJalan } from "./jalan";
+import { mataOrang } from "./mataOrang";
+import { badanKereta, kanvasKereta, poseKereta, type KanvasKereta } from "./kereta2d";
 import { penjagaMutu } from "./mutu";
 import { cariPerlintasan, cariPohon } from "./pindai";
 import type { Pilihan } from "@/components/Peta";
@@ -47,7 +49,12 @@ const setel = (el: HTMLElement, k: string, v: string) => {
   el.style.setProperty(k, v);
 };
 
-export type ModeKamera = "kabin" | "sinema" | null;
+export type ModeKamera = "kabin" | "sinema" | "jalan" | null;
+const SKALA_ASLI = { panjang: 1, lebar: 1 };
+const JANGKAU_KERETA = 260;
+const JANGKAU_LIHAT = 1800;
+const JEDA_CEK_TIPE = 1500;
+const TUNGGU_PETAK = [300, 4000];
 const DETIK_ADEGAN = 10;
 const ADEGAN = [
   { arah: -60, putar: 6, pitch: 64, zoom: 17.2, dekati: 0.04 },
@@ -68,6 +75,11 @@ export type RefPeta = {
   berhentiRef: RefObject<boolean>;
   onMaju3d: (maju: number) => void;
   modeRef: RefObject<ModeKamera>;
+  jalanRef: RefObject<Pejalan | null>;
+  duniaRef: RefObject<Dunia | null>;
+  mataRef: RefObject<ReturnType<typeof mataOrang> | null>;
+  gelapJalanRef: RefObject<HTMLDivElement | null>;
+  onJalan: (s: StatusJalan) => void;
   ikut: RefObject<boolean>;
   cariRef: RefObject<(x: number, y: number) => string | undefined>;
   kartuRef: RefObject<HTMLDivElement | null>;
@@ -92,6 +104,11 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
     berhentiRef,
     onMaju3d,
     modeRef,
+    jalanRef,
+    duniaRef,
+    mataRef,
+    gelapJalanRef,
+    onJalan,
     ikut,
     cariRef,
     kartuRef,
@@ -117,6 +134,11 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
   let porosTengah: boolean | undefined;
   let mulaiSinema = 0;
   let arahSinema = 0;
+  let laluJalan = 0;
+  let kabarJalan = "";
+  let masukJalan = false;
+  let cekTipe = 0;
+  let tungguSejak = 0;
   const tenang = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const sempit = window.matchMedia("(max-width: 767px)");
   let versi = -1;
@@ -128,7 +150,17 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
   let laluPalang = { lng: 0, lat: 0, t: -Infinity, arah: 0, zoom: 0, lengkap: false };
   let laluPohon = laluPalang;
   let ringan = false;
-  const jagaMutu = penjagaMutu((x) => (ringan = x));
+  const jagaPeta = penjagaMutu((x) => (ringan = x));
+  let mutuPeta: { rasio: number; ringan: boolean; jaga: ReturnType<typeof penjagaMutu> } | null = null;
+  const jagaMutu = (map: MaplibreMap, t: number, aktif: boolean, jalan: boolean) => {
+    if (jalan) mutuPeta ??= { rasio: map.getPixelRatio(), ringan, jaga: penjagaMutu((x) => (ringan = x)) };
+    else if (mutuPeta) {
+      if (map.getPixelRatio() !== mutuPeta.rasio) map.setPixelRatio(mutuPeta.rasio);
+      ringan = mutuPeta.ringan;
+      mutuPeta = null;
+    }
+    (mutuPeta?.jaga ?? jagaPeta)(map, t, aktif);
+  };
   let aktif2d: Aktif[] = [];
   let terlihat3d: Aktif[] = [];
   let tripDekat: Trip[] = [];
@@ -247,6 +279,58 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
     }
   };
 
+  const lapor = (s: StatusJalan) => {
+    const kabar = [s.naik, s.pintu].map((x) => x && `${x.no}:${x.urut}`).join("|") + s.kursi;
+    if (kabar === kabarJalan) return;
+    kabarJalan = kabar;
+    onJalan(s);
+  };
+  const jarakDari = (j: Pejalan, k: { lng: number; lat: number }) => Math.hypot((k.lng - j.lng) * Math.cos((j.lat * Math.PI) / 180), k.lat - j.lat) * 111_320;
+  const siapkanJalan = (map: MaplibreMap, j: Pejalan, t: number) => {
+    if (masukJalan && t - cekTipe < JEDA_CEK_TIPE) return 1;
+    cekTipe = t;
+    const gaya = d.RUTE.filter((x) => d.stasiunRute(x.id).some((s) => jarakDari(j, s) < 700)).map((x) => d.gayaRute(x.id));
+    const maju = modelPeta.get(map)!.siapkanNyata([...new Set(gaya)]);
+    if (masukJalan) return 1;
+    if (maju < 1 || !duniaRef.current) tungguSejak = t;
+    const [cepat, lama] = TUNGGU_PETAK;
+    masukJalan = t - tungguSejak > (map.areTilesLoaded() ? cepat : lama);
+    return masukJalan ? 1 : 0.9 + 0.09 * maju;
+  };
+  const jalankan = (map: MaplibreMap, j: Pejalan, t: number, sekarang: number) => {
+    const dt = Math.min(0.08, (t - laluJalan) / 1000);
+    laluJalan = t;
+    const m3 = modul3d!;
+    const model = modelPeta.get(map)!;
+    const aktif = keretaAktif(tripDekat, d.stasiunRute, sekarang, d.relRute).filter((k) => k.no === j.naik?.no || jarakDari(j, k) < JANGKAU_KERETA);
+    if (j.naik && !aktif.some((k) => k.no === j.naik!.no)) {
+      const trip = d.TRIPS.find((x) => x.no === j.naik!.no);
+      const k = trip && posisi(trip, d.stasiunRute(trip.rute), sekarang, d.relRute(trip.rute));
+      if (k) aktif.push(k);
+    }
+    const w: Dunia = {
+      peron: geoWilayah(d).PERON,
+      kereta: poseKereta(aktif, SKALA_ASLI, d, panjangRangkaian(1) + 60),
+      denah: (p) => m3.denahGerbong(p.gaya, p.jenis),
+      penumpang: model.penumpangDi,
+      warga: model.wargaPeron,
+    };
+    duniaRef.current = w;
+    const status = majukan(j, dt, w);
+    mataRef.current ??= mataOrang(map);
+    mataRef.current.arahkan(kameraJalan(j, dt, w, tenang));
+    model.aturPemain(pemainDari(j, w, t / 1000));
+    if (gelapJalanRef.current) setel(gelapJalanRef.current, "opacity", j.gelap.toFixed(2));
+    lapor(status);
+  };
+  const berhentiJalan = (map: MaplibreMap) => {
+    lapor(DIAM);
+    if (!duniaRef.current) return;
+    duniaRef.current = null;
+    masukJalan = false;
+    modelPeta.get(map)?.aturPemain(null);
+  };
+
   const loop = (t: number) => {
     id = requestAnimationFrame(loop);
     const map = ref.current?.getMap();
@@ -259,16 +343,28 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
     const tiga = tigaRef.current;
     modelPeta.get(map)?.aturTampil(tiga);
     if (tiga) rawat3d(map, t);
-    const maju = siap3d.has(map) ? 1 : gagal3d ? -1 : modul3d ? Math.floor(20 * (0.1 + 0.9 * (modelPeta.get(map)?.progres() ?? 0)) + 1e-6) / 20 : 0;
+    const jalan = modeRef.current === "jalan" ? jalanRef.current : null;
+    const maju = siap3d.has(map)
+      ? jalan
+        ? siapkanJalan(map, jalan, t)
+        : 1
+      : gagal3d
+        ? -1
+        : modul3d
+          ? Math.floor(20 * (0.1 + 0.9 * (modelPeta.get(map)?.progres() ?? 0)) + 1e-6) / 20
+          : 0;
     if (maju !== majuLalu) onMaju3d((majuLalu = maju));
-    if (tiga && maju < 1) return;
-    const pilih = pilihRef.current;
     const sekarang = menitDari(waktu());
+    if (tiga && maju < 1) {
+      if (jalan && siap3d.has(map) && !duniaRef.current) jalankan(map, jalan, t, sekarang);
+      return;
+    }
+    const pilih = pilihRef.current;
     const zoom = map.getZoom();
     const zum = map.isZooming();
     const dekat = zoom >= ZOOM_3D;
     const model3d = pakai3d(map);
-    jagaMutu(map, t, model3d || ikut.current || map.isMoving());
+    jagaMutu(map, t, model3d || ikut.current || map.isMoving(), Boolean(jalan));
     if (tripPilih?.no !== pilih?.no) tripPilih = pilih ? d.TRIPS.find((x) => x.no === pilih.no) : undefined;
     const trip = tripPilih;
     const k = trip ? posisi(trip, d.stasiunRute(trip.rute), sekarang, d.relRute(trip.rute)) : null;
@@ -285,6 +381,8 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
       const ke = titikSepanjang(depan, 90);
       map.jumpTo(map.calculateCameraOptionsFromTo(new LngLat(dari[0], dari[1]), 4.2, new LngLat(ke[0], ke[1]), 0));
     }
+    if (jalan) jalankan(map, jalan, t, sekarang);
+    else berhentiJalan(map);
     if (modeRef.current !== "sinema") mulaiSinema = 0;
     else if (k) {
       const ekor = titikSepanjang(jejak(k, d.stasiunRute(k.rute), d.relRute(k.rute), 80), 40);
@@ -352,7 +450,8 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
 
     const model = modelPeta.get(map);
     const mini = miniRef.current;
-    if (mini && penuh && !sempit.matches && t - terakhirMini >= 500) {
+    if (mini && jalan) setel(mini, "display", "none");
+    else if (mini && penuh && !sempit.matches && t - terakhirMini >= 500) {
       terakhirMini = t;
       const tampil = zoom >= 12.5;
       setel(mini, "display", tampil ? "block" : "none");
@@ -396,7 +495,11 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
       }
     }
 
-    if (dekat && penuh) {
+    if (jalan && penuh) {
+      terlihat3d = aktif.filter((x) => jarakDari(jalan, x) < JANGKAU_LIHAT);
+      const nomor = new Set(terlihat3d.map((x) => x.no));
+      tripDekat = calon.filter((x) => nomor.has(x.no));
+    } else if (dekat && penuh) {
       const b = map.getBounds();
       const m = panjangRangkaian(skalaZoom(zoom).panjang) / 111_320;
       const nomor = new Set(
@@ -414,11 +517,7 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
         model.atur(badanKereta(terlihat3d, skala, d), skala);
         zoomModel = zoom;
       }
-      labelKereta(
-        map,
-        terlihat3d.map((x) => ({ k: x, ...map.project([x.lng, x.lat]) })),
-        30,
-      );
+      labelKereta(map, jalan ? [] : terlihat3d.map((x) => ({ k: x, ...map.project([x.lng, x.lat]) })), 30);
       return;
     }
     if (!Number.isNaN(zoomModel)) {

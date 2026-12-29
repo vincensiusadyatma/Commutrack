@@ -61,6 +61,11 @@ const lebarJalan = (tepi: 0 | 1, kali = 1) =>
       return [z, ["match", KELAS, "motorway", tol, ["trunk", "primary"], besar, ["secondary", "tertiary"], sedang, kecil]];
     }),
   ] as unknown as ExpressionSpecification;
+const LEBAR_METER = [18, 14, 9.5, 5.6];
+const jalanNyata = (zoom: number, tepi: 0 | 1) => {
+  const [tol, besar, sedang, kecil] = LEBAR_METER.map((m) => (m + 0.5 * tepi) / mpp(zoom, -7));
+  return ["match", KELAS, "motorway", tol, ["trunk", "primary"], besar, ["secondary", "tertiary"], sedang, kecil] as unknown as ExpressionSpecification;
+};
 const URUT_JALAN: ExpressionSpecification = ["match", KELAS, "motorway", 5, "trunk", 4, "primary", 3, "secondary", 2, "tertiary", 1, 0];
 
 const lebarAir: ExpressionSpecification = [
@@ -76,7 +81,8 @@ const lebarAir: ExpressionSpecification = [
 ];
 const NAMA: ExpressionSpecification = ["coalesce", ["get", "name:latin"], ["get", "name"]];
 
-export function gayaPeta(suasana: Suasana, koridor: [number, number][][]): StyleSpecification {
+export function gayaPeta(suasana: Suasana, koridor: [number, number][][], zoomJalan?: number): StyleSpecification {
+  const lebar = (tepi: 0 | 1) => (zoomJalan ? jalanNyata(zoomJalan, tepi) : lebarJalan(tepi));
   const w = Object.fromEntries(Object.entries(WARNA).map(([k, [siang, malam]]) => [k, gradasi(siang, malam, suasana)])) as Record<keyof typeof WARNA, string>;
   const petak = { source: "openmaptiles" } as const;
   const jalan = { ...petak, "source-layer": "transportation" } as const;
@@ -139,7 +145,12 @@ export function gayaPeta(suasana: Suasana, koridor: [number, number][][]): Style
         minzoom: 9,
         filter: ["all", ["!=", ["get", "brunnel"], "tunnel"], ["any", ["==", KELAS, "river"], [">=", ["zoom"], 13]]],
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": w.sungai, "line-width": lebarAir },
+        paint: {
+          "line-color": w.sungai,
+          "line-width": zoomJalan
+            ? (["match", KELAS, "river", 12 / mpp(zoomJalan, -7), "canal", 6 / mpp(zoomJalan, -7), 2.4 / mpp(zoomJalan, -7)] as ExpressionSpecification)
+            : lebarAir,
+        },
       },
       {
         id: "bandara",
@@ -185,7 +196,7 @@ export function gayaPeta(suasana: Suasana, koridor: [number, number][][]): Style
         minzoom: 11,
         filter: ["any", kelas(...BESAR), ["all", ["==", KELAS, "minor"], [">=", ["zoom"], 13]]] as unknown as FilterSpecification,
         layout: { "line-join": "round", "line-cap": "round", "line-sort-key": URUT_JALAN },
-        paint: { "line-color": ["match", KELAS, "motorway", w.tepiTol, ["trunk", "primary"], w.tepiBesar, w.tepi], "line-width": lebarJalan(1) },
+        paint: { "line-color": ["match", KELAS, "motorway", w.tepiTol, ["trunk", "primary"], w.tepiBesar, w.tepi], "line-width": lebar(1) },
       },
       {
         id: "jalan-kecil",
@@ -194,7 +205,7 @@ export function gayaPeta(suasana: Suasana, koridor: [number, number][][]): Style
         minzoom: 13,
         filter: ["any", ["==", KELAS, "minor"], ["all", ["==", KELAS, "service"], [">=", ["zoom"], 16]]],
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": w.jalan, "line-width": lebarJalan(0) },
+        paint: { "line-color": w.jalan, "line-width": lebar(0) },
       },
       {
         id: "jalan-besar",
@@ -202,7 +213,7 @@ export function gayaPeta(suasana: Suasana, koridor: [number, number][][]): Style
         ...jalan,
         filter: kelas(...BESAR),
         layout: { "line-join": "round", "line-cap": "round", "line-sort-key": URUT_JALAN },
-        paint: { "line-color": ["match", KELAS, "motorway", w.tol, ["trunk", "primary"], w.besar, w.sedang], "line-width": lebarJalan(0) },
+        paint: { "line-color": ["match", KELAS, "motorway", w.tol, ["trunk", "primary"], w.besar, w.sedang], "line-width": lebar(0) },
       },
       {
         id: "rel-dasar",
@@ -284,7 +295,28 @@ export const geserBayangan = ([x, y]: [number, number]) =>
     "interpolate",
     ["exponential", 2],
     ["zoom"],
-    ...[14, 21].flatMap((z) => [z, ["literal", [x / mpp(z, -7), y / mpp(z, -7)]]]),
+    ...[14, 25].flatMap((z) => [z, ["literal", [x / mpp(z, -7), y / mpp(z, -7)]]]),
   ] as unknown as ExpressionSpecification;
 
+export const LAPIS_DIAM = [
+  "bandara",
+  "landasan",
+  "bangunan",
+  "bayang-gedung",
+  "cahaya-jalan",
+  "rel-dasar",
+  "nama-air",
+  "nama-jalan",
+  "nama-tempat",
+  "jangkauan-isi",
+  "jangkauan-garis",
+  "jangkauan-label",
+  "rute-tepi",
+  "rute-garis",
+  "pilihan-lewat",
+  "pilihan-depan-tepi",
+  "pilihan-depan",
+  "stasiun-titik",
+  "stasiun-nama",
+];
 export const LAPIS_DASAR = { jalan: ["jalan-kecil", "jalan-besar"], rel: ["rel-dasar"] };

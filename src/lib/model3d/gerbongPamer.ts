@@ -6,7 +6,7 @@ import { panggangAO, susun } from "./rakit";
 import { daunDalam, ruangGerbong } from "./ruang";
 import { bahanSisi, bahanStiker, type Olah } from "./stiker";
 
-export function rakitPamer(g: KunciGaya, kabin: boolean, panto: boolean, bahan: BahanGerbong, dekat: boolean) {
+export function rakitPamer(g: KunciGaya, kabin: boolean, panto: boolean, bahan: BahanGerbong, dekat: boolean, masinis = kabin && dekat) {
   const p = PROFIL[g];
   const badanLuar = susunBadan(p, kabin, panto && Boolean(p.panto), bahan, true, dekat);
   const isi = susun([
@@ -15,7 +15,7 @@ export function rakitPamer(g: KunciGaya, kabin: boolean, panto: boolean, bahan: 
       ...geser(daunDalam(p, -1, dekat).bagian(bahan), -1),
       ...geser(daunDalam(p, 1, dekat).bagian(bahan), 1),
     ],
-    kabin && dekat ? geser(kabinMasinis(p).bagian(bahan), 0) : [],
+    masinis ? geser(kabinMasinis(p, dekat ? 1 : 0.6).bagian(bahan), 0) : [],
   ]);
   panggangAO(isi, [], 0.1);
   return { ...badanLuar, isi };

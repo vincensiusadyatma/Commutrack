@@ -6,17 +6,18 @@ import { jejak, type Aktif } from "@/lib/posisi";
 import { mpp } from "./konstanta";
 import { GPU_LEMAH } from "./mutu";
 
-const pose = (kereta: Aktif[], skala: Skala, d: Data, panjang: number, jumlah?: number) =>
+export const poseKereta = (kereta: Aktif[], skala: Skala, d: Data, panjang: number, jumlah?: number) =>
   kereta.map((k) => ({
     k,
     gerbong: gerbong3d(
-      [{ gaya: d.gayaRute(k.rute), pintu: k.pintu, laju: k.kmj, jejak: jejak(k, d.stasiunRute(k.rute), d.relRute(k.rute), panjang) }],
+      [{ gaya: d.gayaRute(k.rute), pintu: k.pintu, laju: k.kmj, no: k.no, jejak: jejak(k, d.stasiunRute(k.rute), d.relRute(k.rute), panjang) }],
       skala,
       jumlah,
     ),
   }));
 
-export const badanKereta = (kereta: Aktif[], skala: Skala, d: Data) => pose(kereta, skala, d, panjangRangkaian(skala.panjang) + 300).flatMap((x) => x.gerbong);
+export const badanKereta = (kereta: Aktif[], skala: Skala, d: Data) =>
+  poseKereta(kereta, skala, d, panjangRangkaian(skala.panjang) + 300).flatMap((x) => x.gerbong);
 
 const ZOOM_ASLI = 15.5;
 const gerbongJauh = (zoom: number) => (zoom < 12 ? 2 : zoom < 13.5 ? 3 : 4);
@@ -107,7 +108,7 @@ export function kanvasKereta(map: MaplibreMap, d: Data) {
     const b = map.getBounds();
     const tepi = panjang / 111_320;
     const dekat = kereta.filter((k) => k.lng > b.getWest() - tepi && k.lng < b.getEast() + tepi && k.lat > b.getSouth() - tepi && k.lat < b.getNorth() + tepi);
-    rangkaian = pose(dekat, { panjang: skala, lebar: 1 }, d, panjang + 60, jauh ? gerbongJauh(zoom) : undefined).map(({ k, gerbong }) => {
+    rangkaian = poseKereta(dekat, { panjang: skala, lebar: 1 }, d, panjang + 60, jauh ? gerbongJauh(zoom) : undefined).map(({ k, gerbong }) => {
       const sudut = new Float64Array(gerbong.length * 8);
       gerbong.forEach((x, i) => {
         const perMeter = 1 / (KELILING * Math.cos((x.lat * Math.PI) / 180));

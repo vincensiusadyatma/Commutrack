@@ -59,6 +59,8 @@ Tiap stasiun punya papan nama, papan LED, kios, bangku, mesin tiket, penumpang y
 
 Langitnya ikut jam. Bayangan memanjang menjelang magrib, lalu lampu peron dan jendela stasiun menyala. Kalau ramalannya mendung, langit di peta ikut kelabu.
 
+Tekan Jalan untuk berdiri di peronnya sendiri, di antara penumpang yang mengobrol, melihat ponsel, atau duduk menunggu. Tunggu keretanya datang atau lewati waktu menunggunya, lalu masuk lewat pintu yang terbuka. Di dalam kamu bisa duduk di kursi kosong, berjalan sampai ke gerbong sebelah, melihat kota lewat jendela, dan turun di stasiun mana pun.
+
 ## Duduk di kursi masinis
 
 Pilih satu kereta, tekan Kabin, dan pemandanganmu berganti menjadi rel di depan kereta itu.
@@ -105,6 +107,7 @@ Alamatnya sama, tetapi tata letaknya disusun ulang untuk satu tangan.
 | Zoom | Roda tetikus atau tombol + dan − | Cubit |
 | Peta kecil jaringan | Ada | Disembunyikan supaya peta tetap lega |
 | Peta 3D, kabin, dan penampil model | Ada | Ada |
+| Jalan kaki | WASD untuk jalan, Shift untuk lari, seret untuk melihat sekitar, E untuk naik dan turun, F untuk duduk, V untuk ganti sudut pandang | Geser di kiri untuk jalan, di kanan untuk melihat sekitar; naik, turun, dan duduk lewat tombol di kanan bawah |
 
 Supaya terasa seperti aplikasi biasa, pasang ke layar utama:
 
@@ -135,7 +138,7 @@ Kodenya ada di `src/lib/posisi.ts`.
 
 Petaknya dari OpenFreeMap, tetapi gaya petanya ditulis sendiri di `src/lib/peta/gaya.ts`. Isinya 17 lapisan, sedangkan gaya Bright milik OpenFreeMap 119, dan setiap lapisan digambar ulang tiap kali peta digeser. Kereta 2D punya kanvas sendiri supaya kereta yang bergerak tidak ikut menggambar ulang petanya.
 
-Repo ini tidak memuat berkas 3D. Badan kereta disusun dari ukuran di `src/lib/model3d/profil.ts`, sedangkan muka dan livery dilukis ke kanvas lalu ditempel.
+Repo ini tidak memuat berkas 3D. Badan kereta disusun dari ukuran di `src/lib/model3d/profil.ts`, sedangkan muka dan livery dilukis ke kanvas lalu ditempel. Orangnya pun begitu: delapan bentuk tubuh dengan kerangka 17 tulang, sedangkan wajah, warna baju, dan geraknya diacak.
 
 three.js baru diunduh saat tombol 3D atau Model ditekan. Layar rancangan yang tampil selama menunggu memasang bagian keretanya sesuai kemajuan yang sebenarnya. Kalau geraknya tersendat, mutunya diturunkan bertahap, dan perangkat itu memulai dari mutu rendah selama dua minggu berikutnya.
 
@@ -192,8 +195,8 @@ GitHub Actions menjalankan lint dan ketiga pemeriksaan itu setiap push dan setia
 | `src/components/` | `Gerbang` (pilih wilayah), `App` (panel), `Peta` (MapLibre), detail kereta, stasiun, dan CCTV |
 | `src/components/panel/` | Isi panel samping: daftar kereta, rute, stasiun, cari perjalanan |
 | `src/components/kontrol/` | Lapisan peta dan kontrol di atasnya, termasuk layar rancangan kereta |
-| `src/lib/peta/` | Gaya peta, loop animasi, kereta 2D, GeoJSON, pencari perlintasan dan pohon |
-| `src/lib/model3d/` | Kereta, stasiun, properti, dan cahaya dalam three.js. `pamer.ts` adalah penampil modelnya, dengan isi gerbong di `ruang.ts` dan `kabin.ts`, bahan di `bahanPamer.ts`, dan pascaproses di `pasca.ts` |
+| `src/lib/peta/` | Gaya peta, loop animasi, kereta 2D, GeoJSON, pencari perlintasan dan pohon, serta mode jalan di `jalan.ts` dan `mataOrang.ts` |
+| `src/lib/model3d/` | Kereta, stasiun, properti, dan cahaya dalam three.js. `pamer.ts` adalah penampil modelnya, dengan isi gerbong di `ruang.ts` dan `kabin.ts`, bahan di `bahanPamer.ts`, dan pascaproses di `pasca.ts`. Orang disusun di `tubuh.ts`, `pose.ts`, dan `orang.ts`, lalu disebar oleh `penumpang.ts` dan `keramaian.ts` |
 | `src/lib/posisi.ts` | Posisi kereta dan keberangkatan dari jadwal |
 | `src/lib/perjalanan.ts` | Pencarian rute dengan ganti kereta dan pindah moda |
 | `src/lib/tarif.ts` | Tabel tarif MRT dan perkiraan tarif KRL dan LRT |
@@ -209,6 +212,7 @@ GitHub Actions menjalankan lint dan ketiga pemeriksaan itu setiap push dan setia
 - Nomor KRL Jogja dan KA Bandara YIA adalah urutan jam berangkat, bukan nomor resmi.
 - Semua KRL digambar delapan kereta, padahal rangkaian aslinya empat sampai dua belas.
 - Jalur MRT bawah tanah digambar di permukaan pada mode 3D.
+- Di mode jalan, gedung di luar stasiun belum bisa menahan langkah, jadi masih tembus.
 - Tarif KRL Jabodetabek dan LRT Jabodebek dihitung dari jarak, jadi bisa meleset dari tarif resmi.
 
 ## Sumber data
