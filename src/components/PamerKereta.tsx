@@ -41,6 +41,8 @@ export default function PamerKereta({ awal, daftar, onTutup }: { awal: KunciGaya
   const [tipe, setTipe] = useState(awal);
   const [maju, setMaju] = useState(0);
   const siap = maju === 1;
+  const memuat = !siap && !gagal;
+  const kendali = memuat ? "invisible opacity-0" : "transition-opacity duration-500 motion-reduce:transition-none";
   const [sudut, setSudut] = useState<SudutKamera | null>("luar");
   const [pintu, setPintu] = useState(false);
   const [malam, setMalam] = useState(false);
@@ -98,10 +100,12 @@ export default function PamerKereta({ awal, daftar, onTutup }: { awal: KunciGaya
     >
       <div ref={wadah} className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing" />
       <LayarBangun
-        tampil={!siap && !gagal}
+        tampil={memuat}
         maju={maju}
         judul="Menyiapkan model 3D"
-        className="gap-5 pb-44 pt-24 [--u:min(1px,0.14dvh)] md:gap-8 md:[--u:min(1.5px,0.16dvh)]"
+        onBatal={() => dialog.current?.close()}
+        teksBatal="Batal"
+        className="gap-5 [--u:min(1px,0.14dvh)] md:gap-8 md:[--u:min(1.5px,0.16dvh)]"
       />
       {gagal && (
         <p
@@ -112,7 +116,9 @@ export default function PamerKereta({ awal, daftar, onTutup }: { awal: KunciGaya
         </p>
       )}
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:p-5">
+      <div
+        className={`pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:p-5 ${kendali}`}
+      >
         <div className="pointer-events-auto max-w-[21rem] rounded-2xl bg-latar px-4 py-3 shadow-lg">
           <h2 className="text-judul font-semibold leading-tight">{nama}</h2>
           <p className="mt-1 text-isi leading-snug text-teks-redup">
@@ -132,7 +138,9 @@ export default function PamerKereta({ awal, daftar, onTutup }: { awal: KunciGaya
         </button>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2.5 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:gap-3 md:p-5">
+      <div
+        className={`pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2.5 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:gap-3 md:p-5 ${kendali}`}
+      >
         {foto && info && (
           <div className="pointer-events-auto w-44 overflow-hidden rounded-2xl shadow-lg md:w-72">
             <Foto info={info} alt={tx("Foto asli {0}", { 0: nama })} judul={tx("Foto asli")} />

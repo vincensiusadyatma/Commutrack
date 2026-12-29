@@ -152,6 +152,7 @@ export const EN: Record<string, string> = {
   "Membangun stasiun…": "Building the stations…",
   "Mengecat dan memasang lampu…": "Painting and fitting the lights…",
   "Unduhan gagal, mencoba lagi…": "Download failed, trying again…",
+  Batal: "Cancel",
   "Batal, tetap 2D": "Cancel, stay in 2D",
   "Model 3D {0}": "3D model of {0}",
   "Tutup model 3D": "Close 3D model",

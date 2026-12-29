@@ -53,10 +53,11 @@ type Props = {
   judul: string;
   peron?: boolean;
   onBatal?: () => void;
+  teksBatal?: string;
   className: string;
 };
 
-export default function LayarBangun({ tampil, maju, judul, peron = false, onBatal, className }: Props) {
+export default function LayarBangun({ tampil, maju, judul, peron = false, onBatal, teksBatal = "Batal, tetap 2D", className }: Props) {
   const idPudar = useId();
   const gagal = maju < 0;
   const langkah = gagal
@@ -241,7 +242,7 @@ export default function LayarBangun({ tampil, maju, judul, peron = false, onBata
             onClick={onBatal}
             className="mt-4 min-h-11 rounded-full px-5 text-[14px] font-medium text-papan-redup ring-1 ring-papan-garis transition-colors hover:bg-papan-garis hover:text-white focus-visible:outline-2 focus-visible:outline-papan-lampu"
           >
-            {tx("Batal, tetap 2D")}
+            {tx(teksBatal)}
           </button>
         )}
       </div>
