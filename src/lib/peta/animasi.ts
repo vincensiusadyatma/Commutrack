@@ -5,7 +5,7 @@ import { ruteDipilih, geoWilayah } from "./geo";
 import { DIAM, type Dunia, kameraJalan, majukan, type Pejalan, pemainDari, type StatusJalan } from "./jalan";
 import { mataOrang } from "./mataOrang";
 import { badanKereta, kanvasKereta, poseKereta, type KanvasKereta } from "./kereta2d";
-import { penjagaMutu } from "./mutu";
+import { penjagaJalan, penjagaMutu } from "./mutu";
 import { cariPerlintasan, cariPohon } from "./pindai";
 import type { Pilihan } from "@/components/Peta";
 import { LngLat, type GeoJSONSource, type Map as MaplibreMap } from "maplibre-gl";
@@ -54,7 +54,8 @@ const SKALA_ASLI = { panjang: 1, lebar: 1 };
 const JANGKAU_KERETA = 260;
 const JANGKAU_LIHAT = 1800;
 const JEDA_CEK_TIPE = 1500;
-const TUNGGU_PETAK = [300, 4000];
+const TUNGGU_PETAK = [150, 6000];
+const ARAH_PETAK = 4;
 const DETIK_ADEGAN = 10;
 const ADEGAN = [
   { arah: -60, putar: 6, pitch: 64, zoom: 17.2, dekati: 0.04 },
@@ -139,6 +140,8 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
   let masukJalan = false;
   let cekTipe = 0;
   let tungguSejak = 0;
+  let putaran = 0;
+  let putarSejak = 0;
   const tenang = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const sempit = window.matchMedia("(max-width: 767px)");
   let versi = -1;
@@ -153,7 +156,7 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
   const jagaPeta = penjagaMutu((x) => (ringan = x));
   let mutuPeta: { rasio: number; ringan: boolean; jaga: ReturnType<typeof penjagaMutu> } | null = null;
   const jagaMutu = (map: MaplibreMap, t: number, aktif: boolean, jalan: boolean) => {
-    if (jalan) mutuPeta ??= { rasio: map.getPixelRatio(), ringan, jaga: penjagaMutu((x) => (ringan = x)) };
+    if (jalan) mutuPeta ??= { rasio: map.getPixelRatio(), ringan, jaga: penjagaJalan(map, (x) => (ringan = x)) };
     else if (mutuPeta) {
       if (map.getPixelRatio() !== mutuPeta.rasio) map.setPixelRatio(mutuPeta.rasio);
       ringan = mutuPeta.ringan;
@@ -268,7 +271,7 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
         laluPalang = catat();
         kerjaPalang = cariPerlintasan(map, geo.REL_DATAR, geo.PERON, LAPIS_DASAR, palang, () => m.aturPalang(palang));
       }
-      if (!kerjaPohon && !ringan && zoom >= ZOOM_POHON && perlu(laluPohon)) {
+      if (!kerjaPohon && (!ringan || modeRef.current === "jalan") && zoom >= ZOOM_POHON && perlu(laluPohon)) {
         laluPohon = catat();
         kerjaPohon = cariPohon(map, geo.SEMUA_REL, geo.PERON, pohon, () => m.aturPohon([...pohon.values()]));
       }
@@ -293,9 +296,20 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
     const gaya = d.RUTE.filter((x) => d.stasiunRute(x.id).some((s) => jarakDari(j, s) < 700)).map((x) => d.gayaRute(x.id));
     const maju = modelPeta.get(map)!.siapkanNyata([...new Set(gaya)]);
     if (masukJalan) return 1;
-    if (maju < 1 || !duniaRef.current) tungguSejak = t;
-    const [cepat, lama] = TUNGGU_PETAK;
-    masukJalan = t - tungguSejak > (map.areTilesLoaded() ? cepat : lama);
+    const [jeda, lama] = TUNGGU_PETAK;
+    const w = duniaRef.current;
+    if (maju < 1 || !w) {
+      tungguSejak = putarSejak = t;
+      putaran = 0;
+    } else if (map.areTilesLoaded() && t - putarSejak > jeda) {
+      if (putaran === ARAH_PETAK) masukJalan = true;
+      else {
+        const mata = kameraJalan(j, 0, w, tenang);
+        mataRef.current?.arahkan({ ...mata, arah: mata.arah + (++putaran * 2 * Math.PI) / ARAH_PETAK });
+        putarSejak = t;
+      }
+    }
+    masukJalan ||= t - tungguSejak > lama;
     return masukJalan ? 1 : 0.9 + 0.09 * maju;
   };
   const jalankan = (map: MaplibreMap, j: Pejalan, t: number, sekarang: number) => {
@@ -335,7 +349,12 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
   const loop = (t: number) => {
     id = requestAnimationFrame(loop);
     const map = ref.current?.getMap();
-    if (!map || berhentiRef.current || (tersembunyiRef.current && sempit.matches)) return;
+    if (!map) return;
+    const berhenti = berhentiRef.current || (tersembunyiRef.current && sempit.matches);
+    if (berhenti) {
+      map.repaint = false;
+      return;
+    }
     if (!kanvas) {
       peta = map;
       kanvas = kanvasKereta(map, d);
@@ -369,6 +388,7 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
     if (tripPilih?.no !== pilih?.no) tripPilih = pilih ? d.TRIPS.find((x) => x.no === pilih.no) : undefined;
     const trip = tripPilih;
     const k = trip ? posisi(trip, d.stasiunRute(trip.rute), sekarang, d.relRute(trip.rute)) : null;
+    map.repaint = modeRef.current !== null || Boolean(ikut.current && k && !k.berhenti);
     const kompas = kompasRef.current;
     if (kompas) {
       const arah = map.getBearing();
@@ -533,6 +553,7 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
   return () => {
     cancelAnimationFrame(id);
     peta?.off("render", gambar2d);
+    if (mutuPeta) peta?.setPixelRatio(mutuPeta.rasio);
     kanvas?.buang();
   };
 }

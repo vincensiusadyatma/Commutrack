@@ -129,6 +129,29 @@ test("masuk kereta dengan berjalan lewat pintu yang terbuka", () => {
   assert.equal(j.gerbong?.urut, 1);
 });
 
+test("tidak jatuh ke celah peron saat naik, turun, atau berdiri di ambang pintu", () => {
+  const { j, w, denah } = diDepanPintu(1.2);
+  let rendah = Infinity;
+  const catat = () => {
+    rendah = Math.min(rendah, j.z);
+    return false;
+  };
+  j.maju = 1;
+  jalankan(j, w, 3, () => catat() || Math.abs(keLokal(w.kereta[0].gerbong[1], j)[1]) < denah.hw + 0.25);
+  j.maju = 0;
+  jalankan(j, w, 1, catat);
+  assert.equal(j.naik, null);
+  j.maju = 1;
+  jalankan(j, w, 3, () => catat() || Boolean(j.naik));
+  assert.ok(j.naik);
+  j.maju = 0;
+  jalankan(j, w, 1, catat);
+  mulaiTurun(j, w);
+  jalankan(j, w, 4, catat);
+  assert.equal(j.naik, null);
+  assert.ok(rendah > 0.85, `${rendah}`);
+});
+
 test("pintu tertutup dan dinding kereta menahan pejalan", () => {
   const { j, w, denah } = diDepanPintu(1.2);
   const tutup = dunia(w.kereta.map(({ k, gerbong }) => ({ k: { ...k, pintu: 0 }, gerbong })));
@@ -209,6 +232,8 @@ test("ikut kereta ke stasiun berikutnya, lalu turun ke peron", () => {
   assert.ok(j.naik);
 
   const tiba = dunia(keretaPada(saatHenti(2)));
+  majukan(j, 1 / 60, tiba);
+  assert.ok(Math.hypot(...keLokal(peronDi(2), j)) < 200, "posisi di peta ikut kereta");
   assert.equal(majukan(j, 1 / 60, tiba).pintu?.no, trip.no);
   mulaiTurun(j, tiba);
   jalankan(j, tiba, 8, () => !j.naik);

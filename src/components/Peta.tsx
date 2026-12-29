@@ -40,7 +40,7 @@ const RASIO_PIKSEL = typeof window === "undefined" ? 1 : Math.min(window.deviceP
 const RADIUS_JALAN = 500;
 const MIRING = { pitch: 55, bearing: -20, duration: 1000 };
 const SENTUH_STASIUN_PX = 16;
-const JANGKAU_LAHAN = 900;
+const JANGKAU_LAHAN = [900, 3000];
 
 export type Pilihan = { no: string; rute: string; tujuan: string };
 
@@ -475,7 +475,8 @@ export default memo(function Peta({
                 lama.length === baru.length && lama.every((s, i) => s === baru[i]) ? lama : baru;
             if (modeRef.current === "jalan") {
               const pusat = e.target.getCenter();
-              setPeronDekat(tetap(PERON.filter((p) => pusat.distanceTo(new LngLat(p.lng, p.lat)) < JANGKAU_LAHAN)));
+              const [perlu, muat] = JANGKAU_LAHAN.map((r) => PERON.filter((p) => pusat.distanceTo(new LngLat(p.lng, p.lat)) < r));
+              setPeronDekat((lama) => (perlu.every((p) => lama.includes(p)) ? lama : muat));
               return;
             }
             setTerlihat(tetap(stasiunDiLayar(e.target)));

@@ -29,29 +29,36 @@ export const MEMORI_HEMAT = GPU_LEMAH || (typeof window !== "undefined" && windo
 const BINGKAI = 60;
 const LAMBAT_MS = 21;
 
-export function penjagaMutu(aturRingan: (ringan: boolean) => void) {
+const pencatat = (batas: number) => {
   let lalu = 0;
   let n = 0;
   let lambat = 0;
   let total = 0;
-  let tingkat = 0;
-  let awal = { rata: 0, rasio: 1 };
-  return (map: MaplibreMap, t: number, aktif: boolean) => {
+  return (t: number, aktif: boolean) => {
     const dt = t - lalu;
     lalu = t;
-    if (tingkat > 2) return;
     if (!aktif || dt > 250) {
       n = lambat = total = 0;
-      return;
+      return 0;
     }
     n++;
     total += dt;
     if (dt > LAMBAT_MS) lambat++;
-    if (n < BINGKAI) return;
-    const rata = total / n;
-    const berat = lambat > n / 2;
+    if (n < BINGKAI) return 0;
+    const rata = lambat > n * batas ? total / n : 0;
     n = lambat = total = 0;
-    if (!berat) return;
+    return rata;
+  };
+};
+
+export function penjagaMutu(aturRingan: (ringan: boolean) => void) {
+  const catat = pencatat(0.5);
+  let tingkat = 0;
+  let awal = { rata: 0, rasio: 1 };
+  return (map: MaplibreMap, t: number, aktif: boolean) => {
+    if (tingkat > 2) return;
+    const rata = catat(t, aktif);
+    if (!rata) return;
     tingkat++;
     if (tingkat === 1) {
       awal = { rata, rasio: map.getPixelRatio() };
@@ -61,5 +68,17 @@ export function penjagaMutu(aturRingan: (ringan: boolean) => void) {
       map.setPixelRatio(awal.rasio);
       aturRingan(false);
     } else catatLambat();
+  };
+}
+
+const RASIO_JALAN = [1, 0.8];
+export function penjagaJalan(peta: MaplibreMap, aturRingan: (ringan: boolean) => void) {
+  const catat = pencatat(0.2);
+  if (GPU_LEMAH && peta.getPixelRatio() > 1) peta.setPixelRatio(1);
+  return (map: MaplibreMap, t: number, aktif: boolean) => {
+    if (!catat(t, aktif)) return;
+    const rasio = RASIO_JALAN.find((x) => x < map.getPixelRatio());
+    if (rasio) map.setPixelRatio(rasio);
+    else aturRingan(true);
   };
 }

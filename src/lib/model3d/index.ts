@@ -1,4 +1,4 @@
-import { XE, BAHAN, type Cetak, aturRinci, instans, instansBersama, selesai } from "./rakit";
+import { XE, BAHAN, type Cetak, aturRinci, instans, instansBersama, segarkan, selesai } from "./rakit";
 import { PROFIL } from "./profil";
 import { BAHAN_BAYANG, gerbong, kunciGerbong } from "./kereta";
 import {
@@ -69,8 +69,8 @@ const JANGKAU_PERON = 1500;
 const PAPAN_JANGKAU = 1200;
 const JANGKAU_WARGA = 520;
 const JANGKAU_REL = 1500;
-const JANGKAU_NYATA = 14;
-const NYATA_MAKS = 3;
+const JANGKAU_NYATA = 36;
+const NYATA_MAKS = 5;
 const JARI_BAYANG_JALAN = 26;
 const LAJU_TANPA_BAYANG = [12, 35];
 const LAJU_TERLIHAT = 4;
@@ -382,7 +382,7 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
     garduPalang.forEach((im) => selesai(im, nPalangDekat));
 
     const nPohon = [0, 0];
-    if (zoom >= ZOOM_POHON && !hemat) {
+    if (zoom >= ZOOM_POHON && (!hemat || pemain)) {
       const r = jangkauPohon(zoom) * s;
       const dekat = pohonData.filter((t) => Math.abs(t.mx - px) <= r && Math.abs(t.my - py) <= r);
       const sisakan = (POHON_MAKS / dekat.length) * 2 * Math.PI;
@@ -579,7 +579,7 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
         im.userData.bingkai = bingkai;
         aturRinci(im, set.bagian[j].batas, tingkat);
       });
-      set.buka.needsUpdate = true;
+      segarkan(set.buka, daftar.length);
     }
     for (const { ims } of instansGerbong.values()) if (ims[0].userData.bingkai !== bingkai) for (const im of ims) im.visible = false;
     selesai(bayanganIm, nBay);

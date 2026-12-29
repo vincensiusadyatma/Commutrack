@@ -59,7 +59,7 @@ export const SOSOK_PEMAIN: Sosok = { model: 0, wanita: false, tinggi: 0.945, baj
 export const sosokPetugas = (benih: number): Sosok => ({ ...sosokAcak(benih), model: PETUGAS, wanita: false, baju: 0xe8ecef, bawah: 0x1d2430 });
 
 const KOLOM = KOLOM_RANGKA + 2;
-const MUATAN = 112;
+const MUATAN = 192;
 const ACUAN_KAIN = 0.318;
 const RANGKA = `
 attribute vec4 sendi;
@@ -156,9 +156,9 @@ totalEmissiveRadiance += directLight.color * vTerang.x * (0.02 * polos * pow(sat
   return m;
 }
 
-const PIKSEL = [230, 70, 8];
+const PIKSEL = [230, 70, 5];
 type Badan = THREE.Mesh<THREE.InstancedBufferGeometry>;
-type Antrean = { m: Float64Array; kunci: number; sosok: Sosok; raga: Raga; terang: [number, number, number] };
+type Antrean = { m: Float64Array; jauh: number; kunci: number; sosok: Sosok; raga: Raga; terang: [number, number, number] };
 
 export function buatOrang(scene: THREE.Scene, { badan: bentuk, klip, rupa, topeng }: AsetOrang) {
   const tingkatan = bentuk[0].tingkat.length;
@@ -172,6 +172,7 @@ export function buatOrang(scene: THREE.Scene, { badan: bentuk, klip, rupa, topen
   const bola = new THREE.Sphere(new THREE.Vector3(), 1.1);
   const antrean: Antrean[] = [];
   let n = 0;
+  let jauh = 0;
 
   const pasang = (geo: THREE.InstancedBufferGeometry, bayang: boolean): Badan => {
     const mesh: Badan = new THREE.Mesh(geo, bahan);
@@ -202,19 +203,25 @@ export function buatOrang(scene: THREE.Scene, { badan: bentuk, klip, rupa, topen
     tingkat(m: THREE.Matrix4, mata: THREE.Vector3, pandang: THREE.Frustum, fokus: number) {
       const e = m.elements;
       bola.center.set(e[12], e[13], e[14] + 0.9);
-      if (n >= MUATAN || !pandang.intersectsSphere(bola)) return -1;
-      const piksel = (1.7 * fokus) / Math.max(0.1, bola.center.distanceTo(mata));
+      if (!pandang.intersectsSphere(bola)) return -1;
+      jauh = bola.center.distanceTo(mata);
+      const piksel = (1.7 * fokus) / Math.max(0.1, jauh);
       return PIKSEL.findIndex((p) => piksel >= p);
     },
     tambah(m: THREE.Matrix4, sosok: Sosok, raga: Raga, tingkat: number, sinar: number, langit: number, lampu: number) {
-      const x = (antrean[n] ??= { m: new Float64Array(16), kunci: 0, sosok, raga, terang: [0, 0, 0] });
+      const x = (antrean[n] ??= { m: new Float64Array(16), jauh, kunci: 0, sosok, raga, terang: [0, 0, 0] });
       n++;
       x.m.set(m.elements);
-      Object.assign(x, { kunci: sosok.model * tingkatan + tingkat, sosok, raga });
+      Object.assign(x, { jauh, kunci: sosok.model * tingkatan + tingkat, sosok, raga });
       [x.terang[0], x.terang[1], x.terang[2]] = [sinar, langit, lampu];
     },
     selesai() {
-      const urut = antrean.slice(0, n).sort((a, b) => a.kunci - b.kunci);
+      const urut = antrean.slice(0, n);
+      if (n > MUATAN) {
+        n = MUATAN;
+        urut.sort((a, b) => a.jauh - b.jauh).splice(n);
+      }
+      urut.sort((a, b) => a.kunci - b.kunci);
       urut.forEach(({ m, raga, sosok, terang }, i) => {
         const o = i * KOLOM * 4;
         rangkai(raga, bentuk[sosok.model].ikat, klip, m, data, o);

@@ -408,12 +408,23 @@ export const instansBersama = (c: { geo: THREE.BufferGeometry; mat: THREE.Materi
   for (const im of ims) im.instanceMatrix = ims[0].instanceMatrix;
   return ims;
 };
+const terkirim = new WeakMap<THREE.InstancedBufferAttribute, Float32Array>();
+export const segarkan = (a: THREE.InstancedBufferAttribute, n: number) => {
+  const isi = a.array as Float32Array;
+  const panjang = n * a.itemSize;
+  let lalu = terkirim.get(a);
+  if (!lalu) terkirim.set(a, (lalu = new Float32Array(isi.length).fill(NaN)));
+  let i = 0;
+  while (i < panjang && isi[i] === lalu[i]) i++;
+  if (i === panjang) return;
+  lalu.set(isi.subarray(i, panjang), i);
+  a.addUpdateRange(0, panjang);
+  a.needsUpdate = true;
+};
 export const selesai = (im: THREE.InstancedMesh, n: number) => {
   im.count = n;
   im.visible = n > 0;
-  im.instanceMatrix.clearUpdateRanges();
-  im.instanceMatrix.addUpdateRange(0, n * 16);
-  im.instanceMatrix.needsUpdate = true;
+  segarkan(im.instanceMatrix, n);
   if (im.instanceColor) im.instanceColor.needsUpdate = true;
 };
 export const aturRinci = (im: THREE.InstancedMesh, batas: number[], tingkat: number) => im.geometry.setDrawRange(0, batas[Math.min(tingkat, batas.length - 1)]);

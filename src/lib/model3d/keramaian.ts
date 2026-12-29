@@ -37,7 +37,7 @@ type Keadaan = {
 
 const UJUNG = 79;
 const JANGKAU = 170;
-const TERLALU_DEKAT = 0.6;
+const TERLALU_DEKAT = 0.34;
 const LIHAT_KERETA = 45;
 const LIHAT_ORANG = 3.6;
 const jepit = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
@@ -45,6 +45,11 @@ const beda = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - 
 const halus = (x: number) => {
   const t = jepit(x, 0, 1);
   return t * t * (3 - 2 * t);
+};
+const KOLOM = { tiap: 12, ujung: 57, y: 3.97, jauh: 2.8, sisi: 3.45 };
+const jalurBebas = (x: number, y: number) => {
+  const keKolom = Math.abs((((x % KOLOM.tiap) + KOLOM.tiap) % KOLOM.tiap) - KOLOM.tiap / 2);
+  return Math.abs(x) < KOLOM.ujung && keKolom < KOLOM.jauh && Math.abs(Math.abs(y) - KOLOM.y) < 0.4 ? Math.sign(y) * KOLOM.sisi : y;
 };
 const FASE_AWAL = 0.25;
 const KURSI_ACUAN = 0.44;
@@ -95,7 +100,7 @@ export function buatKeramaian(scene: THREE.Scene, aset: AsetOrang) {
     const [depan, samping] = [(px - o.x) * c + (py - o.y) * s, (py - o.y) * c - (px - o.x) * s];
     const dihalangi = depan > -0.2 && depan < 1.1 && Math.abs(samping) < 0.55;
     l.jeda = Math.max(0, l.jeda - dt);
-    const sisa = beda(Math.atan2(jepit((l.y - o.y) * 0.7, -0.7, 0.7), l.arah), o.hadap);
+    const sisa = beda(Math.atan2(jepit(jalurBebas(o.x, l.y) - o.y, -0.7, 0.7), l.arah), o.hadap);
     const tuju = dihalangi || l.jeda ? 0 : l.laju * (Math.abs(sisa) > 0.7 ? 0.55 : 1);
     r.laju += (tuju - r.laju) * Math.min(1, dt * 3.2);
     if (r.laju < 0.03) r.laju = 0;
@@ -105,10 +110,8 @@ export function buatKeramaian(scene: THREE.Scene, aset: AsetOrang) {
     ayunLangkah(r, r.laju, o.sosok.tinggi, dt);
     const batas = l.bolak ?? UJUNG;
     if (o.x * l.arah <= batas) return;
-    if (l.bolak) {
-      l.arah = -l.arah as 1 | -1;
-      l.jeda = 1.5 + 4 * Math.random();
-    } else o.x = -batas * l.arah;
+    l.arah = -l.arah as 1 | -1;
+    l.jeda = 1.5 + 4 * Math.random();
   };
   const perhatian = (o: Penumpang, adaKereta: boolean, adaPejalan: boolean): Sorotan => {
     const jauhPejalan = adaPejalan ? Math.hypot(pejalan.x - o.x, pejalan.y - o.y) : Infinity;
