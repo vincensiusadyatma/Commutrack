@@ -97,11 +97,13 @@ export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-isi font-medium text-teks">{t.tujuan}</span>
                       <span className="block truncate text-kecil text-teks-redup">
-                        {k
-                          ? k.berhenti
-                            ? tx("Berhenti di {0}, berangkat {1}", { 0: k.berikutnya, 1: k.tiba })
-                            : tx("Menuju {0}, tiba {1}", { 0: k.berikutnya, 1: k.tiba })
-                          : tx("{0} dari {1}", { 0: t.no, 1: urutan(t, s)[0].nama })}
+                        {k?.akhir
+                          ? tx("Sudah tiba di {0} {1}", { 0: k.berikutnya, 1: k.tiba })
+                          : k
+                            ? k.berhenti
+                              ? tx("Berhenti di {0}, berangkat {1}", { 0: k.berikutnya, 1: k.tiba })
+                              : tx("Menuju {0}, tiba {1}", { 0: k.berikutnya, 1: k.tiba })
+                            : tx("{0} dari {1}", { 0: t.no, 1: urutan(t, s)[0].nama })}
                       </span>
                       {k && (
                         <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-garis" aria-hidden="true">

@@ -23,7 +23,6 @@ export const CCTV_JOGJA: Kamera[] = [
     lng: 110.366029,
     url: `${DASAR}/malioboro/Malioboro_1_Selatan_Teteg.stream/playlist.m3u8`,
   },
-  { id: "jlagran", nama: "Simpang Jlagran", lat: -7.789038, lng: 110.357516, url: `${DASAR}/atcs/ATCS_jlagran.stream/playlist.m3u8` },
   { id: "atmosukarto", nama: "Simpang Atmosukarto", lat: -7.788264, lng: 110.378328, url: `${DASAR}/atcs/ATCS_Simpang_Atmosukarto.stream/playlist.m3u8` },
 ];
 

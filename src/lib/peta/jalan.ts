@@ -1,5 +1,5 @@
 import type { Pilihan } from "@/components/Peta";
-import type { Pose } from "@/lib/gerbong";
+import { JARAK_GERBONG, type Pose } from "@/lib/gerbong";
 import type { Denah, Pemain, Peron } from "@/lib/model3d";
 import type { Aktif } from "@/lib/posisi";
 
@@ -54,9 +54,11 @@ const LANDAI = 4.5;
 const BIBIR_PERON = 1.75;
 const TEPI_PERON = 1.95;
 const JANGKAU_STASIUN = 150;
-const JANGKAU_PINTU = 9;
+const JANGKAU_PINTU = 16;
+const JANGKAU_AMBANG = 3;
 const JANGKAU_KURSI = 3.4;
 const LORONG_KURSI = 0.3;
+const LEWAT_TIANG = 0.35;
 const RUANG_LUTUT = 0.4;
 const LAMA_DUDUK = 0.75;
 const TUNDUK = [-0.75, 0.7] as const;
@@ -233,7 +235,7 @@ function tawaranNaik(j: Titik, { kereta, denah }: Pick<Dunia, "kereta" | "denah"
   let batas = JANGKAU_PINTU;
   let hasil: Tawaran | null = null;
   for (const { k, gerbong } of kereta) {
-    if (!terbuka(k)) continue;
+    if (!terbuka(k) || k.akhir) continue;
     for (const g of gerbong) {
       const [x, y] = keLokal(g, j);
       const c = pintuTerdekat(denah(g), x);
@@ -289,14 +291,19 @@ export function mulaiTurun(j: Pejalan, w: Dunia) {
   const c = pintuTerdekat(d, j.x);
   const s = Math.abs(j.y) > 0.25 ? tanda(j.y) : tanda(Math.sin(j.pandang));
   if (j.duduk) j.duduk.bangun = true;
+  const lorong = s * (d.tiang.length ? LEWAT_TIANG : 0);
+  const lewat: [number, number][] =
+    Math.abs(c - j.x) > 0.6
+      ? [
+          [jepit(j.x, d.xa + 0.6, d.xb - 0.6), lorong],
+          [c - tanda(c - j.x) * 0.3, lorong],
+        ]
+      : [];
   j.tuju = {
     jenis: "turun",
     no: naik.no,
     urut: naik.urut,
-    titik: [
-      [c, s * (d.yw - 0.5)],
-      [c, s * (d.hw + 1)],
-    ],
+    titik: [...lewat, [c, s * (d.yw - 0.5)], [c, s * (d.hw + 1)]],
     kursi: -1,
     sisa: 10,
   };
@@ -323,6 +330,7 @@ function kemudi(j: Pejalan, dt: number, haluan: Xy | null) {
   const batas = j.naik ? (cepat ? LAJU.bergegas : LAJU.dalam) : cepat ? LAJU.lari : LAJU.jalan;
   j.laju += (tekan * batas - j.laju) * susut(tekan ? 6 : 9, dt);
   if (!tekan && j.laju < 0.05) j.laju = 0;
+  if (haluan) j.laju = Math.min(j.laju, batas * Math.max(0.1, Math.cos(beda(Math.atan2(haluan.y, haluan.x), j.hadap))));
   if (tekan) {
     const arah = haluan ? Math.atan2(haluan.y, haluan.x) : j.pandang - Math.atan2(j.samping, j.maju);
     j.hadap += jepit(beda(arah, j.hadap) * susut(11, dt), -PUTAR_BADAN * dt, PUTAR_BADAN * dt);
@@ -401,12 +409,12 @@ function diLuar(j: Pejalan, dt: number, w: Dunia) {
     const titik = titikDari(keDunia(r, q.x, q.y));
     for (const { x, g, d } of dekat) {
       const [gx, gy] = keLokal(g, titik);
-      if (Math.abs(gx) > 11 || Math.abs(gy) > 3) continue;
+      if (Math.abs(gx) > 11 || Math.abs(gy) > d.hw + JANGKAU_AMBANG) continue;
       const c = pintuTerdekat(d, gx);
       const lebar = d.lebarPintu / 2 - JARI * 0.75;
       let [bx, by] = [gx, gy];
+      if (terbuka(x.k) && Math.abs(gx - c) < lebar + 0.32 && Math.abs(gy) < d.hw + JANGKAU_AMBANG) ambang = d.zl;
       if (terbuka(x.k) && Math.abs(gx - c) < lebar + 0.32 && Math.abs(gy) < d.hw + 0.62) {
-        ambang = d.zl;
         const tengah = jepit(gx, c - lebar, c + lebar);
         bx = Math.abs(gy) > d.hw + 0.3 ? gx + (tengah - gx) * 0.35 : tengah;
         if (Math.abs(gy) < d.hw - 0.12) naik = { x, g, gx: bx, gy };
@@ -419,7 +427,19 @@ function diLuar(j: Pejalan, dt: number, w: Dunia) {
     for (const b of balok) tolakBalok(q, b, JARI);
     for (const [x, y, jari] of bulat) tolakBulat(q, x, y, jari + JARI);
     for (const s of warga) tolakBulat(q, s.x, s.y, 0.42);
+    for (const { x, g, d } of dekat) {
+      const [gx, gy] = keLokal(g, titikDari(keDunia(r, q.x, q.y)));
+      const diPintu = terbuka(x.k) && Math.abs(gx - pintuTerdekat(d, gx)) < d.lebarPintu / 2 - JARI * 0.75 + 0.32;
+      if (!diPintu && Math.abs(gx) < 10.5 + JARI && Math.abs(gy) < d.hw + JARI) [q.x, q.y] = keLokal(r, titikDari(keDunia(g, gx, tanda(gy) * (d.hw + JARI))));
+    }
   });
+  const mentok = j.tuju?.jenis === "naik" && !naik && stasiun && j.tuju.sisa < 8.5 && Math.hypot(o.x - x0, o.y - y0) < 0.5 * dt;
+  if (mentok && target) {
+    const g = target.gerbong[j.tuju!.urut];
+    const [gx, gy] = j.tuju!.titik[j.tuju!.titik.length - 3];
+    naik = { x: target, g, gx, gy };
+    j.gelap = 1;
+  }
   const z = j.z;
   if (naik) {
     const { x, g, gx, gy } = naik;
@@ -507,7 +527,9 @@ function diDalam(j: Pejalan, dt: number, w: Dunia, { k, gerbong }: KeretaDekat) 
   tersusul(j, g.arah, j.x - x0, j.y - y0, j.z - z0, dt);
   const sebelah = Math.abs(j.x) > 10.6 ? gerbong[g.urut - tanda(j.x)] : undefined;
   if (sebelah) {
-    [j.x, j.y] = keLokal(sebelah, titikDari(keDunia(g, j.x, j.y)));
+    const lompat = tanda(j.x) * JARAK_GERBONG;
+    j.x -= lompat;
+    for (const t of j.tuju?.titik ?? []) t[0] -= lompat;
     j.hadap += g.arah - sebelah.arah;
     j.pandang += g.arah - sebelah.arah;
     j.naik = { ...j.naik!, urut: sebelah.urut };
@@ -596,7 +618,7 @@ function lenganLuar(j: Pejalan, w: Dunia, arah: number, [datar, , naik]: Arah, j
   return jarak;
 }
 
-export type Pandangan = { lng: number; lat: number; tinggi: number; arah: number; tunduk: number; miring?: number };
+export type Pandangan = { lng: number; lat: number; tinggi: number; arah: number; tunduk: number };
 export function kameraJalan(j: Pejalan, dt: number, w: Dunia, tenang = false): Pandangan {
   const g = j.gerbong;
   const t = j.duduk ? halus(j.duduk.t) : 0;
@@ -617,14 +639,18 @@ export function kameraJalan(j: Pejalan, dt: number, w: Dunia, tenang = false): P
   const [lng, lat] = g ? keDunia(g, j.x, j.y) : [j.lng, j.lat];
   const ayun = tenang || j.duduk ? 0 : 0.011 * dekat * Math.min(1, j.laju / 1.5) * Math.cos(4 * Math.PI * j.langkah);
   const poros = titikDari(keDunia({ lng, lat, arah: 0 }, j.susul[0], j.susul[1]));
-  const [mx, my] = keDunia({ ...poros, arah }, 0.1 * dekat - j.lengan * c, g ? 0 : -0.2 * (1 - dekat));
+  let [mx, my] = keDunia({ ...poros, arah }, 0.1 * dekat - j.lengan * c, g ? 0 : -0.2 * (1 - dekat));
+  if (g && !buka) {
+    const batas = w.denah(g).yw - 0.1;
+    const [x, y] = keLokal(g, { lng: mx, lat: my });
+    if (Math.abs(y) > batas) [mx, my] = keDunia(g, x, tanda(y) * batas);
+  }
   return { lng: mx, lat: my, tinggi: j.z + j.susul[2] + j.pinggang + j.lengan * s + ayun, arah, tunduk: j.tunduk };
 }
 
 export function kameraMasinis(g: Pose, [x, y, z]: Arah): Pandangan {
-  const [c, s] = [Math.cos(g.miring), Math.sin(g.miring)];
-  const [lng, lat] = keDunia(g, x, y * c - z * s);
-  return { lng, lat, tinggi: y * s + z * c, arah: g.arah, tunduk: TUNDUK_MASINIS, miring: g.miring };
+  const [lng, lat] = keDunia(g, x, y);
+  return { lng, lat, tinggi: z, arah: g.arah, tunduk: TUNDUK_MASINIS };
 }
 
 export function pemainDari(j: Pejalan, w: Dunia): Pemain {

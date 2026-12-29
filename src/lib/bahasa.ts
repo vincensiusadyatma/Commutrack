@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { BERLAKU } from "@/data/berlaku";
 import { EN } from "./en";
 import { ambil, taruh } from "./simpan";
@@ -38,6 +38,9 @@ const langganan = (cb: () => void) => {
 export function useBahasa() {
   const b = useSyncExternalStore(langganan, baca, (): Bahasa => "id");
   terapkan(b);
+  useEffect(() => {
+    document.documentElement.lang = b;
+  }, [b]);
   return b;
 }
 

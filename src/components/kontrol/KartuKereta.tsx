@@ -51,7 +51,7 @@ export default function KartuKereta({ kartuRef, pilihan, info }: Props) {
                 ))}
               </ol>
               <p className="mt-1.5 flex justify-between gap-2 text-kecil tabular-nums text-teks-redup max-md:hidden">
-                {kepala.berhenti ? (
+                {kepala.akhir ? null : kepala.berhenti ? (
                   <span>
                     {tx("Berangkat dalam")} <span className="font-medium text-teks">{hitungMundur(kepala.berangkat)}</span>
                   </span>

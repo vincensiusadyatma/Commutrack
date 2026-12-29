@@ -1,20 +1,17 @@
 import type { Map as MaplibreMap } from "maplibre-gl";
 import type { Data } from "@/lib/data";
-import { gerbong3d, JARAK_GERBONG, PANJANG, panjangRangkaian, skalaZoom, type Skala } from "@/lib/gerbong";
+import { gerbong3d, JARAK_GERBONG, jejakKepala, PANJANG, panjangRangkaian, setengahKereta, skalaZoom, type Skala } from "@/lib/gerbong";
 import { mercX, mercY } from "@/lib/langit";
-import { jejak, type Aktif } from "@/lib/posisi";
+import { jejak, kedepan, type Aktif } from "@/lib/posisi";
 import { mpp } from "./konstanta";
 import { GPU_LEMAH } from "./mutu";
 
 export const poseKereta = (kereta: Aktif[], skala: Skala, d: Data, panjang: number, jumlah?: number) =>
-  kereta.map((k) => ({
-    k,
-    gerbong: gerbong3d(
-      [{ gaya: d.gayaRute(k.rute), pintu: k.pintu, laju: k.kmj, no: k.no, jejak: jejak(k, d.stasiunRute(k.rute), d.relRute(k.rute), panjang) }],
-      skala,
-      jumlah,
-    ),
-  }));
+  kereta.map((k) => {
+    const [gaya, stasiun, rel] = [d.gayaRute(k.rute), d.stasiunRute(k.rute), d.relRute(k.rute)];
+    const badan = jejakKepala(jejak(k, stasiun, rel, panjang), kedepan(k, stasiun, rel), setengahKereta(gaya, skala, jumlah));
+    return { k, gerbong: gerbong3d([{ gaya, pintu: k.pintu, laju: k.kmj, no: k.no, jejak: badan }], skala, jumlah) };
+  });
 
 export const badanKereta = (kereta: Aktif[], skala: Skala, d: Data) =>
   poseKereta(kereta, skala, d, panjangRangkaian(skala.panjang) + 300).flatMap((x) => x.gerbong);

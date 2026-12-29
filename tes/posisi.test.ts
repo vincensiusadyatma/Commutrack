@@ -23,7 +23,9 @@ test("kereta berhenti di stasiun asal, berjalan, lalu selesai", () => {
   const m = menitTrip(t);
   assert.equal(posisi(t, s, m[0] - 0.5)?.berhenti, true);
   assert.equal(posisi(t, s, m[0] + 1)?.berhenti, false);
-  assert.equal(posisi(t, s, m.at(-1)! + 1), null);
+  assert.equal(posisi(t, s, m.at(-1)! + 0.5)?.akhir, true);
+  assert.ok(posisi(t, s, m.at(-1)! + 0.5)!.pintu > 0.9);
+  assert.equal(posisi(t, s, m.at(-1)! + 1.3), null);
   assert.equal(posisi(t, s, m[0] - 5), null);
 });
 

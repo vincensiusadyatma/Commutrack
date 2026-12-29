@@ -296,15 +296,41 @@ test("sudut pandang orang pertama setinggi mata", () => {
   assert.ok(Math.hypot(...keLokal({ ...j, arah: 0 }, mata)) < 0.2);
 });
 
-test("mata masinis di dalam kabin, di antara tepi bawah dan atas kaca depan, dan ikut miring", () => {
+test("mata masinis di dalam kabin, di antara tepi bawah dan atas kaca depan", () => {
   const [g] = keretaPada(saatHenti(1))[0].gerbong;
   for (const gaya of Object.keys(PROFIL) as KunciGaya[]) {
     const { xb, yw } = denahGerbong(gaya, "depan");
     const [, bawah, atas] = PROFIL[gaya].kacaMuka;
-    const mata = kameraMasinis({ ...g, miring: 0 }, mataMasinis(gaya));
+    const mata = kameraMasinis(g, mataMasinis(gaya));
     const [x, y] = keLokal(g, mata);
     assert.ok(x > xb && x < 10.5 && Math.abs(y) < yw, `${gaya}: ${x}, ${y}`);
     assert.ok(mata.tinggi > bawah + 0.2 && mata.tinggi < atas, `${gaya}: ${mata.tinggi}`);
-    assert.ok(keLokal(g, kameraMasinis({ ...g, miring: 0.07 }, mataMasinis(gaya)))[1] < y - 0.1);
+  }
+});
+
+test("tombol turun sampai ke peron dari mana pun di lorong, untuk semua jenis kereta", () => {
+  const { w } = penumpangNaik();
+  const [dasar] = w.kereta;
+  for (const gaya of Object.keys(PROFIL) as KunciGaya[]) {
+    const gerbong = dasar.gerbong.map((g) => ({ ...g, gaya }));
+    const dunia: Dunia = { ...w, kereta: [{ k: dasar.k, gerbong }] };
+    const g = gerbong[1];
+    const denah = denahGerbong(gaya, g.jenis);
+    for (let x = denah.xa + 0.5; x < denah.xb - 0.5; x += 1.3) {
+      const j = pejalanDi(PERON, rute[1], rute[2]);
+      Object.assign(j, { naik: { no: dasar.k.no, urut: 1 }, gerbong: g, x, y: 0, z: denah.zl });
+      mulaiTurun(j, dunia);
+      jalankan(j, dunia, 10.5, () => !j.naik);
+      assert.equal(j.naik, null, `${gaya} dari ${x.toFixed(1)}: ${j.x}, ${j.y}`);
+    }
+  }
+});
+
+test("kereta yang berhenti berada di tengah peron, bukan hanya separuhnya", () => {
+  for (const i of [1, 2, 3]) {
+    const p = peronDi(i);
+    const x = keretaPada(saatHenti(i))[0].gerbong.map((g) => keLokal(p, g)[0]);
+    assert.ok(Math.max(...x.map(Math.abs)) < 80, `${p.nama}: ${x.map(Math.round)}`);
+    assert.ok(Math.abs(x.reduce((a, b) => a + b, 0)) / x.length < 6);
   }
 });

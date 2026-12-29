@@ -34,7 +34,7 @@ import {
 import { aturDalam, gerbongNyata, nyataSiap } from "./gerbongNyata";
 import { muatOrang } from "./asetOrang";
 import { LAJU_PENUH, sudutJarum } from "./gambarDalam";
-import { letakJarum } from "./kabin";
+import { letakJam, letakJarum } from "./kabin";
 import { KURSI_MASINIS } from "./penumpang";
 import { buatKeramaian, type GerbongRamai, type Keramaian, type Pemain, type PeronRamai } from "./keramaian";
 import { buatCahaya, langitPantul, LAPIS_BAYANG } from "./cahaya";
@@ -146,6 +146,26 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
   kilauIm.renderOrder = 1;
   const jarum = tambah(new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.005, 0.001).translate(0.021, 0, 0), new THREE.MeshBasicMaterial({ color: "#c4262b" })));
   Object.assign(jarum, { frustumCulled: false, matrixAutoUpdate: false, visible: false });
+  const kanvasJam = Object.assign(document.createElement("canvas"), { width: 96, height: 26 });
+  const petaJam = new THREE.CanvasTexture(kanvasJam);
+  petaJam.colorSpace = THREE.SRGBColorSpace;
+  const jam = tambah(new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ map: petaJam, toneMapped: false })));
+  Object.assign(jam, { frustumCulled: false, matrixAutoUpdate: false, visible: false });
+  let detikJam = -1;
+  const tulisJam = () => {
+    const detik = Math.floor(menitDari(waktu()) * 60);
+    if (detik === detikJam) return;
+    detikJam = detik;
+    const k = kanvasJam.getContext("2d")!;
+    k.fillStyle = "#0d3a52";
+    k.fillRect(0, 0, 96, 26);
+    k.fillStyle = "#dff3ff";
+    k.font = "700 17px system-ui, sans-serif";
+    k.textAlign = "right";
+    k.textBaseline = "middle";
+    k.fillText([detik / 3600, (detik / 60) % 60, detik % 60].map((x) => String(Math.floor(x)).padStart(2, "0")).join(":"), 90, 13);
+    petaJam.needsUpdate = true;
+  };
   for (const im of [lampuPalang, kilauIm, ...pohonIm]) im.setColorAt(0, new THREE.Color());
   const NYATA = "|nyata";
   type SetGerbong = {
@@ -496,6 +516,7 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
     const naik = pemain?.kereta;
     const disopiri = naik?.kursi === KURSI_MASINIS ? naik.no : null;
     jarum.visible = false;
+    jam.visible = false;
     urutDekat.length = 0;
     jauhMelaju = Infinity;
     if (pemain)
@@ -552,7 +573,7 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
         const x = v.x;
         const y = v.y;
         const goyang = 0.006 * Math.sin(kini / 160 + ps.urut * 1.7) * Math.min(1, ps.laju / 60);
-        euler.set(ps.miring + goyang, 0, ps.arah);
+        euler.set(ps.jenis === "depan" && ps.no === disopiri ? 0 : ps.miring + goyang, 0, ps.arah);
         const M = matGerbong[i].compose(v.set(x, y, 0), putar.setFromEuler(euler), ukuran.set(skala.panjang, skala.lebar, skala.lebar));
         const c = Math.cos(ps.arah);
         const sn = Math.sin(ps.arah);
@@ -570,6 +591,13 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
             .multiply(letakJarum(ps.gaya))
             .multiply(T.makeRotationZ(-sudutJarum(ps.laju / LAJU_PENUH)));
           jarum.matrixWorldNeedsUpdate = true;
+          const letak = letakJam(ps.gaya);
+          if (letak) {
+            tulisJam();
+            jam.visible = true;
+            jam.matrix.copy(M).multiply(letak);
+            jam.matrixWorldNeedsUpdate = true;
+          }
         }
         if (ps.jenis === "depan" && nSorot < SOROT_MAKS) {
           berkasIm.setMatrixAt(nSorot, kemudi ? T.makeScale(0, 0, 0) : M);
@@ -603,6 +631,20 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
     selesai(bayanganIm, nBay);
     selesai(sorotIm, nSorot);
     selesai(berkasIm, nSorot);
+  };
+
+  const sudahHangat = new WeakSet<SetGerbong>();
+  const hangatkan = () => {
+    let n = 0;
+    for (const set of instansGerbong.values()) {
+      if (sudahHangat.has(set)) continue;
+      sudahHangat.add(set);
+      if (set.ims[0].userData.bingkai === bingkai) continue;
+      set.ims[0].setMatrixAt(0, bantu.makeScale(0, 0, 0));
+      for (const im of set.ims) selesai(im, 1);
+      if (++n === 2) break;
+    }
+    if (n) map?.triggerRepaint();
   };
 
   const gambarPalang = (kini: number, dt: number, s: number, malam: number) => {
@@ -761,6 +803,7 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
         pemain: pemain && { ...pemain, x: ke(mercX(pemain.lng), mercY(pemain.lat)).x, y: v.y },
       });
       selesai(kilauIm, nKilau);
+      if (pemain) hangatkan();
 
       renderer.resetState();
       renderer.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);

@@ -323,7 +323,7 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
       ARAH_PETAK,
     );
   const pandanganMasinis = (k: Aktif) => {
-    const g = poseKereta([k], SKALA_ASLI, d, JEJAK_MASINIS, 1)[0].gerbong[0];
+    const g = poseKereta([k], SKALA_ASLI, d, JEJAK_MASINIS)[0].gerbong[0];
     return kameraMasinis(g, modul3d!.mataMasinis(g.gaya));
   };
   const siapkanMasinis = (map: MaplibreMap, k: Aktif, t: number) =>
@@ -415,7 +415,10 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
     const jalan = modeRef.current === "jalan" ? jalanRef.current : null;
     const masinis = modeRef.current === "masinis" ? k : null;
     if (masinis?.no !== noMasinis) {
-      if (noMasinis) lepasMata(map);
+      if (noMasinis) {
+        lepasMata(map);
+        mataRef.current?.lurus();
+      }
       noMasinis = masinis?.no;
     }
     const maju = siap3d.has(map)

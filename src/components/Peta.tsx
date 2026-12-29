@@ -40,6 +40,7 @@ const RASIO_PIKSEL = typeof window === "undefined" ? 1 : Math.min(window.deviceP
 const RADIUS_JALAN = 500;
 const MIRING = { pitch: 55, bearing: -20, duration: 1000 };
 const SENTUH_STASIUN_PX = 16;
+const RADIAN_PER_PX = 0.004;
 const JANGKAU_LAHAN = [900, 3000];
 
 export type Pilihan = { no: string; rute: string; tujuan: string };
@@ -240,13 +241,14 @@ export default memo(function Peta({
   const duniaRef = useRef<Dunia | null>(null);
   const mataRef = useRef<ReturnType<typeof mataOrang> | null>(null);
   const gelapJalanRef = useRef<HTMLDivElement>(null);
-  const melewati = useRef(false);
+  const seretRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const melewati = useRef<number | null>(null);
   const akhiriJalan = () => {
     jalanRef.current = null;
     mataRef.current?.lepas();
     mataRef.current = null;
-    if (melewati.current) kembaliSekarang();
-    melewati.current = false;
+    if (melewati.current === versiJam()) kembaliSekarang();
+    melewati.current = null;
   };
   const masukMode = (m: "masinis" | "sinema" | "jalan") => {
     const map = ref.current?.getMap();
@@ -276,8 +278,9 @@ export default memo(function Peta({
     onLepas();
   };
   const lewatiMenunggu = (menit: number) => {
-    if (!digeser) melewati.current = true;
+    const digeserSendiri = digeser && melewati.current !== versiJam();
     setelWaktu(waktu().getTime() + menit * 60_000);
+    melewati.current = digeserSendiri ? null : versiJam();
   };
   const keluarMode = () => {
     akhiriJalan();
@@ -347,6 +350,7 @@ export default memo(function Peta({
       setBatasLepas(false);
       aturTiga(tigaSebelum.current);
     }
+    if (modeRef.current) return;
     const p = pilihRef.current;
     const trip = p ? d.TRIPS.find((x) => x.no === p.no) : undefined;
     const k = trip ? posisi(trip, d.stasiunRute(trip.rute), menitDari(waktu()), d.relRute(trip.rute)) : null;
@@ -562,6 +566,23 @@ export default memo(function Peta({
           />
         ))}
       </div>
+
+      {mode === "masinis" && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 cursor-grab touch-none select-none active:cursor-grabbing"
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            seretRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+          }}
+          onPointerMove={(e) => {
+            const s = seretRef.current;
+            if (!e.buttons || s?.id !== e.pointerId) return;
+            mataRef.current?.tengok((e.clientX - s.x) * RADIAN_PER_PX, (e.clientY - s.y) * RADIAN_PER_PX);
+            [s.x, s.y] = [e.clientX, e.clientY];
+          }}
+        />
+      )}
 
       {berjalan && maju3d === 1 && (
         <ModeJalan

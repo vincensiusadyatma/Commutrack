@@ -37,6 +37,21 @@ const panelMeja = (p: Profil) => {
   return { xi, xa, zw, naik, kanan, keluar, tinggi, di };
 };
 const Y_LAJU = Y_MASINIS + 0.09;
+const Y_TIMS = Y_MASINIS + 0.36;
+const LEBAR_TIMS = 0.3;
+const tinggiLayar = (tinggi: number) => Math.min(0.2, tinggi - 0.05);
+export const letakJam = (g: KunciGaya) => {
+  const p = PROFIL[g];
+  const { naik, kanan, keluar, tinggi, di } = panelMeja(p);
+  if (Y_TIMS + LEBAR_TIMS / 2 > letakMeja(p).yd) return null;
+  const [l, t] = [LEBAR_TIMS - 0.012, tinggiLayar(tinggi) - 0.01];
+  const [x, y] = [l * (240 / 292 - 0.5), t * (0.5 - 16 / 212)];
+  return new THREE.Matrix4()
+    .makeBasis(kanan, naik, keluar)
+    .setPosition(...di(Y_TIMS, tinggi / 2, 0.018))
+    .multiply(new THREE.Matrix4().makeTranslation(x, y, 0))
+    .multiply(new THREE.Matrix4().makeScale((l * 96) / 292, (t * 26) / 212, 1));
+};
 export const letakJarum = (g: KunciGaya) => {
   const { naik, kanan, keluar, tinggi, di } = panelMeja(PROFIL[g]);
   return new THREE.Matrix4().makeBasis(kanan, naik, keluar).setPosition(...di(Y_LAJU, tinggi / 2, 0.018));
@@ -86,10 +101,10 @@ export function kabinMasinis(p: Profil, bundar = 1) {
   r.bulat(LICIN, xa - 0.035, xg, -yd, yd, zh - 0.004, zh + 0.018, 0.009);
   const kotakPanel = (w: Cat, y: number, t: number, l: number, h: number, tebal: number, jari: number) =>
     r.bulat(w, -l / 2, l / 2, -h / 2, h / 2, 0, tebal, jari, false, new THREE.Matrix4().makeBasis(kanan, naik, keluar).setPosition(...di(y, t, 0)));
-  const h = Math.min(0.2, tinggi - 0.05);
+  const h = tinggiLayar(tinggi);
   const t = tinggi / 2;
   for (const [y, l, uv, jenis] of [
-    [ym + 0.36, 0.3, UV.tims, "layar"],
+    [Y_TIMS, LEBAR_TIMS, UV.tims, "layar"],
     [Y_LAJU, 0.19, UV.laju, "gambar"],
     [ym - 0.11, 0.19, UV.tekanan, "gambar"],
     [ym - 0.38, 0.3, UV.kamera, "layar"],

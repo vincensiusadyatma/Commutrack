@@ -74,6 +74,20 @@ export function titikSepanjang(garis: [number, number][], d: number): [number, n
   return balik(titikJejak(p, d));
 }
 
+export const setengahKereta = (gaya: KunciGaya, skala: Skala, jumlah = JUMLAH[gaya]) => ((jumlah * JARAK_GERBONG - CELAH) * skala.panjang) / 2;
+
+export function jejakKepala(jejak: [number, number][], depan: [number, number][], maju: number) {
+  const { p, balik } = keMeter(depan.length > 1 ? depan : [jejak[0], [2 * jejak[0][0] - jejak[1][0], 2 * jejak[0][1] - jejak[1][1]]]);
+  const lewat: Xy[] = [p[0]];
+  let sisa = maju;
+  for (let i = 1; i < p.length && sisa > 0; i++) {
+    const l = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+    if (l < sisa && i < p.length - 1) lewat.push(p[i]);
+    sisa -= l;
+  }
+  return [titikJejak(p, maju), ...lewat.reverse()].map(balik).concat(jejak.slice(1));
+}
+
 export function gerbong3d(kereta: Kereta3d[], skala: Skala = { panjang: 1, lebar: 1 }, jumlah?: number) {
   const P = PANJANG * skala.panjang;
   const C = CELAH * skala.panjang;

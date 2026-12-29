@@ -1,6 +1,6 @@
 import type { Peron } from "@/lib/model3d";
 import { GESER, LEBAR_KORIDOR_KM, MINI } from "./konstanta";
-import { keDunia } from "./jalan";
+import { keDunia, keLokal } from "./jalan";
 import { koridor } from "@/lib/koridor";
 import { kunciLegenda, type Data } from "@/lib/data";
 import type { Rute } from "@/data/rute";
@@ -27,6 +27,11 @@ export const lahanStasiun = (peron: Peron[]) => ({
   }),
 });
 
+const PANJANG_PASKAN = 80;
+const SAMBUNG_REL_M = 100;
+const jarakM = (a: [number, number], b: [number, number]) => Math.hypot((a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180), a[1] - b[1]) * 111_320;
+const MIRING_MAKS = 0.5;
+const GESER_MAKS = 12;
 type Rantai = { rute: Rute; semua: string[]; garis: Garis };
 export function rantai(d: Data, daftar: Rute[], kelompok: (r: Rute) => string, pisah = false): Rantai[] {
   const lewat = new Map<string, string[]>();
@@ -70,9 +75,24 @@ function bangunGeo(d: Data) {
   };
   const RUTE_GRUP = jalurWarna.map((x) => x.semua);
   const relUnik = (gaya?: string[]) => rantai(d, gaya ? semuaRute.filter((r) => gaya.includes(d.gayaRute(r.id))) : semuaRute, () => "").map((x) => x.garis);
-  const SEMUA_REL = relUnik();
-  const KAWAT = relUnik([...KRL, "mrt"]);
-  const REL_DATAR = relUnik([...KRL, "prameks", "yia"]);
+  const semuaRel = relUnik();
+  const buntu = (t: [number, number], sendiri: Garis) => !semuaRel.some((g) => String(g) !== String(sendiri) && g.some((x) => jarakM(x, t) < 8));
+  const lanjut = (g: Garis, ujung: [number, number]): [number, number] | null => {
+    const sebelum = g.find((x) => jarakM(x, ujung) > 20);
+    if (!sebelum) return null;
+    const k = SAMBUNG_REL_M / jarakM(sebelum, ujung);
+    return [ujung[0] + (ujung[0] - sebelum[0]) * k, ujung[1] + (ujung[1] - sebelum[1]) * k];
+  };
+  const panjangkan = (daftar: Garis[]) =>
+    daftar.map((g) => {
+      const [a, z] = [g[0], g[g.length - 1]];
+      const awal = buntu(a, g) ? lanjut(g, a) : null;
+      const akhir = buntu(z, g) ? lanjut([...g].reverse(), z) : null;
+      return [...(awal ? [awal] : []), ...g, ...(akhir ? [akhir] : [])];
+    });
+  const SEMUA_REL = panjangkan(semuaRel);
+  const KAWAT = panjangkan(relUnik([...KRL, "mrt"]));
+  const REL_DATAR = panjangkan(relUnik([...KRL, "prameks", "yia"]));
   const GARIS_REL = { type: "Feature" as const, properties: {}, geometry: { type: "MultiLineString" as const, coordinates: SEMUA_REL } };
 
   const titikKoridor = (g: Garis) => {
@@ -103,6 +123,40 @@ function bangunGeo(d: Data) {
   const rute: [number, number, number, number] = [Math.min(...lng), Math.min(...lat), Math.max(...lng), Math.max(...lat)];
   const maks: [number, number, number, number] = [rute[0] - 0.06, rute[1] - 0.06, rute[2] + 0.06, rute[3] + 0.01];
   const BATAS = { rute, maks };
+
+  const relDi: Record<string, Garis[]> = {};
+  for (const r of d.RUTE) {
+    const rel = d.relRute(r.id);
+    d.stasiunRute(r.id).forEach((s, i) => {
+      const daftar = (relDi[s.kode] ??= []);
+      if (rel?.[i]) daftar.push(rel[i]);
+      if (rel?.[i - 1]) daftar.push([...rel[i - 1]].reverse());
+    });
+  }
+  const paskan = (p: Peron, garis: Garis[]): Peron => {
+    const titik: [number, number][] = [];
+    for (const g of garis) {
+      let lalu = keLokal(p, { lng: g[0][0], lat: g[0][1] });
+      let tempuh = 0;
+      for (let i = 1; i < g.length && tempuh < PANJANG_PASKAN; i++) {
+        const kini = keLokal(p, { lng: g[i][0], lat: g[i][1] });
+        const l = Math.hypot(kini[0] - lalu[0], kini[1] - lalu[1]);
+        for (let t = 0; t < l && tempuh + t <= PANJANG_PASKAN; t += 5)
+          titik.push([lalu[0] + ((kini[0] - lalu[0]) * t) / l, lalu[1] + ((kini[1] - lalu[1]) * t) / l]);
+        tempuh += l;
+        lalu = kini;
+      }
+    }
+    if (titik.length < 4) return p;
+    const [mx, my] = titik.reduce(([a, b], [x, y]) => [a + x / titik.length, b + y / titik.length], [0, 0]);
+    let [xx, xy, yy] = [0, 0, 0];
+    for (const [x, y] of titik) [xx, xy, yy] = [xx + (x - mx) ** 2, xy + (x - mx) * (y - my), yy + (y - my) ** 2];
+    const miring = Math.atan2(2 * xy, xx - yy) / 2;
+    const samping = my * Math.cos(miring) - mx * Math.sin(miring);
+    if (Math.abs(miring) > MIRING_MAKS || Math.abs(samping) > GESER_MAKS) return p;
+    const [lng, lat] = keDunia(p, -samping * Math.sin(miring), samping * Math.cos(miring));
+    return { ...p, lng, lat, arah: p.arah + miring };
+  };
 
   const ujung = new Set(d.JALUR.flatMap(({ stasiun }) => [stasiun[0]?.kode, stasiun[stasiun.length - 1]?.kode]));
   const peronDi: Record<string, Peron> = {};
@@ -136,7 +190,7 @@ function bangunGeo(d: Data) {
       };
     });
   }
-  const PERON = Object.values(peronDi);
+  const PERON = Object.entries(peronDi).map(([kode, p]) => paskan(p, relDi[kode] ?? []));
 
   const WARNA_STASIUN: Record<string, string[]> = {};
   for (const [kode, rute] of Object.entries(ruteDiStasiun)) WARNA_STASIUN[kode] = [...new Set([...rute].map(d.warnaRute))];

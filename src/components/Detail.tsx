@@ -172,7 +172,7 @@ export default function Detail({ trip, rute, stasiun, now, besok, aktif, tarif, 
   const idx = aktif ? aktif.ke : st === "belum" ? 0 : s.length;
 
   const keterangan =
-    st === "berjalan" && aktif
+    st === "berjalan" && aktif && !aktif.akhir
       ? aktif.berhenti
         ? tx("Berhenti di {0} · berangkat {1}", { 0: aktif.berikutnya, 1: aktif.tiba })
         : tx("Menuju {0} · tiba {1}", { 0: aktif.berikutnya, 1: aktif.tiba })
@@ -183,7 +183,7 @@ export default function Detail({ trip, rute, stasiun, now, besok, aktif, tarif, 
   const m = menitTrip(trip);
   const sisa = now === null ? null : sisaMenit(trip, now);
   const total = m[m.length - 1] - m[0];
-  const progres = st === "selesai" ? 1 : sisa !== null && total > 0 ? Math.min(1, Math.max(0, 1 - sisa / total)) : 0;
+  const progres = st === "selesai" || aktif?.akhir ? 1 : sisa !== null && total > 0 ? Math.min(1, Math.max(0, 1 - sisa / total)) : 0;
   const ringkas: [string, string][] = [
     [tx("Tiba di {0}", { 0: trip.tujuan }), akhirJam],
     ...(sisa !== null

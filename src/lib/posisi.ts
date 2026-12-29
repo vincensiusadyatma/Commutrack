@@ -16,11 +16,13 @@ export type Aktif = {
   sisaM: number;
   berangkat: number;
   pintu: number;
+  akhir?: boolean;
 };
 
 export const SEHARI = 1440;
 const BERHENTI_MENIT = 1;
 const AKSELERASI = 0.2;
+const SINGGAH_AKHIR = 1;
 
 const jepit = (x: number) => Math.min(1, Math.max(0, x));
 
@@ -135,6 +137,28 @@ export function posisi(t: Trip, stasiun: Stasiun[], jamKini: number, rel?: Garis
   const akhir = m.length - 1;
 
   for (const n of [now, now + 1440]) {
+    if (n >= m[akhir] && n < m[akhir] + SINGGAH_AKHIR) {
+      const g = segmen(t, stasiun, rel, akhir - 1);
+      const [lng, lat] = g[g.length - 1];
+      const lewat = n - m[akhir];
+      return {
+        no: t.no,
+        rute: t.rute,
+        tujuan: t.tujuan,
+        lat,
+        lng,
+        berhenti: true,
+        berikutnya: s[akhir].nama,
+        ke: akhir,
+        tiba: t.jam[akhir],
+        maju: 0,
+        kmj: 0,
+        sisaM: 0,
+        berangkat: 0,
+        pintu: jepit((lewat - 0.06) / 0.04) * jepit((SINGGAH_AKHIR - lewat - 0.12) / 0.04),
+        akhir: true,
+      };
+    }
     for (let i = 0; i < akhir; i++) {
       if (n >= m[i] - henti[i] && n < m[i]) {
         const [lng, lat] = segmen(t, stasiun, rel, i)[0];
