@@ -33,14 +33,13 @@ function Sakelar({ nyala, onUbah, ikon, children }: { nyala: boolean; onUbah: (x
   );
 }
 
-// Penampil model 3D selayar penuh: putar, dekati, ganti tipe, dan bandingkan dengan foto aslinya.
 export default function PamerKereta({ awal, daftar, onTutup }: { awal: KunciGaya; daftar: KunciGaya[]; onTutup: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const wadah = useRef<HTMLDivElement>(null);
   const [pamer, setPamer] = useState<Pamer | null>(null);
   const [gagal, setGagal] = useState(false);
   const [tipe, setTipe] = useState(awal);
-  const [maju, setMaju] = useState(0); // kemajuan menyiapkan tipe yang dipilih; 1: sudah tampil di kanvas
+  const [maju, setMaju] = useState(0);
   const siap = maju === 1;
   const [sudut, setSudut] = useState<SudutKamera | null>("luar");
   const [pintu, setPintu] = useState(false);
@@ -74,10 +73,12 @@ export default function PamerKereta({ awal, daftar, onTutup }: { awal: KunciGaya
   }, []);
 
   useEffect(() => {
-    pamer?.tampilkan(tipe, (m) => setMaju(1 - 0.85 * (1 - m))).catch((e) => {
-      setGagal(true);
-      kirimGalat(e);
-    });
+    pamer
+      ?.tampilkan(tipe, (m) => setMaju(1 - 0.85 * (1 - m)))
+      .catch((e) => {
+        setGagal(true);
+        kirimGalat(e);
+      });
   }, [pamer, tipe]);
   useEffect(() => {
     if (sudut && siap) pamer?.sudut(sudut);
@@ -96,10 +97,17 @@ export default function PamerKereta({ awal, daftar, onTutup }: { awal: KunciGaya
       className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-latar p-0 text-teks backdrop:bg-black"
     >
       <div ref={wadah} className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing" />
-      {/* di bawah judul dan tombol, supaya tipe lain tetap bisa dipilih atau jendelanya ditutup selama menunggu */}
-      <LayarBangun tampil={!siap && !gagal} maju={maju} judul="Menyiapkan model 3D" className="gap-5 pb-44 pt-24 [--u:min(1px,0.14dvh)] md:gap-8 md:[--u:min(1.5px,0.16dvh)]" />
+      <LayarBangun
+        tampil={!siap && !gagal}
+        maju={maju}
+        judul="Menyiapkan model 3D"
+        className="gap-5 pb-44 pt-24 [--u:min(1px,0.14dvh)] md:gap-8 md:[--u:min(1.5px,0.16dvh)]"
+      />
       {gagal && (
-        <p role="alert" className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-latar px-5 py-3 text-center text-isi font-medium shadow-lg">
+        <p
+          role="alert"
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-latar px-5 py-3 text-center text-isi font-medium shadow-lg"
+        >
           {tx("Model 3D tidak bisa ditampilkan di perangkat ini.")}
         </p>
       )}
@@ -108,7 +116,10 @@ export default function PamerKereta({ awal, daftar, onTutup }: { awal: KunciGaya
         <div className="pointer-events-auto max-w-[21rem] rounded-2xl bg-latar px-4 py-3 shadow-lg">
           <h2 className="text-judul font-semibold leading-tight">{nama}</h2>
           <p className="mt-1 text-isi leading-snug text-teks-redup">
-            {[asal, tahun, susunan].filter(Boolean).map((x) => tx(x!)).join(" · ")}
+            {[asal, tahun, susunan]
+              .filter(Boolean)
+              .map((x) => tx(x!))
+              .join(" · ")}
           </p>
         </div>
         <button
@@ -131,7 +142,11 @@ export default function PamerKereta({ awal, daftar, onTutup }: { awal: KunciGaya
           <Sakelar nyala={malam} onUbah={setMalam} ikon={<Moon className="h-4 w-4" aria-hidden="true" />}>
             {tx("Malam hari")}
           </Sakelar>
-          <Sakelar nyala={pintu} onUbah={setPintu} ikon={pintu ? <DoorOpen className="h-4 w-4" aria-hidden="true" /> : <DoorClosed className="h-4 w-4" aria-hidden="true" />}>
+          <Sakelar
+            nyala={pintu}
+            onUbah={setPintu}
+            ikon={pintu ? <DoorOpen className="h-4 w-4" aria-hidden="true" /> : <DoorClosed className="h-4 w-4" aria-hidden="true" />}
+          >
             {tx("Buka pintu")}
           </Sakelar>
           <Sakelar nyala={putar} onUbah={setPutar} ikon={<Rotate3d className="h-4 w-4" aria-hidden="true" />}>

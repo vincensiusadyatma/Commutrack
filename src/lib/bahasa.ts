@@ -1,4 +1,3 @@
-// Dua bahasa tanpa pustaka tambahan. Teks yang belum ada terjemahannya tampil dalam Bahasa Indonesia.
 import { useSyncExternalStore } from "react";
 import { EN } from "./en";
 import { ambil, taruh } from "./simpan";
@@ -25,8 +24,6 @@ const langganan = (cb: () => void) => {
   };
 };
 
-// Dipanggil di komponen teratas yang harus ikut berganti bahasa (juga di komponen yang di-memo, seperti Peta).
-// Render server dan hydration selalu Indonesia, lalu berganti bila pengguna pernah memilih Inggris.
 export function useBahasa() {
   const b = useSyncExternalStore(langganan, baca, (): Bahasa => "id");
   terapkan(b);

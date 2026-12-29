@@ -5,11 +5,9 @@ import type { ModeKamera } from "@/lib/peta/animasi";
 import { Box, Clapperboard, Clock, Navigation2, TrainFront } from "lucide-react";
 import { IkonKabin, IkonKurang, IkonLokasi, IkonTambah } from "@/components/Ikon";
 
-// Tombol di atas peta, masing-masing berikon dan bernama. Desktop: kanan atas. HP: kanan bawah, dalam jangkauan ibu jari.
 const TOMBOL =
   "relative flex h-[3.25rem] w-[3.75rem] flex-col items-center justify-center gap-1 text-mini md:h-11 md:w-12 font-medium leading-none text-teks transition-colors hover:bg-kartu focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teks aria-pressed:bg-aksen aria-pressed:text-stone-950";
 const KOTAK = "flex flex-col overflow-hidden rounded-2xl bg-latar md:rounded-xl shadow-[0_4px_16px_-4px_rgb(0_0_0/0.35)]";
-// saat lembar HP terbuka separuh, tombol yang tidak menyangkut kereta terpilih disembunyikan
 const SAAT_RINGKAS = "max-md:group-data-[lembar=separuh]/app:hidden";
 
 type Props = {
@@ -28,9 +26,30 @@ type Props = {
   digeser: boolean;
 };
 
-export default function TombolPeta({ petaRef, kompasRef, tiga, toggle3d, lokasiku, onModel, adaPilihan, mode, masukMode, keluarMode, geserBuka, setGeserBuka, digeser }: Props) {
+export default function TombolPeta({
+  petaRef,
+  kompasRef,
+  tiga,
+  toggle3d,
+  lokasiku,
+  onModel,
+  adaPilihan,
+  mode,
+  masukMode,
+  keluarMode,
+  geserBuka,
+  setGeserBuka,
+  digeser,
+}: Props) {
   const kamera = (m: "kabin" | "sinema", nama: string, keterangan: string, ikon: ReactNode) => (
-    <button type="button" className={TOMBOL} onClick={() => (mode === m ? keluarMode() : masukMode(m))} aria-pressed={mode === m} aria-label={keterangan} title={keterangan}>
+    <button
+      type="button"
+      className={TOMBOL}
+      onClick={() => (mode === m ? keluarMode() : masukMode(m))}
+      aria-pressed={mode === m}
+      aria-label={keterangan}
+      title={keterangan}
+    >
       {ikon}
       {nama}
     </button>
@@ -62,7 +81,13 @@ export default function TombolPeta({ petaRef, kompasRef, tiga, toggle3d, lokasik
           <Box className="h-5 w-5" aria-hidden="true" />
           3D
         </button>
-        <button type="button" className={`${TOMBOL} ${SAAT_RINGKAS}`} onClick={() => setGeserBuka((x) => !x)} aria-pressed={geserBuka} aria-label={tx("Geser waktu")}>
+        <button
+          type="button"
+          className={`${TOMBOL} ${SAAT_RINGKAS}`}
+          onClick={() => setGeserBuka((x) => !x)}
+          aria-pressed={geserBuka}
+          aria-label={tx("Geser waktu")}
+        >
           <Clock className="h-5 w-5" aria-hidden="true" />
           {tx("Waktu")}
           {digeser && <span className="absolute right-3 top-1.5 h-2.5 w-2.5 rounded-full bg-aksen ring-2 ring-latar" aria-hidden="true" />}
@@ -72,7 +97,6 @@ export default function TombolPeta({ petaRef, kompasRef, tiga, toggle3d, lokasik
           {tx("Lokasi")}
         </button>
       </div>
-      {/* HP memakai cubit untuk zoom */}
       <div className={`${KOTAK} max-md:hidden`}>
         <button type="button" className={`${TOMBOL} md:h-9`} onClick={() => petaRef.current?.zoomIn()} aria-label={tx("Perbesar peta")}>
           <IkonTambah />

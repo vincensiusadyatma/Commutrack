@@ -13,22 +13,22 @@ type Props = {
   setSistem: (g: GrupSistem) => void;
   infoRute: (r: Rute) => string;
   onRute: (id: string) => void;
-  perencana: ReactNode; // panel cari perjalanan
+  perencana: ReactNode;
 };
 
 export default function TabRute({ q, sistem, setSistem, infoRute, onRute, perencana }: Props) {
   const { RUTE, grupRute } = useData();
   const cari = q.trim().toLowerCase();
   const cocok = (s: string) => s.toLowerCase().includes(cari);
-  const daftarRute = RUTE.filter(
-    (r) => (sistem === "semua" || grupRute(r.id) === sistem) && (cocok(r.dari) || cocok(r.ke) || cocok(r.layanan)),
-  );
+  const daftarRute = RUTE.filter((r) => (sistem === "semua" || grupRute(r.id) === sistem) && (cocok(r.dari) || cocok(r.ke) || cocok(r.layanan)));
   return (
     <>
       {!cari && perencana}
       <div className="mb-2 flex items-baseline justify-between">
         <h2 className="text-judul font-semibold text-teks">{tx("Semua rute")}</h2>
-        <span className="text-kecil text-teks-redup">{daftarRute.length} {tx("rute")}</span>
+        <span className="text-kecil text-teks-redup">
+          {daftarRute.length} {tx("rute")}
+        </span>
       </div>
       <ChipSistem sistem={sistem} setSistem={setSistem} />
       <ul className="-mx-2">

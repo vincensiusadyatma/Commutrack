@@ -2,13 +2,11 @@ import { tx } from "@/lib/bahasa";
 import { useState } from "react";
 import { ChevronUp } from "lucide-react";
 
-// Legenda warna jalur, bisa dilipat; ketuk satu jalur untuk menampilkan jalur itu saja.
-// Di HP awalnya tertutup supaya peta tidak tertutupi.
 type Props = {
   isi: { kunci: string; warna: string; label: string }[];
   pilih: string | null;
   onPilih: (kunci: string | null) => void;
-  minggir: boolean; // HP: beri tempat untuk tombol "Lihat semua kereta"
+  minggir: boolean;
 };
 
 export default function Legenda({ isi, pilih, onPilih, minggir }: Props) {

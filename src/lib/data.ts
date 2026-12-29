@@ -8,26 +8,24 @@ import { frekuensiJam, intervalMenit, type Garis, type Stasiun, type Trip } from
 import { tarifJarak, tulisTarif, type Harga } from "./tarif";
 
 export type GrupSistem = "semua" | "krl" | "mrt" | "lrt";
-const grupDari = (sistem?: string): Exclude<GrupSistem, "semua"> =>
-  sistem === "mrt" ? "mrt" : sistem === "jbdb" || sistem === "lrtj" ? "lrt" : "krl";
+const grupDari = (sistem?: string): Exclude<GrupSistem, "semua"> => (sistem === "mrt" ? "mrt" : sistem === "jbdb" || sistem === "lrtj" ? "lrt" : "krl");
 
 type Sumber = {
   judul: string;
   atribusi: string;
   berlaku: string;
   legenda: "ke" | "layanan";
-  // true: tarif dihitung dari jarak (Jabodetabek); false: tarif tetap per rute
   tarifDariJarak: boolean;
   stasiun: Record<string, Stasiun[]>;
   trip: Trip[];
   rel: Record<string, Garis[]>;
   rute: Rute[];
   cctv?: Kamera[];
-  djka: Record<string, string>; // kode stasiun -> halaman CCTV DJKA
+  djka: Record<string, string>;
 };
 
-const JARAK_CCTV_M = 700; // kamera yang masih dianggap "di sekitar stasiun"
-const PINDAH_M = 400; // stasiun lain sedekat ini bisa dicapai jalan kaki (pindah moda)
+const JARAK_CCTV_M = 700;
+const PINDAH_M = 400;
 
 type Titik = { lat: number; lng: number };
 const meter = (a: Titik, b: Titik) => Math.hypot((a.lng - b.lng) * Math.cos((a.lat * Math.PI) / 180), a.lat - b.lat) * 111_320;
@@ -36,7 +34,6 @@ export const kunciLegenda = (r: Rute) => r.layanan + r.warna;
 
 function buatData(s: Sumber) {
   const STASIUN = s.stasiun;
-  // Banyak variasi rute menumpang rel yang sama: tiap ruas dihaluskan sekali dan dipakai bersama, juga untuk arah sebaliknya.
   const ruasDi = new Map<string, Garis>();
   const nomorRuas = new Map<Garis, number>();
   const ruas = (g: Garis): Garis => {
@@ -52,7 +49,6 @@ function buatData(s: Sumber) {
   const REL = Object.fromEntries(Object.entries(s.rel).map(([id, gs]) => [id, gs.map(ruas)]));
   const RUTE = s.rute;
   const hari = hariLayanan();
-  // jam "HH:MM" bisa dibandingkan sebagai teks: tiba lebih kecil dari berangkat = melewati tengah malam
   const TRIPS = s.trip.filter(
     (t) => !t.hari || t.hari === "harian" || (t.hari === "akhir-pekan") === (t.jam[t.jam.length - 1] < t.jam[0] ? hari.lintas : hari.kini),
   );
@@ -70,7 +66,13 @@ function buatData(s: Sumber) {
   const stasiunRute = (rute: string): Stasiun[] => STASIUN[rute] ?? [];
   const relRute = (rute: string): Garis[] | undefined => REL[rute];
 
-  const SEMUA_STASIUN: Stasiun[] = [...new Map(Object.values(STASIUN).flat().map((x) => [x.kode, x])).values()];
+  const SEMUA_STASIUN: Stasiun[] = [
+    ...new Map(
+      Object.values(STASIUN)
+        .flat()
+        .map((x) => [x.kode, x]),
+    ).values(),
+  ];
 
   const JALUR = RUTE.filter((r) => STASIUN[r.id]).map((r) => ({ rute: r, stasiun: STASIUN[r.id] }));
 
@@ -83,11 +85,8 @@ function buatData(s: Sumber) {
   const grup = new Map(RUTE.map((r) => [r.id, grupDari(r.sistem)]));
   const grupRute = (rute: string) => grup.get(rute) ?? "krl";
 
-  const layananDi = (kode: string) => [
-    ...new Set(JALUR.filter((j) => j.stasiun.some((x) => x.kode === kode)).map((j) => j.rute.layanan)),
-  ];
+  const layananDi = (kode: string) => [...new Set(JALUR.filter((j) => j.stasiun.some((x) => x.kode === kode)).map((j) => j.rute.layanan))];
 
-  // satu baris legenda bisa mewakili beberapa rute (arah/potongan) dengan warna yang sama
   const barisLegenda = new Map<string, { kunci: string; warna: string; label: string; rute: string[] }>();
   for (const { rute: r } of JALUR) {
     const kunci = kunciLegenda(r);
@@ -107,36 +106,35 @@ function buatData(s: Sumber) {
   );
   const pindah = (kode: string) => antarModa.get(kode) ?? [];
 
-  // panjang rel (km) antara dua stasiun di satu rute
   const jarakKm = (rute: string, dari: string, ke: string) => {
     const st = stasiunRute(rute);
     const i = st.findIndex((x) => x.kode === dari);
     const j = st.findIndex((x) => x.kode === ke);
     let total = 0;
     for (let k = Math.min(i, j); k < Math.max(i, j); k++) {
-      const g = REL[rute]?.[k] ?? [[st[k].lng, st[k].lat], [st[k + 1].lng, st[k + 1].lat]];
+      const g = REL[rute]?.[k] ?? [
+        [st[k].lng, st[k].lat],
+        [st[k + 1].lng, st[k + 1].lat],
+      ];
       for (let n = 1; n < g.length; n++) total += meter({ lng: g[n - 1][0], lat: g[n - 1][1] }, { lng: g[n][0], lat: g[n][1] });
     }
     return total / 1000;
   };
 
-  // baris tarif untuk satu rute: [label, nilai]; null bila belum diketahui
   const tarifRute = (r: Rute): [string, string] | null => {
     if (!s.tarifDariJarak) return r.tarif ? ["Tarif", r.tarif] : null;
     const st = stasiunRute(r.id);
     return st.length ? ["Tarif terjauh", `±${tulisTarif(tarifJarak(r.sistem, jarakKm(r.id, st[0].kode, st[st.length - 1].kode)))}`] : null;
   };
 
-  // tarif satu perjalanan; null bila ada ruas yang tarifnya belum diketahui
   const tarifPerjalanan = (langkah: Langkah[]): Harga | null => {
     let [a, b] = [0, 0];
     const tambah = (h: Harga) => {
       a += h[0];
       b += h[1];
     };
-    // Jabodetabek: ganti kereta di sistem yang sama tanpa keluar stasiun, jadi jaraknya dijumlahkan dulu
     let ruas: { sistem: string; km: number } = { sistem: "", km: 0 };
-    let ruteLalu = ""; // Jogja: ganti kereta di jalur yang sama tetap satu tiket
+    let ruteLalu = "";
     const tutup = () => {
       if (ruas.sistem) tambah(tarifJarak(ruas.sistem, ruas.km));
       ruas = { sistem: "", km: 0 };
@@ -154,7 +152,6 @@ function buatData(s: Sumber) {
         ruas = { sistem, km: ruas.km + jarakKm(r.id, l.dari, l.ke) };
       } else if (r.id !== ruteLalu) {
         ruteLalu = r.id;
-        // KA bandara: nomor YIA-X = Xpress, lainnya reguler
         const h: Harga | undefined = r.id === "yia" ? (l.trip.no.startsWith("YIA-X") ? [40000, 50000] : [20000, 20000]) : r.harga;
         if (!h) return null;
         tambah(h);
@@ -165,7 +162,6 @@ function buatData(s: Sumber) {
   };
 
   const CCTV = s.cctv ?? [];
-  // kamera stasiun menempel pada kodenya; kamera jalan dipilih menurut jarak
   const cctvDekat = (x: Stasiun) => CCTV.filter((k) => (k.stasiun ? k.stasiun === x.kode : meter(k, x) <= JARAK_CCTV_M));
 
   const halamanDjka = (kode: string) => (s.djka[kode] ? DJKA + s.djka[kode] : null);
@@ -238,13 +234,11 @@ const MUAT = {
 
 export type IdWilayah = keyof typeof MUAT;
 
-// kunci ikut jenis hari, supaya jadwal dimuat ulang saat hari kerja berganti akhir pekan/libur
 const cache = new Map<string, Promise<Data>>();
 export function muatWilayah(id: IdWilayah): Promise<Data> {
   const kunci = `${id}:${hariLayanan().kunci}`;
   let p = cache.get(kunci);
   if (!p) {
-    // gagal (mis. sinyal putus) jangan diingat, supaya bisa dicoba lagi
     p = MUAT[id]().then(buatData, (e) => {
       cache.delete(kunci);
       throw e;

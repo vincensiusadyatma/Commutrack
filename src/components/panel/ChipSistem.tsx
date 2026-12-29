@@ -3,10 +3,8 @@ import { useMemo } from "react";
 import type { GrupSistem } from "@/lib/data";
 import { useData } from "@/lib/konteks";
 
-// tombol filter sistem (KRL / MRT / LRT); hanya tampil bila ada MRT atau LRT
 export default function ChipSistem({ sistem, setSistem }: { sistem: GrupSistem; setSistem: (g: GrupSistem) => void }) {
   const { TRIPS: trips, grupRute } = useData();
-  // jumlah kereta per kelompok sistem
   const jumlahGrup = useMemo(() => {
     const j = { semua: trips.length, krl: 0, mrt: 0, lrt: 0 };
     for (const t of trips) j[grupRute(t.rute)]++;

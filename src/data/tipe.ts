@@ -1,14 +1,11 @@
 import type { KunciGaya } from "@/lib/gerbong";
 
-// Keterangan tiap tipe kereta di penampil model. Tahun dan susunan diperiksa 27 Des 2026 di Wikipedia (EA202, seri 205,
-// Tokyo Metro 7000, SFC120-V, MRTJ 1000, LRT Jabodebek, LRT Jakarta); yang tidak ditemukan dikosongkan.
-// Belum dipastikan ke sumber: pembuat MRT (Nippon Sharyo), Prameks, dan KA Bandara YIA (INKA).
 export type Tipe = {
   nama: string;
   asal: string;
   tahun?: string;
-  susunan?: string; // jumlah kereta per rangkaian aslinya
-  foto: string; // kunci di foto.json
+  susunan?: string;
+  foto: string;
 };
 
 export const TIPE: Record<KunciGaya, Tipe> = {

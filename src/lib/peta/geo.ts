@@ -6,7 +6,6 @@ import type { Rute } from "@/data/rute";
 import { KRL } from "@/lib/gerbong";
 import { jejak, kedepan, type Aktif, type Garis } from "@/lib/posisi";
 
-// Data GeoJSON turunan dari jadwal satu wilayah.
 export const ruteDipilih = (k: Aktif, d: Data) => {
   const s = d.stasiunRute(k.rute);
   const rel = d.relRute(k.rute);
@@ -19,7 +18,6 @@ export const ruteDipilih = (k: Aktif, d: Data) => {
   return { type: "FeatureCollection" as const, features: [f("lewat", jejak(k, s, rel, Infinity)), f("depan", kedepan(k, s, rel))] };
 };
 
-// Garis tengah peron dan gedung stasiun; gedung peta dasar di dekat garis ini diganti model stasiun (lihat gedung-3d).
 export const lahanStasiun = (peron: Peron[]) => ({
   type: "MultiLineString" as const,
   coordinates: peron.flatMap((p) => {
@@ -32,8 +30,6 @@ export const lahanStasiun = (peron: Peron[]) => ({
 });
 
 type Rantai = { rute: Rute; semua: string[]; garis: Garis };
-// Puluhan variasi rute menumpang rel yang sama. Tiap ruas diambil sekali per kelompok, lalu disambung jadi garis
-// sepanjang mungkin. pisah: garis diputus saat daftar rute yang lewat berubah (tebal garis bergantung padanya).
 export function rantai(d: Data, daftar: Rute[], kelompok: (r: Rute) => string, pisah = false): Rantai[] {
   const lewat = new Map<string, string[]>();
   const kunci = (r: Rute, g: Garis) => `${kelompok(r)}#${d.nomorRuas(g)}`;
@@ -118,13 +114,28 @@ function bangunGeo(d: Data) {
     st.forEach((s, i) => {
       if (peronDi[s.kode]) return;
       const tetangga = st[i + 1] ?? st[i - 1] ?? s;
-      const g: [number, number][] = rel?.[i] ?? (rel?.[i - 1] ? [...rel[i - 1]].reverse() : [[s.lng, s.lat], [tetangga.lng, tetangga.lat]]);
+      const g: [number, number][] =
+        rel?.[i] ??
+        (rel?.[i - 1]
+          ? [...rel[i - 1]].reverse()
+          : [
+              [s.lng, s.lat],
+              [tetangga.lng, tetangga.lat],
+            ]);
       const a = g[0];
       const kx = Math.cos((a[1] * Math.PI) / 180);
       const b = g.find((x) => Math.hypot((x[0] - a[0]) * kx, x[1] - a[1]) * 111_320 > 60) ?? g[g.length - 1];
       const besar = (ruteDiStasiun[s.kode]?.size ?? 0) > 1 || ujung.has(s.kode);
       const gaya = d.gayaRute(r.id);
-      peronDi[s.kode] = { lng: a[0], lat: a[1], arah: Math.atan2(b[1] - a[1], (b[0] - a[0]) * kx), nama: s.nama, besar, modern: ["mrt", "jbdb", "lrtj"].includes(gaya), listrik: KRL.includes(gaya) };
+      peronDi[s.kode] = {
+        lng: a[0],
+        lat: a[1],
+        arah: Math.atan2(b[1] - a[1], (b[0] - a[0]) * kx),
+        nama: s.nama,
+        besar,
+        modern: ["mrt", "jbdb", "lrtj"].includes(gaya),
+        listrik: KRL.includes(gaya),
+      };
     });
   }
   const PERON = Object.values(peronDi);
@@ -144,7 +155,12 @@ function bangunGeo(d: Data) {
     warna: rute.warna,
     d: garis
       .filter((_, i, g) => i % 8 === 0 || i === g.length - 1)
-      .map((t, i) => `${i ? "L" : "M"}${keMini(t).map((n) => n.toFixed(1)).join(" ")}`)
+      .map(
+        (t, i) =>
+          `${i ? "L" : "M"}${keMini(t)
+            .map((n) => n.toFixed(1))
+            .join(" ")}`,
+      )
       .join(""),
   }));
 

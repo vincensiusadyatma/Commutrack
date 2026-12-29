@@ -4,7 +4,6 @@ import { useData } from "@/lib/konteks";
 
 export default function TabStasiun({ q, onStasiun }: { q: string; onStasiun: (kode: string) => void }) {
   const { SEMUA_STASIUN, JALUR } = useData();
-  // warna jalur yang singgah di tiap stasiun
   const warna = useMemo(() => {
     const hasil = new Map<string, Set<string>>();
     for (const { rute, stasiun } of JALUR) for (const { kode } of stasiun) hasil.set(kode, (hasil.get(kode) ?? new Set()).add(rute.warna));

@@ -2,7 +2,6 @@ import { tx } from "@/lib/bahasa";
 import { kembaliSekarang, lajuJam, setelLaju, setelWaktu, waktu } from "@/lib/jam";
 import { jamDari, menitDari } from "@/lib/posisi";
 
-// Penggeser jam dan kecepatan simulasi.
 export default function PanelWaktu({ kini, digeser }: { kini: number; digeser: boolean }) {
   const setelKeMenit = (m: number) => {
     const w = waktu();

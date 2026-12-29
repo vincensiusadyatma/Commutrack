@@ -4,12 +4,10 @@ export type Panel = "mini" | "separuh" | "penuh";
 
 const URUTAN: Panel[] = ["mini", "separuh", "penuh"];
 const berikutnya = (p: Panel) => URUTAN[(URUTAN.indexOf(p) + 1) % URUTAN.length];
-const GESER_MIN_PX = 6; // di bawah ini dianggap ketukan, bukan seretan
-const TINGGI_MINI = 116; // px; bersama TINGGI_SEPARUH sama dengan LETAK_PANEL di App
-export const TINGGI_SEPARUH = 0.56; // bagian layar yang ditutup lembar separuh
+const GESER_MIN_PX = 6;
+const TINGGI_MINI = 116;
+export const TINGGI_SEPARUH = 0.56;
 
-// Panel bawah HP yang bisa ditarik. Selama diseret letaknya ditulis langsung ke DOM (tanpa render ulang React),
-// lalu menempel ke posisi terdekat; sentakan cepat diteruskan ke posisi berikutnya.
 export function useLembar(setPanel: Dispatch<SetStateAction<Panel>>) {
   const lembar = useRef<HTMLElement>(null);
   const mulai = useRef<{ y: number; atas: number; t: number } | null>(null);
@@ -21,7 +19,6 @@ export function useLembar(setPanel: Dispatch<SetStateAction<Panel>>) {
     delete el.dataset.seret;
     el.style.translate = "";
   };
-  // jarak tepi atas lembar dari atas layar setelah digeser sampai titik y
   const letak = (y: number) => Math.min(window.innerHeight - TINGGI_MINI, Math.max(0, mulai.current!.atas + y - mulai.current!.y));
 
   const pegangan = {
@@ -53,7 +50,6 @@ export function useLembar(setPanel: Dispatch<SetStateAction<Panel>>) {
       setPanel(URUTAN[jarak.indexOf(Math.min(...jarak))]);
     },
     onPointerCancel: lepas,
-    // Enter/Spasi dari keyboard (sentuhan dan mouse sudah ditangani onPointerUp)
     onClick(e: MouseEvent) {
       if (e.detail === 0) setPanel(berikutnya);
     },

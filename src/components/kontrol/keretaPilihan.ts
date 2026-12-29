@@ -5,7 +5,6 @@ import { keberangkatan, posisi, sisaMenit, urutan, type Stasiun } from "@/lib/po
 
 const TANPA_STASIUN: Stasiun[] = [];
 
-// Semua angka tentang kereta yang sedang dipilih, untuk kartu, garis jalur atas, dan penanda.
 export function useKeretaPilihan(d: Data, pilihan: Pilihan | null, fokus: unknown, kini: number) {
   const tripKepala = d.TRIPS.find((x) => x.no === pilihan?.no);
   const kepala = fokus && tripKepala ? posisi(tripKepala, d.stasiunRute(tripKepala.rute), kini, d.relRute(tripKepala.rute)) : null;
@@ -33,21 +32,25 @@ export function useKeretaPilihan(d: Data, pilihan: Pilihan | null, fokus: unknow
           .map((i) => ({ nama: urutKepala[i].nama, jam: tripKepala.jam[i], posisi: Math.sign(i - kepala.ke) }))
       : [];
   const tibaAkhir = tripKepala?.jam.at(-1);
-  const susulan =
-    tripKepala && stasiunBerikut[0]
-      ? keberangkatan(
-          searah,
-          d.stasiunRute,
-          stasiunBerikut[0].kode,
-          kini,
-          1,
-        )[0]
-      : undefined;
+  const susulan = tripKepala && stasiunBerikut[0] ? keberangkatan(searah, d.stasiunRute, stasiunBerikut[0].kode, kini, 1)[0] : undefined;
   const progres =
-    kepala && stasiunKepala.length > 1
-      ? Math.min(1, Math.max(0, (kepala.berhenti ? kepala.ke : kepala.ke - 1 + kepala.maju) / (stasiunKepala.length - 1)))
-      : 0;
-  return { tripKepala, kepala, urutKepala, asal, sisaKepala, warnaKepala, layananKepala, mulaiBerikut, stasiunBerikut, sisaStasiun, tigaStasiun, tibaAkhir, susulan, progres };
+    kepala && stasiunKepala.length > 1 ? Math.min(1, Math.max(0, (kepala.berhenti ? kepala.ke : kepala.ke - 1 + kepala.maju) / (stasiunKepala.length - 1))) : 0;
+  return {
+    tripKepala,
+    kepala,
+    urutKepala,
+    asal,
+    sisaKepala,
+    warnaKepala,
+    layananKepala,
+    mulaiBerikut,
+    stasiunBerikut,
+    sisaStasiun,
+    tigaStasiun,
+    tibaAkhir,
+    susulan,
+    progres,
+  };
 }
 
 export type InfoKereta = ReturnType<typeof useKeretaPilihan>;

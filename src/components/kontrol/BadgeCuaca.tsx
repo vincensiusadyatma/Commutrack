@@ -4,7 +4,7 @@ import { faktorSiang } from "@/lib/langit";
 import { jamDari, menitDari, type Stasiun } from "@/lib/posisi";
 import { ChevronUp, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSun, Moon, Sun } from "lucide-react";
 
-const PELUANG_HUJAN = 40; // %, mulai layak diperingatkan
+const PELUANG_HUJAN = 40;
 const jamCuaca = (c: Cuaca) => jamDari(menitDari(new Date(c.ms)));
 
 function IkonCuaca({ cuaca: { kode, ms }, ukuran }: { cuaca: Cuaca; ukuran: string }) {
@@ -21,14 +21,13 @@ function IkonCuaca({ cuaca: { kode, ms }, ukuran }: { cuaca: Cuaca; ukuran: stri
   return malam ? <Moon className={abu} aria-hidden="true" /> : <Sun className={kuning} aria-hidden="true" />;
 }
 
-// Cuaca di stasiun yang sedang dilihat, mengikuti jam di peta; ketuk untuk ramalan beberapa jam ke depan.
 type Props = {
   data: DataCuaca;
   cuaca: Cuaca;
   stasiun: Stasiun;
   efek: boolean;
   onEfek: (nyala: boolean) => void;
-  turun: boolean; // HP: panel geser waktu sedang memakai tempat di atas
+  turun: boolean;
 };
 
 export default function BadgeCuaca({ data, cuaca, stasiun, efek, onEfek, turun }: Props) {

@@ -4,12 +4,10 @@ import { ChevronDown } from "lucide-react";
 import { useData } from "@/lib/konteks";
 import { keberangkatan } from "@/lib/posisi";
 
-// Jadwal sehari penuh dari satu stasiun, per tujuan. Isinya baru dibuat saat dibuka.
 export default function JadwalStasiun({ kode, onKereta }: { kode: string; onKereta: (no: string) => void }) {
   const { TRIPS, stasiunRute, warnaRute } = useData();
   const [buka, setBuka] = useState(false);
   const [tujuan, setTujuan] = useState("");
-  // dihitung dari menit 0, jadi urut menurut jam dalam sehari
   const semua = useMemo(() => (buka ? keberangkatan(TRIPS, stasiunRute, kode, 0, Infinity) : []), [buka, TRIPS, stasiunRute, kode]);
   const arah = useMemo(() => [...new Set(semua.map((b) => b.trip.tujuan))].sort((a, b) => a.localeCompare(b)), [semua]);
   const aktif = arah.includes(tujuan) ? tujuan : arah[0];

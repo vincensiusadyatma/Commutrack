@@ -2,15 +2,11 @@ import type { Peron, Perlintasan, Pohon } from "@/lib/model3d";
 import type { FilterSpecification, Map as MaplibreMap } from "maplibre-gl";
 import { JANGKAU_POHON, mercX, mercY } from "@/lib/langit";
 
-// Pindai sekitar pusat peta: perlintasan sebidang dan lahan untuk pohon.
 type Lapis = { jalan: string[]; rel: string[] };
 const KELAS_JALAN = new Set(["trunk", "primary", "secondary", "tertiary", "minor", "service"]);
 const POTONG_REL = 120;
 const JANGKAU_PALANG_M = 1500;
 
-// Cari perlintasan sebidang di sekitar pusat peta. Rel dipotong ±120 m; tiap potongan = satu kueri kecil
-// ke jalan yang tergambar di layar (pakai indeks petak MapLibre, bukan memindai seluruh tile).
-// Generator: satu kueri per langkah, dicicil antar-frame supaya tidak tersendat.
 export function* cariPerlintasan(map: MaplibreMap, rel: [number, number][][], peron: Peron[], lapis: Lapis, hasil: Perlintasan[], selesai: () => void) {
   const c = map.getCenter();
   const kx = Math.cos((c.lat * Math.PI) / 180);
@@ -23,7 +19,6 @@ export function* cariPerlintasan(map: MaplibreMap, rel: [number, number][][], pe
     const t = Math.max(0, Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy || 1)));
     return Math.hypot(px - t * dx, py - t * dy) * 111_320;
   };
-  // Buang perlintasan yang sudah jauh dari pusat; tanpa ini daftar terus membesar saat peta digeser.
   let buang = false;
   for (let i = hasil.length - 1; i >= 0; i--)
     if (meter(hasil[i].lng - c.lng, hasil[i].lat - c.lat) > JANGKAU_PALANG_M * 1.5) {
@@ -37,7 +32,13 @@ export function* cariPerlintasan(map: MaplibreMap, rel: [number, number][][], pe
   for (const g of rel)
     for (let i = 1; i < g.length; i++) {
       const [a, b] = [g[i - 1], g[i]];
-      if (Math.max(a[0], b[0]) < c.lng - dLng || Math.min(a[0], b[0]) > c.lng + dLng || Math.max(a[1], b[1]) < c.lat - dLat || Math.min(a[1], b[1]) > c.lat + dLat) continue;
+      if (
+        Math.max(a[0], b[0]) < c.lng - dLng ||
+        Math.min(a[0], b[0]) > c.lng + dLng ||
+        Math.max(a[1], b[1]) < c.lat - dLat ||
+        Math.min(a[1], b[1]) > c.lat + dLat
+      )
+        continue;
       const n = Math.max(1, Math.ceil(meter(b[0] - a[0], b[1] - a[1]) / POTONG_REL));
       for (let k = 0; k < n; k++) {
         const p = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n, a[0] + ((b[0] - a[0]) * (k + 1)) / n, a[1] + ((b[1] - a[1]) * (k + 1)) / n];
@@ -55,14 +56,19 @@ export function* cariPerlintasan(map: MaplibreMap, rel: [number, number][][], pe
     const p = map.project([ax, ay]);
     const q = map.project([bx, by]);
     const [x0, x1, y0, y1] = [Math.min(p.x, q.x) - 16, Math.max(p.x, q.x) + 16, Math.min(p.y, q.y) - 16, Math.max(p.y, q.y) + 16];
-    // Lewati potongan di luar layar / di belakang kamera.
     if (!layers.length || !(x1 > 0 && y1 > 0 && x0 < kanvas.clientWidth && y0 < kanvas.clientHeight) || x1 - x0 > kanvas.clientWidth) {
       yield;
       continue;
     }
     const jalan: number[][][] = [];
     const layang: number[][][] = [];
-    for (const f of map.queryRenderedFeatures([[x0, y0], [x1, y1]], { layers })) {
+    for (const f of map.queryRenderedFeatures(
+      [
+        [x0, y0],
+        [x1, y1],
+      ],
+      { layers },
+    )) {
       const g = f.geometry;
       const garis = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
       if (f.properties.class === "rail") {
@@ -97,8 +103,13 @@ export function* cariPerlintasan(map: MaplibreMap, rel: [number, number][][], pe
   if (baru || buang) selesai();
 }
 
-// [peluang pohon per sel 11 m, porsi kelapa] per kelas tutupan lahan OpenMapTiles.
-const KELAS_POHON: Record<string, [number, number]> = { wood: [0.55, 0.25], park: [0.3, 0.35], cemetery: [0.3, 0.1], grass: [0.07, 0.4], farmland: [0.012, 0.75] };
+const KELAS_POHON: Record<string, [number, number]> = {
+  wood: [0.55, 0.25],
+  park: [0.3, 0.35],
+  cemetery: [0.3, 0.1],
+  grass: [0.07, 0.4],
+  farmland: [0.012, 0.75],
+};
 const KELILING = 40_075_016.686;
 const SEL_POHON = 11 / (KELILING * Math.cos((7 * Math.PI) / 180));
 const SEL_REL = 12 / (KELILING * Math.cos((7 * Math.PI) / 180));
@@ -116,8 +127,6 @@ const dalamPoligon = (cincin: number[][][], x: number, y: number) => {
   return d;
 };
 
-// Tanam pohon di hutan/taman/makam/rumput sekitar pusat peta. Titik = grid merkator dunia + acak dari hash sel,
-// jadi hasilnya sama tiap kali dan tidak dobel antar-tile. Menjauhi rel (≥12 m) dan stasiun (100 m).
 export function* cariPohon(map: MaplibreMap, rel: [number, number][][], peron: Peron[], hasil: Map<number, Pohon>, selesai: () => void) {
   const c = map.getCenter();
   const cx = mercX(c.lng);
@@ -135,7 +144,6 @@ export function* cariPohon(map: MaplibreMap, rel: [number, number][][], peron: P
   const stasiun = peron.map((p) => [mercX(p.lng), mercY(p.lat)]);
   const jauhStasiun = 100 / (KELILING * Math.cos((c.lat * Math.PI) / 180));
   const ambil = (sourceLayer: string, filter?: FilterSpecification) => map.querySourceFeatures("openmaptiles", { sourceLayer, filter });
-  // Tiap querySourceFeatures dipisah dengan yield supaya tidak memblokir satu frame penuh.
   const hutan = ambil("landcover", ["in", ["get", "class"], ["literal", ["wood", "grass", "farmland"]]]).map((f) => [String(f.properties.class), f] as const);
   yield;
   const taman = ambil("park").map((f) => ["park", f] as const);
@@ -173,7 +181,14 @@ export function* cariPohon(map: MaplibreMap, rel: [number, number][][], peron: P
           let rapat = false;
           for (let di = -1; di <= 1 && !rapat; di++) for (let dj = -1; dj <= 1 && !rapat; dj++) rapat = dekatRel.has((ri + di) * 4194304 + rj + dj);
           if (rapat || stasiun.some(([sx, sy]) => Math.abs(sx - x) < jauhStasiun && Math.abs(sy - y) < jauhStasiun)) continue;
-          hasil.set(kunci, { mx: x, my: y, jenis: acakSel(i, j, 4) < kelapa ? 1 : 0, besar: 0.75 + 0.55 * acakSel(i, j, 5), putar: acakSel(i, j, 6) * Math.PI * 2, rona: acakSel(i, j, 7) });
+          hasil.set(kunci, {
+            mx: x,
+            my: y,
+            jenis: acakSel(i, j, 4) < kelapa ? 1 : 0,
+            besar: 0.75 + 0.55 * acakSel(i, j, 5),
+            putar: acakSel(i, j, 6) * Math.PI * 2,
+            rona: acakSel(i, j, 7),
+          });
           baru = true;
         }
       yield;

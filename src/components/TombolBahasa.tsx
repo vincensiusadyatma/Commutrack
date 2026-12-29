@@ -1,6 +1,5 @@
 import { gantiBahasa, useBahasa } from "@/lib/bahasa";
 
-// label memakai bahasa tujuan, supaya bisa dibaca orang yang mencarinya
 export default function TombolBahasa({ className = "" }: { className?: string }) {
   const bahasa = useBahasa();
   return (

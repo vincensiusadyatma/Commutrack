@@ -4,7 +4,6 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { PANJANG } from "@/lib/gerbong";
 import { XE } from "./rakit";
 
-// Benda pelengkap: bayangan, sorot lampu, tiang listrik, palang, pohon.
 let bayangan: { geo: THREE.PlaneGeometry; mat: THREE.MeshBasicMaterial } | null = null;
 export const BAYANGAN = () => {
   if (bayangan) return bayangan;
@@ -56,10 +55,8 @@ export const SOROT = () => {
   });
 };
 
-// Berkas cahaya di udara berdebu (volumetrik semu): kulit kerucut yang memudar ke tepi siluetnya, jadi terlihat berisi
-// dari segala arah tanpa menghitung volume per piksel. uv.y = 0 di lampu, 1 di ujung berkas.
 export const KUAT_BERKAS = { value: 0 };
-export const DETIK = { value: 0 }; // menggerakkan debu di dalam berkas
+export const DETIK = { value: 0 };
 export const BAHAN_BERKAS = new THREE.ShaderMaterial({
   uniforms: { kuat: KUAT_BERKAS, detik: DETIK },
   transparent: true,
@@ -92,22 +89,25 @@ void main() {
 }`,
 });
 let berkas: THREE.BufferGeometry | null = null;
-// Lampu depan kereta: menyorot 34 m ke depan dan sedikit menunduk.
 export const BERKAS_KERETA = () =>
-  (berkas ??= new THREE.CylinderGeometry(4.2, 0.35, 34, 28, 1, true).rotateZ(-Math.PI / 2).translate(17, 0, 0).rotateY(0.045).translate(XE + 0.1, 0, 1.6));
+  (berkas ??= new THREE.CylinderGeometry(4.2, 0.35, 34, 28, 1, true)
+    .rotateZ(-Math.PI / 2)
+    .translate(17, 0, 0)
+    .rotateY(0.045)
+    .translate(XE + 0.1, 0, 1.6));
 
 let tiangGeo: THREE.BufferGeometry | null = null;
 export const TIANG = () =>
   (tiangGeo ??= mergeGeometries(
     [
       new THREE.BoxGeometry(0.7, 0.7, 0.4).translate(0, 2.75, 0.2),
-      new THREE.BoxGeometry(0.26, 0.05, 7.2).translate(0, 2.64, 3.6), // profil H
+      new THREE.BoxGeometry(0.26, 0.05, 7.2).translate(0, 2.64, 3.6),
       new THREE.BoxGeometry(0.26, 0.05, 7.2).translate(0, 2.86, 3.6),
       new THREE.BoxGeometry(0.05, 0.2, 7.2).translate(0, 2.75, 3.6),
       new THREE.BoxGeometry(0.1, 2.9, 0.1).translate(0, 1.4, 6.2),
       new THREE.BoxGeometry(0.07, 2.9, 0.07).translate(0, 1.4, 5.2),
       new THREE.BoxGeometry(0.06, 2.5, 0.06).rotateX(-0.42).translate(0, 1.5, 5.7),
-      ...[1.9, 2.1, 2.3].flatMap((y) => [5.2, 6.2].map((z) => new THREE.BoxGeometry(0.22, 0.08, 0.22).translate(0, y, z))), // isolator
+      ...[1.9, 2.1, 2.3].flatMap((y) => [5.2, 6.2].map((z) => new THREE.BoxGeometry(0.22, 0.08, 0.22).translate(0, y, z))),
     ].map((g) => {
       g.deleteAttribute("uv");
       return g;
@@ -118,7 +118,6 @@ export const TIANG_MAKS = 600;
 export const TINGGI_KAWAT = [5.2, 6.2];
 
 let palangCetak: { tiang: Cetak; lengan: Cetak; gardu: Cetak } | null = null;
-// Rangka lokal satu sisi palang: x = arah jalan (menjauh dari rel), y = melintang jalan, tiang di y = -4.2.
 export const PALANG = () => {
   if (palangCetak) return palangCetak;
   const t = new Rakit();
@@ -159,14 +158,18 @@ export const KILAU = () => {
   g.fillRect(0, 0, 64, 64);
   return (kilau = {
     geo: new THREE.PlaneGeometry(1, 1),
-    mat: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
+    mat: new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(c),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+    }),
   });
 };
 
-// Lambert + flat shading: murah per piksel, cocok untuk ratusan pohon low-poly.
 export const BAHAN_POHON = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 let pohonGeo: THREE.BufferGeometry[] | null = null;
-// [rindang, kelapa]; warna tiap bagian bergradasi gelap (bawah) ke terang (atas).
 export const POHON = () => {
   if (pohonGeo) return pohonGeo;
   const w = new THREE.Color();

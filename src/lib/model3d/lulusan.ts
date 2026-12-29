@@ -1,7 +1,5 @@
 import * as THREE from "three";
 
-// Lulusan layar penuh untuk penampil model: tiap shader digambar dengan satu segitiga besar. Semua shadernya didaftarkan
-// dulu, jadi driver bisa mengompilasinya bersamaan di latar belakang sebelum dipakai.
 const LAYAR = "varying vec2 vUv;\nvoid main() {\n  vUv = uv;\n  gl_Position = vec4(position.xy, 0.0, 1.0);\n}";
 export type Lulusan = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
@@ -12,11 +10,17 @@ export function buatLulusan(renderer: THREE.WebGLRenderer) {
   const kamera = new THREE.Camera();
   const semua = new THREE.Group();
   return {
-    // fragmen menerima vUv; tambah: keluarannya dijumlahkan ke isi sasaran
     lulusan(uniforms: Record<string, THREE.IUniform>, fragmen: string, tambah = false): Lulusan {
       const m = new THREE.Mesh(
         segitiga,
-        new THREE.ShaderMaterial({ uniforms, vertexShader: LAYAR, fragmentShader: `varying vec2 vUv;\n${fragmen}`, depthTest: false, depthWrite: false, blending: tambah ? THREE.AdditiveBlending : THREE.NoBlending }),
+        new THREE.ShaderMaterial({
+          uniforms,
+          vertexShader: LAYAR,
+          fragmentShader: `varying vec2 vUv;\n${fragmen}`,
+          depthTest: false,
+          depthWrite: false,
+          blending: tambah ? THREE.AdditiveBlending : THREE.NoBlending,
+        }),
       );
       m.frustumCulled = false;
       semua.add(m);
@@ -26,7 +30,6 @@ export function buatLulusan(renderer: THREE.WebGLRenderer) {
       renderer.setRenderTarget(ke);
       renderer.render(l, kamera);
     },
-    // Minta driver mengompilasi semuanya; sasaran mewakili tujuan gambarnya, karena keluaran ke layar shadernya berbeda.
     susun(sasaran: THREE.WebGLRenderTarget, keLayar?: Lulusan) {
       renderer.setRenderTarget(sasaran);
       const siap = [renderer.compileAsync(semua, kamera)];

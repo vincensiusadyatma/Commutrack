@@ -1,5 +1,3 @@
-// Kirim kesalahan di perangkat pengguna ke server aplikasi ini (/api/galat) supaya terlihat di log server.
-// Hanya pesan teknis dan alamat halaman; tanpa data pribadi. Dibatasi beberapa laporan per kunjungan.
 const MAKS_LAPORAN = 5;
 const sudah = new Set<string>();
 

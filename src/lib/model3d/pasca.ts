@@ -7,13 +7,11 @@ import { buatLulusan, type Lulusan } from "./lulusan";
 import { DETIK } from "./properti";
 import { XE } from "./rakit";
 
-// Pascaproses penampil model: oklusi ambien layar dan cahaya volumetrik (resolusi rendah), pendar bertingkat dari bagian
-// yang menyala, lalu tone mapping ACES dan gradasi warna di lulusan akhir.
 const f = (v: number) => v.toFixed(3);
-const TINGKAT = 6; // pendar: tiap tingkat separuh dari sebelumnya
-const PIKSEL_PENDAR = 57_600; // tingkat pertamanya tetap sebesar ini, supaya lebar pendarnya sama di resolusi apa pun
-const BAGI_UDARA = GPU_LEMAH ? 3 : 2; // oklusi dan cahaya volumetrik dihitung sekian kali lebih kasar
-const BLOK_BAYANG = 256; // ukuran ringkasan peta bayangan; harus membagi habis ukuran petanya
+const TINGKAT = 6;
+const PIKSEL_PENDAR = 57_600;
+const BAGI_UDARA = GPU_LEMAH ? 3 : 2;
+const BLOK_BAYANG = 256;
 const LAPIS_SINAR = 2;
 
 export function buatPasca(renderer: THREE.WebGLRenderer, kamera: THREE.PerspectiveCamera, matahari: THREE.DirectionalLight) {
@@ -23,8 +21,6 @@ export function buatPasca(renderer: THREE.WebGLRenderer, kamera: THREE.Perspecti
   const pendar = Array.from({ length: TINGKAT }, () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }));
   const ukuranUdara = new THREE.Vector2();
 
-  // R oklusi, G cahaya matahari yang dihamburkan debu, B cahaya lampu depan, A jarak. Titik sampelnya digeser menurut pola
-  // 4×4 yang diratakan lagi di bahanRata.
   const bahanUdara = lulusan(
     {
       tDalam: { value: sasaran.depthTexture },
@@ -52,14 +48,12 @@ uniform float malam;
 uniform vec4 badan;
 const int LANGKAH = ${GPU_LEMAH ? 8 : 32};
 const int HALANG = ${GPU_LEMAH ? 7 : 16};
-// titik di ruang kamera dari kedalaman layar, tanpa perkalian matriks penuh
 vec3 titik(vec2 uv) {
   float z = proyeksi[3][2] / (textureLod(tDalam, uv, 0.0).x * 2.0 - 1.0 + proyeksi[2][2]);
   return vec3((uv * 2.0 - 1.0 + proyeksi[2].xy) / vec2(proyeksi[0][0], proyeksi[1][1]) * z, -z);
 }
 float oklusi(vec3 P, float acak) {
   vec2 e = 1.0 / ukuran;
-  // normal dari tetangga yang kedalamannya lebih dekat, supaya tepi benda tidak bergaris
   vec3 kanan = titik(vUv + vec2(e.x, 0.0)) - P;
   vec3 kiri = P - titik(vUv - vec2(e.x, 0.0));
   vec3 atas = titik(vUv + vec2(0.0, e.y)) - P;
@@ -67,7 +61,6 @@ float oklusi(vec3 P, float acak) {
   vec3 N = normalize(cross(abs(kanan.z) < abs(kiri.z) ? kanan : kiri, abs(atas.z) < abs(bawah.z) ? atas : bawah) + vec3(0.0, 0.0, 1e-9));
   float r = min(0.5 * jari * proyeksi[1][1] / -P.z, 0.2);
   float halang = 0.0;
-  // sampelnya spiral: tiap langkah memutar arah yang sama besar
   float a = 6.2831853 * acak;
   vec2 ke = vec2(cos(a), sin(a));
   for (int i = 0; i < HALANG; i++) {
@@ -78,14 +71,11 @@ float oklusi(vec3 P, float acak) {
   }
   return clamp(1.0 - 2.2 * (1.0 - smoothstep(35.0, 90.0, -P.z)) * halang / float(HALANG), 0.0, 1.0);
 }
-// Debu: tipis di luar dan lebih pekat dekat tanah; di dalam gerbong cukup pekat supaya berkas dari jendela terlihat.
 float debu(vec3 p) {
   bool dalam = abs(p.y) < badan.x - 0.08 && p.z > 1.15 && p.z < badan.y - 0.2 && p.x < ${f(XE - 1)} && p.x > ${f(-2 * JARAK_GERBONG - XE + 1)};
   float t = max(p.z + 0.7, 0.0);
   return dalam ? 0.018 + 0.003 * sin(p.x * 2.3 + p.z * 4.0 + detik * 0.5) : 0.0004 + 0.0014 / (1.0 + 0.35 * t * t);
 }
-// Berkas kedua lampu depan. Sampelnya dirapatkan di sekitar titik terdekat ke lampu (sama sudut, bukan sama jarak),
-// jadi pangkal berkas yang terang sekali tidak berbintik.
 float berkasLampu(vec3 asal, vec3 arah, float jauh, float acak) {
   float w = 0.0;
   for (int i = -1; i <= 1; i += 2) {
@@ -105,7 +95,6 @@ void main() {
   float dalam = textureLod(tDalam, vUv, 0.0).x;
   vec3 P = titik(vUv);
   ivec2 petak = ivec2(gl_FragCoord.xy) & 3;
-  // urutan Bayer 4×4
   int b = ((petak.x ^ petak.y) & 1) * 8 + (petak.y & 1) * 4 + (((petak.x ^ petak.y) >> 1) & 1) * 2 + ((petak.y >> 1) & 1);
   float acak = (float(b) + 0.5) / 16.0;
   vec3 asal = duniaKamera[3].xyz;
@@ -113,14 +102,12 @@ void main() {
   float jauh = min(length(arah), 60.0);
   arah = normalize(arah);
   float c = dot(arah, arahSinar);
-  float fase = 0.35 + 0.5 / pow(1.3 - 1.1 * c, 1.5); // Henyey-Greenstein, condong ke depan
+  float fase = 0.35 + 0.5 / pow(1.3 - 1.1 * c, 1.5);
   float sinar = 0.0;
   float lampu = 0.0;
-  // cahayanya sejajar, jadi di peta bayangan sinar pandang ini tetap garis lurus
   vec3 b0 = (matBayang * vec4(asal, 1.0)).xyz;
   vec3 b1 = mat3(matBayang) * arah * jauh;
   for (int i = 0; i < LANGKAH; i++) {
-    // langkahnya merenggang menjauhi kamera
     float u = (float(i) + acak) / float(LANGKAH);
     vec3 p = asal + arah * jauh * u * u;
     vec3 s = b0 + b1 * u * u;
@@ -131,7 +118,6 @@ void main() {
   gl_FragColor = vec4(dalam > 0.99999 ? 1.0 : oklusi(P, acak), sinar * fase * jauh / float(LANGKAH), lampu, -P.z);
 }`,
   );
-  // Rata-rata 4×4 yang menghapus pola geserannya tanpa menyeberangi tepi benda.
   const bahanRata = lulusan(
     { tUdara: { value: udara.texture } },
     `uniform sampler2D tUdara;
@@ -153,7 +139,6 @@ void main() {
 uniform vec2 piksel;
 uniform float ambang;
 void main() {
-  // bobot menurut kecerahan (Karis): satu piksel yang sangat terang tidak membuat pendarnya berkedip
   vec4 s = vec4(0.0);
   for (int x = -1; x <= 1; x += 2) for (int y = -1; y <= 1; y += 2) {
     vec3 w = min(texture2D(tWarna, vUv + vec2(float(x), float(y)) * piksel).rgb, vec3(40.0));
@@ -210,8 +195,6 @@ uniform vec3 warnaSinar;
 uniform float malam;
 #include <tonemapping_pars_fragment>
 void main() {
-  // Perbesar dari resolusi rendah. Di permukaan yang menerus cukup satu bacaan halus; di tepi benda empat tetangganya
-  // ditimbang, dan yang sejarak dengan piksel ini lebih berbobot.
   float z = proyeksi[3][2] / (textureLod(tDalam, vUv, 0.0).x * 2.0 - 1.0 + proyeksi[2][2]);
   vec4 halus = textureLod(tUdara, vUv, 0.0);
   vec3 u = halus.rgb;
@@ -227,28 +210,31 @@ void main() {
     u = t.rgb / t.a;
   }
   vec3 w = texture2D(tWarna, vUv).rgb;
-  // permukaan yang menyala sendiri tidak ikut diteduhkan
   w *= mix(u.r, 1.0, smoothstep(1.1, 2.6, max(w.r, max(w.g, w.b))));
   w += u.g * warnaSinar + u.b * malam * vec3(0.52, 0.46, 0.37);
   w += (0.09 + 0.05 * malam) * texture2D(tPendar, vUv).rgb;
-  // dipanggil langsung: three.js hanya memasang tone mapping sendiri bila keluarannya layar
   vec3 c = sRGBTransferOETF(vec4(ACESFilmicToneMapping(w), 1.0)).rgb;
-  // bayangan sejuk dan sorotan hangat; malam hari lebih sejuk
   float terang = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = mix(vec3(terang), c, 1.12);
   c = mix(c, c * c * (3.0 - 2.0 * c), 0.18);
   c *= mix(mix(vec3(0.97, 0.995, 1.04), vec3(0.93, 0.98, 1.09), malam), vec3(1.02, 1.005, 0.975), smoothstep(0.05, 0.75, terang));
   vec2 e = vUv - 0.5;
   c *= 1.0 - 0.42 * dot(e, e);
-  // kecerahannya dititipkan di alfa untuk penghalus tepi
   gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0, dot(c, vec3(0.3, 0.59, 0.11)));
 }`,
   );
-  // Ringkasan peta bayangan untuk bayangLembut: kedalaman terkecil dan terbesar tiap blok, lalu dilebarkan satu blok ke
-  // semua arah supaya jangkauan sampelnya (14 cm) selalu tercakup. Dihitung hanya saat peta bayangannya berubah.
   const type = renderer.extensions.has("EXT_color_buffer_float") ? THREE.FloatType : THREE.HalfFloatType;
-  const LONGGAR = type === THREE.FloatType ? "0.0" : "0.0005"; // pembulatan setengah presisi tidak boleh menyempitkan batasnya
-  const [blok, batas] = [0, 1].map(() => new THREE.WebGLRenderTarget(BLOK_BAYANG, BLOK_BAYANG, { type, format: THREE.RGFormat, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
+  const LONGGAR = type === THREE.FloatType ? "0.0" : "0.0005";
+  const [blok, batas] = [0, 1].map(
+    () =>
+      new THREE.WebGLRenderTarget(BLOK_BAYANG, BLOK_BAYANG, {
+        type,
+        format: THREE.RGFormat,
+        depthBuffer: false,
+        minFilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
+      }),
+  );
   SERAGAM.batasBayang.value = batas.texture;
   const ringkas = (n: number, dari: string) =>
     lulusan(
@@ -268,15 +254,11 @@ void main() {
   const bahanBlok = ringkas(matahari.shadow.mapSize.x / BLOK_BAYANG, "texelFetch(t, p * n + ivec2(x, y), 0).rr");
   const bahanLebar = ringkas(3, `texelFetch(t, clamp(p + ivec2(x, y) - 1, ivec2(0), ivec2(${BLOK_BAYANG - 1})), 0).rg`);
   bahanLebar.material.uniforms.t.value = blok.texture;
-  // kamera yang hanya melihat mataharinya: merender lewat kamera ini cuma memperbarui peta bayangan
   const hanyaBayangan = new THREE.Camera();
   hanyaBayangan.layers.set(LAPIS_SINAR);
   matahari.layers.enable(LAPIS_SINAR);
 
-  // Tepi dihaluskan sesudah tone mapping (FXAA): jauh lebih murah dari sampel ganda, dan tepi daun ikut halus.
   const jadi = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
-  // FXAA bawaan three.js membaca sembilan titik di setiap piksel; empat pojoknya baru perlu bila pikselnya memang di tepi.
-  // Ambangnya dinaikkan supaya tekstur yang ramai tidak ikut dihaluskan.
   const POJOK = /l\.ne = [\s\S]*?l\.sw = .*?;/;
   const bahanTepi = lulusan(
     { tDiffuse: { value: jadi.texture }, resolution: { value: new THREE.Vector2() } },
@@ -293,7 +275,6 @@ void main() {
 
   return {
     sasaran,
-    // minta driver mengompilasi semua shadernya di latar belakang
     susun: () => susun(udara, bahanTepi),
     aturUkuran(l: number, t: number) {
       sasaran.setSize(l, t);
@@ -306,7 +287,6 @@ void main() {
       jadi.setSize(l, t);
       bahanTepi.material.uniforms.resolution.value.set(1 / l, 1 / t);
     },
-    // Gambar ulang peta bayangan beserta ringkasannya; dipanggil saat kereta berganti atau pintunya bergerak.
     bayangan(scene: THREE.Scene) {
       renderer.shadowMap.needsUpdate = true;
       renderer.setRenderTarget(blok);
@@ -315,7 +295,6 @@ void main() {
       lulus(bahanBlok, blok);
       lulus(bahanLebar, batas);
     },
-    // dalam: 0 di luar, 1 di dalam gerbong; paparan: seterang apa gambarnya sebelum tone mapping ACES
     gambar(scene: THREE.Scene, dalam: number, malam: number, paparan: number) {
       renderer.setRenderTarget(sasaran);
       renderer.render(scene, kamera);

@@ -8,7 +8,6 @@ import type { lahanStasiun } from "@/lib/peta/geo";
 import { bayangGedung, geserBayangan, gradasi, type Suasana } from "@/lib/peta/gaya";
 import { GPU_LEMAH } from "@/lib/peta/mutu";
 
-// Semua sumber dan layer MapLibre milik aplikasi. Urutan di sini = urutan gambar.
 const meterPx = (m: number, min = 0) =>
   [
     "interpolate",
@@ -25,23 +24,34 @@ const OPAS_PILIHAN: ExpressionSpecification = ["interpolate", ["linear"], ["zoom
 type Props = {
   pal: (typeof PALET)["terang" | "gelap"];
   tiga: boolean;
-  lahan: ReturnType<typeof lahanStasiun> | null; // lahan stasiun yang terlihat, bebas dari gedung peta dasar
+  lahan: ReturnType<typeof lahanStasiun> | null;
   suasana: Suasana;
-  cahaya: ReturnType<typeof arahCahaya> | null; // arah matahari atau bulan; null di peta datar
+  cahaya: ReturnType<typeof arahCahaya> | null;
   jangkauan: GeoJSONSourceSpecification["data"];
   garisRute: GeoJSONSourceSpecification["data"];
   garisRel: GeoJSONSourceSpecification["data"];
   titikStasiun: GeoJSONSourceSpecification["data"];
   rutePilih: string | undefined;
   lebarFrek: ExpressionSpecification | number;
-  jalur: string | null; // kunci legenda yang dipilih
+  jalur: string | null;
 };
 
-// memo: Peta dirender ulang tiap detik saat kereta dipilih, sedangkan lapisan hampir tidak pernah berubah.
-export default memo(function LapisanPeta({ pal, tiga, lahan, suasana, cahaya, jangkauan, garisRute, garisRel, titikStasiun, rutePilih, lebarFrek, jalur }: Props) {
+export default memo(function LapisanPeta({
+  pal,
+  tiga,
+  lahan,
+  suasana,
+  cahaya,
+  jangkauan,
+  garisRute,
+  garisRel,
+  titikStasiun,
+  rutePilih,
+  lebarFrek,
+  jalur,
+}: Props) {
   const saring: FilterSpecification = jalur ? ["==", ["get", "kunci"], jalur] : ["has", "kunci"];
   const warna = (jenis: "gedung" | "atap", i: 0 | 1 | 2) => gradasi(PALET.terang[jenis][i], PALET.gelap[jenis][i], suasana);
-  // atap peron di data OSM kalau diekstrusi menutupi kereta, dan gedungnya bertumpuk dengan model stasiun
   const diLuarStasiun: FilterSpecification = lahan ? [">", ["distance", lahan], JARAK_LAHAN_M] : ["all"];
   const dipilih: ExpressionSpecification = ["in", `|${rutePilih}|`, ["get", "rute"]];
   return (
@@ -72,15 +82,13 @@ export default memo(function LapisanPeta({ pal, tiga, lahan, suasana, cahaya, ja
             beforeId="rute-tepi"
             filter={diLuarStasiun}
             paint={{
-              // dinding krem untuk rumah, makin kebiruan seperti kaca untuk gedung tinggi
               "fill-extrusion-color": ["interpolate", ["linear"], TINGGI_GEDUNG, 4, warna("gedung", 0), 22, warna("gedung", 1), 90, warna("gedung", 2)],
               "fill-extrusion-vertical-gradient": true,
               "fill-extrusion-height": TINGGI_GEDUNG,
               "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-              "fill-extrusion-opacity": 1, // tembus pandang memaksa gedung digambar dua kali
+              "fill-extrusion-opacity": 1,
             }}
           />
-          {/* lempeng tipis di puncak gedung: genting untuk rumah, beton untuk gedung tinggi */}
           {!GPU_LEMAH && (
             <Layer
               id="atap-3d"
@@ -199,7 +207,15 @@ export default memo(function LapisanPeta({ pal, tiga, lahan, suasana, cahaya, ja
           type="circle"
           minzoom={ZOOM_LABEL_DETAIL}
           paint={{
-            "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, ["case", ["==", ["get", "transit"], 1], 7.2, 4.5], 13, ["case", ["==", ["get", "transit"], 1], 9.6, 6]],
+            "circle-radius": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              9,
+              ["case", ["==", ["get", "transit"], 1], 7.2, 4.5],
+              13,
+              ["case", ["==", ["get", "transit"], 1], 9.6, 6],
+            ],
             "circle-color": pal.stasiunIsi,
             "circle-stroke-width": ["case", ["==", ["get", "transit"], 1], 3, 2],
             "circle-stroke-color": pal.stasiunGaris,

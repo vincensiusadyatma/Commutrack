@@ -7,7 +7,6 @@ import { TombolTutup } from "./Detail";
 const PORTAL = "https://cctv.jogjakota.go.id";
 const KANAL_JITV = "https://www.youtube.com/channel/UCrWSGmkE4HciRa7VmSdnxZQ/streams";
 
-// tab tidak terlihat: pemutar YouTube dilepas, supaya kuota tidak terus terpakai
 const langgananTampak = (cb: () => void) => {
   document.addEventListener("visibilitychange", cb);
   return () => document.removeEventListener("visibilitychange", cb);
@@ -29,7 +28,6 @@ function PemutarYoutube({ id, judul }: { id: string; judul: string }) {
   );
 }
 
-// Pustaka hls.js baru diunduh bila browser tidak bisa memutar HLS sendiri.
 function PemutarHls({ url, judul }: { url: string; judul: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const [status, setStatus] = useState<"memuat" | "main" | "gagal">("memuat");
@@ -57,7 +55,6 @@ function PemutarHls({ url, judul }: { url: string; judul: string }) {
       v.src = url;
     } else pakaiHls();
 
-    // tab tidak terlihat: jeda, supaya kuota tidak terus terpakai
     const tampak = () => {
       if (document.hidden) v.pause();
       else v.play().catch(() => {});
@@ -86,7 +83,6 @@ function PemutarHls({ url, judul }: { url: string; judul: string }) {
   );
 }
 
-// Siaran langsung satu kamera.
 export default function DetailCctv({ kamera, onTutup }: { kamera: Kamera; onTutup: () => void }) {
   const nama = tx(kamera.nama);
   const judul = tx("Siaran langsung {0}", { 0: nama });
@@ -106,7 +102,9 @@ export default function DetailCctv({ kamera, onTutup }: { kamera: Kamera; onTutu
       </div>
 
       <p className="mt-3 text-kecil leading-snug text-teks-redup">
-        {tx("Siaran bisa tertunda beberapa detik dan memakai kuota data. Posisi kereta di peta dihitung dari jadwal, jadi bisa berbeda dengan yang terlihat di kamera.")}
+        {tx(
+          "Siaran bisa tertunda beberapa detik dan memakai kuota data. Posisi kereta di peta dihitung dari jadwal, jadi bisa berbeda dengan yang terlihat di kamera.",
+        )}
       </p>
       <p className="mt-2 text-kecil text-teks-redup">
         {tx("Sumber:")}{" "}

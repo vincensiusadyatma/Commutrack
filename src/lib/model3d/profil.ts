@@ -2,12 +2,11 @@ import { type V3, type Cat, XE, Rakit } from "./rakit";
 import type { Kuas, KuasSisi } from "./stiker";
 import type { JenisGerbong, KunciGaya } from "@/lib/gerbong";
 
-// Bentuk dan warna tiap tipe rangkaian, mengikuti foto asli di public/foto (lihat GAYA_FOTO di gerbong.ts).
 export type Profil = {
   panto?: boolean;
-  kursi: [string, boolean]; // warna kain; true: bangku menghadap ke depan, false: memanjang di sisi
-  modern?: "kain" | "plastik"; // kereta baru: bangku gantung, layar di atas pintu, sekat kaca, tanpa rak bagasi; isinya bahan bangku
-  pegangan3?: boolean; // gantungan tangan berbentuk segitiga (kereta Jepang)
+  kursi: [string, boolean];
+  modern?: "kain" | "plastik";
+  pegangan3?: boolean;
   lebar: number;
   bawah: number;
   lantai: number;
@@ -19,12 +18,12 @@ export type Profil = {
   kacaPintu: number;
   kaca: [number, number];
   panel: number;
-  palangKaca?: number; // tinggi palang jendela geser
+  palangKaca?: number;
   pintuWarna: Cat;
   garisPintu?: Cat;
-  pitaPintu?: [number, number, string][]; // pita cat sisi yang menerus di daun pintu: [bawah, atas, warna]
-  pegangan?: boolean; // pegangan tangan dan pijakan di tiap pintu
-  lorong: number; // setengah lebar sambungan antargerbong
+  pitaPintu?: [number, number, string][];
+  pegangan?: boolean;
+  lorong: number;
   zona: number;
   kabinSisi: number;
   jendelaKabin?: [number, number, number, number];
@@ -33,10 +32,10 @@ export type Profil = {
   miring: (z: number) => number;
   zBatas: number[];
   xKabin?: number[];
-  sisi: (x: number, z: number, d: number) => Cat; // d = jarak dari ujung hidung kabin
-  alur?: number[]; // ketinggian alur baja mendatar
-  hias?: (k: KuasSisi, kabin: boolean) => void; // lukisan tambahan di sisi, satuan meter (x, z)
-  kacaMuka: [number, number, number]; // setengah lebar, bawah, atas; sedikit lebih besar dari lubang kaca di lukis()
+  sisi: (x: number, z: number, d: number) => Cat;
+  alur?: number[];
+  hias?: (k: KuasSisi, kabin: boolean) => void;
+  kacaMuka: [number, number, number];
   lukis: (k: Kuas) => void;
   logo: { teks: string; warna: string; z: number; led: string };
   atas: (r: Rakit, jenis: JenisGerbong, p: Profil) => void;
@@ -47,7 +46,6 @@ const bulat = (v: number, maks: number, r: number) => {
   const e = v - (maks - r);
   return e > 0 && r > 0 ? r - Math.sqrt(Math.max(0, r * r - e * e)) : 0;
 };
-// Letak permukaan hidung kabin di sumbu x.
 export const hidungX = (p: Profil, y: number, z: number) =>
   Math.max(XE - p.zona + 0.05, XE - p.miring(z) - bulat(Math.abs(y), p.lebar / 2, p.sudut) - bulat(z, p.puncak, p.ujungAtap));
 
@@ -64,7 +62,6 @@ const pantograf = (r: Rakit, x: number, z: number) => {
   for (const y of [-0.32, 0.32]) r.batang(B, [x - 0.55, y, z + 0.2], [lutut[0], y * 0.3, lutut[2]], 0.05);
   r.batang(["cat", "#b3202a"], [x - 0.35, 0, z + 0.18], [x + 0.25, 0, z + 0.5], 0.1);
   r.batang(B, lutut, kepala, 0.045);
-  // dua bilah kontak dengan ujung melengkung turun
   for (const dx of [-0.2, 0.12]) {
     r.kotak(["cat", "#26282b"], kepala[0] + dx - 0.03, kepala[0] + dx + 0.03, -0.62, 0.62, kepala[2] + 0.02, kepala[2] + 0.07);
     for (const s of [-1, 1]) r.batang(B, [kepala[0] + dx, s * 0.62, kepala[2] + 0.05], [kepala[0] + dx, s * 0.92, kepala[2] - 0.13], 0.035);
@@ -72,11 +69,17 @@ const pantograf = (r: Rakit, x: number, z: number) => {
   for (const y of [-0.4, 0.4]) r.batang(B, [kepala[0] - 0.22, y, kepala[2]], [kepala[0] + 0.14, y, kepala[2]], 0.03);
 };
 
-// Unit AC atap: bahu miring, kisi samping, dan kipas.
 const ac = (r: Rakit, x0: number, x1: number, y: number, z: number, tinggi: number, warna: string, kipas = 2) => {
   const W: Cat = ["baja", warna];
   const bahu = z + tinggi * 0.55;
-  r.prisma(W, x0, x1, [[-y, z - 0.16], [y, z - 0.16], [y, bahu], [y - 0.2, z + tinggi], [-y + 0.2, z + tinggi], [-y, bahu]]);
+  r.prisma(W, x0, x1, [
+    [-y, z - 0.16],
+    [y, z - 0.16],
+    [y, bahu],
+    [y - 0.2, z + tinggi],
+    [-y + 0.2, z + tinggi],
+    [-y, bahu],
+  ]);
   const n = Math.max(2, Math.round((x1 - x0) / 0.7));
   const w = (x1 - x0 - 0.3) / n;
   for (let i = 0; i < n; i++) {
@@ -88,29 +91,42 @@ const ac = (r: Rakit, x0: number, x1: number, y: number, z: number, tinggi: numb
     const x = x0 + ((x1 - x0) * (i + 0.5)) / kipas;
     r.silinder(["baja", "#868c93"], Math.min(0.46, y - 0.22), 0.03, x, 0, z + tinggi + 0.012, "z");
     r.silinder(["cat", "#22252a"], Math.min(0.4, y - 0.28), 0.03, x, 0, z + tinggi + 0.02, "z");
-    for (const [dx, dy] of [[0.4, 0], [0, 0.4]]) r.kotak(["baja", "#9aa0a7"], x - dx - 0.012, x + dx + 0.012, -dy - 0.012, dy + 0.012, z + tinggi + 0.035, z + tinggi + 0.045);
+    for (const [dx, dy] of [
+      [0.4, 0],
+      [0, 0.4],
+    ])
+      r.kotak(["baja", "#9aa0a7"], x - dx - 0.012, x + dx + 0.012, -dy - 0.012, dy + 0.012, z + tinggi + 0.035, z + tinggi + 0.045);
   }
 };
 
-// Penutup AC membulat (kereta Jepang): satu lengkung perak di tengah atap.
 const acBulat = (r: Rakit, x0: number, x1: number, y: number, z: number, tinggi: number, warna: string) => {
   const lengkung = Array.from({ length: 9 }, (_, i): [number, number] => [y * Math.cos((i * Math.PI) / 8), z + tinggi * Math.sin((i * Math.PI) / 8) ** 0.7]);
   r.prisma(["baja", warna], x0, x1, [[-y, z - 0.16], [y, z - 0.16], ...lengkung]);
-  for (const x of [x0 + 0.02, (x0 + x1) / 2, x1 - 0.06]) r.prisma(["baja", "#8f969d"], x, x + 0.04, [[-y - 0.01, z - 0.16], [y + 0.01, z - 0.16], ...lengkung.map(([a, b]): [number, number] => [a * 1.01, b + 0.012])]);
-  for (const s of [-1, 1]) for (let x = x0 + 0.3; x < x1 - 0.5; x += 0.62) r.kotak(["cat", "#2b2f35"], x, x + 0.42, s * y - 0.012, s * y + 0.012, z - 0.1, z + 0.06);
+  for (const x of [x0 + 0.02, (x0 + x1) / 2, x1 - 0.06])
+    r.prisma(["baja", "#8f969d"], x, x + 0.04, [
+      [-y - 0.01, z - 0.16],
+      [y + 0.01, z - 0.16],
+      ...lengkung.map(([a, b]): [number, number] => [a * 1.01, b + 0.012]),
+    ]);
+  for (const s of [-1, 1])
+    for (let x = x0 + 0.3; x < x1 - 0.5; x += 0.62) r.kotak(["cat", "#2b2f35"], x, x + 0.42, s * y - 0.012, s * y + 0.012, z - 0.1, z + 0.06);
 };
-// Ventilator kecil berderet di atap.
 const ventilasi = (r: Rakit, xs: number[], z: number, warna: string) => {
-  for (const x of xs) r.prisma(["cat", warna], x - 0.42, x + 0.42, [[-0.5, z - 0.08], [0.5, z - 0.08], [0.42, z + 0.09], [-0.42, z + 0.09]]);
+  for (const x of xs)
+    r.prisma(["cat", warna], x - 0.42, x + 0.42, [
+      [-0.5, z - 0.08],
+      [0.5, z - 0.08],
+      [0.42, z + 0.09],
+      [-0.42, z + 0.09],
+    ]);
 };
 
 const jalurKabel = (r: Rakit, z: number) => {
   for (const s of [-1, 1]) r.kotak(["cat", "#666c73"], -XE + 0.6, XE - 1.6, s * 0.98 - 0.04, s * 0.98 + 0.04, z - 0.1, z + 0.03);
 };
 
-// Bagian bawah muka: rongga perangkai, penutup samping, dan bilah penyapu rel berbentuk V.
 const hidung = (r: Rakit, p: Profil, bilah: string, penutup = "#8d949b") => {
-  const mundur = Math.max(0, p.sudut - 0.3) * 0.75; // tepi mengikuti hidung yang membulat
+  const mundur = Math.max(0, p.sudut - 0.3) * 0.75;
   r.kotak(["cat", "#1b1e22"], XE - 0.9 - mundur, XE - 0.32 - mundur, -1.2, 1.2, 0.5, 1.0);
   for (const s of [-1, 1]) {
     const y: [number, number] = s > 0 ? [0.72, 1.24] : [-1.24, -0.72];
@@ -118,8 +134,11 @@ const hidung = (r: Rakit, p: Profil, bilah: string, penutup = "#8d949b") => {
     r.kotak(["cat", "#24282d"], XE - 0.7 - mundur, XE - 0.36 - mundur, ...y, 0.5, 0.7);
   }
   const W: Cat = ["cat", bilah];
-  // [x, y, bawah, atas] dari tengah ke tepi
-  const t: [number, number, number, number][] = [[XE + 0.1, 0, 0.24, 0.6], [XE + 0.04, 0.55, 0.24, 0.6], [XE - 0.4 - mundur, 1.24, 0.34, 0.62]];
+  const t: [number, number, number, number][] = [
+    [XE + 0.1, 0, 0.24, 0.6],
+    [XE + 0.04, 0.55, 0.24, 0.6],
+    [XE - 0.4 - mundur, 1.24, 0.34, 0.62],
+  ];
   for (const s of [-1, 1])
     for (let i = 1; i < t.length; i++) {
       const [a, b] = s > 0 ? [t[i - 1], t[i]] : [t[i], t[i - 1]];
@@ -133,10 +152,16 @@ const hidung = (r: Rakit, p: Profil, bilah: string, penutup = "#8d949b") => {
       r.tri(["cat", "#2a2d31"], A, D, C);
     }
   for (const y of [-0.62, 0.62]) r.kotak(["cat", "#2a2d31"], XE - 0.4, XE - 0.08, y - 0.04, y + 0.04, 0.42, 0.95);
-  // perangkai otomatis dengan selang udara
   const G: Cat = ["baja", "#5a5f66"];
   r.kotak(G, XE - 0.4, XE + 0.16, -0.1, 0.1, 0.7, 0.88);
-  r.prisma(G, XE + 0.12, XE + 0.34, [[-0.2, 0.62], [0.16, 0.62], [0.2, 0.7], [0.2, 0.96], [-0.16, 0.96], [-0.2, 0.88]]);
+  r.prisma(G, XE + 0.12, XE + 0.34, [
+    [-0.2, 0.62],
+    [0.16, 0.62],
+    [0.2, 0.7],
+    [0.2, 0.96],
+    [-0.16, 0.96],
+    [-0.2, 0.88],
+  ]);
   r.kotak(["cat", "#17191c"], XE + 0.335, XE + 0.35, -0.1, 0.12, 0.7, 0.88);
   for (const s of [-1, 1]) {
     r.batang(KARET, [XE - 0.2, s * 0.34, 0.96], [XE + 0.08, s * 0.38, 0.78], 0.045);
@@ -153,12 +178,18 @@ const spion = (r: Rakit, p: Profil) => {
   }
 };
 
-// Rok penuh selebar badan (Tokyo Metro 7000): bilah bawah, dua sisi berlubang, dan rongga perangkai di tengah.
 const rok = (r: Rakit, warna: string) => {
   const W: Cat = ["cat", warna];
   const [x0, x1] = [XE - 0.34, XE - 0.02];
   r.kotak(["cat", "#17191d"], XE - 0.9, XE - 0.3, -1.25, 1.25, 0.45, 1.0);
-  r.prisma(W, x0, x1, [[-1.2, 0.26], [1.2, 0.26], [1.38, 0.42], [1.38, 0.56], [-1.38, 0.56], [-1.38, 0.42]]);
+  r.prisma(W, x0, x1, [
+    [-1.2, 0.26],
+    [1.2, 0.26],
+    [1.38, 0.42],
+    [1.38, 0.56],
+    [-1.38, 0.56],
+    [-1.38, 0.42],
+  ]);
   for (const s of [-1, 1]) {
     const y = (a: number, b: number): [number, number] => (s > 0 ? [a, b] : [-b, -a]);
     r.kotak(W, x0, x1, ...y(0.58, 0.72), 0.56, 1.0);
@@ -174,7 +205,6 @@ const rok = (r: Rakit, warna: string) => {
 
 const knalpot = (r: Rakit, x: number, z: number) => r.silinder(["cat", "#2c2e31"], 0.14, 0.4, x, 0.35, z + 0.12, "z");
 
-// ---- KRL KfW (INKA-Bombardier i9000): topeng hitam dengan bingkai berwarna dan lampu di punuk atap
 type WarnaKfw = { muka: string; dasar: string; badan: Cat; pintu: Cat; pita?: string; bilah: string; led: [string, string]; kursi: string };
 const kfw = (c: WarnaKfw): Profil => ({
   panto: true,
@@ -211,9 +241,15 @@ const kfw = (c: WarnaKfw): Profil => ({
   alur: [1.27, 1.34, 1.41, 1.48, 1.55, 1.86],
   hias: (k, kabin) => {
     if (!kabin) return;
-    // warna muka menyapu miring ke belakang, dibatasi garis putih
     const sapu = (warna: string, d: number) =>
-      k.poli(warna, [[XE, 3.3], [XE - 1.95 - d, 3.3], [XE - 1.95 - d, 2.9], [XE - 0.75 - d, 1.62], [XE - 0.45 - d, 1.2], [XE, 1.2]]);
+      k.poli(warna, [
+        [XE, 3.3],
+        [XE - 1.95 - d, 3.3],
+        [XE - 1.95 - d, 2.9],
+        [XE - 0.75 - d, 1.62],
+        [XE - 0.45 - d, 1.2],
+        [XE, 1.2],
+      ]);
     sapu(PUTIH, 0.09);
     sapu(c.muka, 0);
   },
@@ -222,10 +258,33 @@ const kfw = (c: WarnaKfw): Profil => ({
     const w = c.muka;
     k.isi(c.dasar, 1.4, 1, 3.66);
     k.isi("#767c83", 1.4, 3.56, 3.66);
-    k.bentuk(PUTIH, [[0, 3.57], [1.4, 3.57], [1.4, 1.62], [0, 1.4, 1.02, 1.42]]);
-    k.bentuk(w, [[0, 3.57], [1.4, 3.57], [1.4, 1.68], [0, 1.46, 1.02, 1.48]]);
-    k.bentuk("#0c0e11", [[0, 3.57], [1.02, 3.57], [1.25, 3.3, 1.25, 3.55], [1.17, 2.2], [0.78, 1.82, 1.14, 1.83], [0, 1.8]]);
-    k.bentuk(w, [[0, 3.6], [0.36, 3.6], [0.46, 3.5, 0.46, 3.6], [0.4, 3.27], [0, 3.27]]);
+    k.bentuk(PUTIH, [
+      [0, 3.57],
+      [1.4, 3.57],
+      [1.4, 1.62],
+      [0, 1.4, 1.02, 1.42],
+    ]);
+    k.bentuk(w, [
+      [0, 3.57],
+      [1.4, 3.57],
+      [1.4, 1.68],
+      [0, 1.46, 1.02, 1.48],
+    ]);
+    k.bentuk("#0c0e11", [
+      [0, 3.57],
+      [1.02, 3.57],
+      [1.25, 3.3, 1.25, 3.55],
+      [1.17, 2.2],
+      [0.78, 1.82, 1.14, 1.83],
+      [0, 1.8],
+    ]);
+    k.bentuk(w, [
+      [0, 3.6],
+      [0.36, 3.6],
+      [0.46, 3.5, 0.46, 3.6],
+      [0.4, 3.27],
+      [0, 3.27],
+    ]);
     k.kaca(1.03, 2.18, 3.2, 0.13);
     k.isi("#0c0e11", 0.028, 2.18, 3.2);
     k.isi("rgba(0,0,0,0.35)", 1.03, 3.1, 3.2, 0.05);
@@ -238,16 +297,35 @@ const kfw = (c: WarnaKfw): Profil => ({
     k.lampu("utama", 1.25, 1.94, 0.04);
     k.isi(PUTIH, 0.13, 1.52, 1.76, 0.12);
     k.isi("#1f5fa8", 0.11, 1.54, 1.74, 0.1);
-    // rongga perangkai, kisi samping, dan garis sambungan badan bawah
     k.isi("#121417", 0.6, 1, 1.3, 0.05);
-    k.poli("#1c1f23", [[0.8, 1.1], [1.2, 1.12], [1.2, 1.27], [0.8, 1.25]]);
-    for (const z of [1.14, 1.18, 1.22]) k.poli("#5b6168", [[0.83, z], [1.17, z + 0.01], [1.17, z + 0.022], [0.83, z + 0.012]]);
+    k.poli("#1c1f23", [
+      [0.8, 1.1],
+      [1.2, 1.12],
+      [1.2, 1.27],
+      [0.8, 1.25],
+    ]);
+    for (const z of [1.14, 1.18, 1.22])
+      k.poli("#5b6168", [
+        [0.83, z],
+        [1.17, z + 0.01],
+        [1.17, z + 0.022],
+        [0.83, z + 0.012],
+      ]);
     k.isi("rgba(74,58,42,0.18)", 1.4, 1, 1.1);
   },
   logo: { teks: "KAI Commuter", warna: "#1d2a6b", z: 1.4, led: "COMMUTER LINE" },
   atas: (r, jenis, p) => {
     const z = p.puncak;
-    for (const [a, b] of jenis === "panto" ? [[-7.8, -3.9], [-0.6, 3.3]] : [[-7.8, -3.9], [2.2, 6.1]]) ac(r, a, b, 1.02, z, 0.3, "#8d949c");
+    for (const [a, b] of jenis === "panto"
+      ? [
+          [-7.8, -3.9],
+          [-0.6, 3.3],
+        ]
+      : [
+          [-7.8, -3.9],
+          [2.2, 6.1],
+        ])
+      ac(r, a, b, 1.02, z, 0.3, "#8d949c");
     ventilasi(r, [-2.4], z, "#7d848b");
     r.kotak(["cat", "#4b5057"], -1.7, -1.0, -0.45, 0.45, z - 0.05, z + 0.2);
     jalurKabel(r, z);
@@ -258,12 +336,26 @@ const kfw = (c: WarnaKfw): Profil => ({
     spion(r, p);
   },
 });
-// Livery merah lin Yogyakarta: badan perak, pintu merah.
-const KRL = kfw({ muka: "#d5202d", dasar: "#aeb4ba", badan: ["baja", "#b4b9bf"], pintu: ["cat", "#b8242f"], bilah: "#d5202d", led: ["YOGYA - PALUR", "#ff4038"], kursi: "#6d4a35" });
-// Livery oranye lin Tanjung Priok: badan putih.
-const KFW = kfw({ muka: "#ef8a22", dasar: "#e6e9eb", badan: ["cat", "#e3e6e8"], pintu: ["cat", "#d5d9dc"], pita: "#ef8a22", bilah: "#b9344a", led: ["TG PRIUK", "#ff4038"], kursi: "#2f5f8f" });
+const KRL = kfw({
+  muka: "#d5202d",
+  dasar: "#aeb4ba",
+  badan: ["baja", "#b4b9bf"],
+  pintu: ["cat", "#b8242f"],
+  bilah: "#d5202d",
+  led: ["YOGYA - PALUR", "#ff4038"],
+  kursi: "#6d4a35",
+});
+const KFW = kfw({
+  muka: "#ef8a22",
+  dasar: "#e6e9eb",
+  badan: ["cat", "#e3e6e8"],
+  pintu: ["cat", "#d5d9dc"],
+  pita: "#ef8a22",
+  bilah: "#b9344a",
+  led: ["TG PRIUK", "#ff4038"],
+  kursi: "#2f5f8f",
+});
 
-// ---- JR East 205: baja nirkarat Jepang, muka datar berbingkai putih, kaca depan tidak simetris
 const MERAH_KCI = "#c91f2e";
 const JR205: Profil = {
   panto: true,
@@ -281,7 +373,11 @@ const JR205: Profil = {
   kaca: [1.94, 2.84],
   panel: 1.6,
   pintuWarna: ["baja", "#aeb4ba"],
-  pitaPintu: [[1.64, 1.8, MERAH_KCI], [1.58, 1.64, PUTIH], [1.55, 1.58, "#24418f"]],
+  pitaPintu: [
+    [1.64, 1.8, MERAH_KCI],
+    [1.58, 1.64, PUTIH],
+    [1.55, 1.58, "#24418f"],
+  ],
   lorong: 0.6,
   zona: 0.6,
   kabinSisi: 1.86,
@@ -300,23 +396,52 @@ const JR205: Profil = {
   alur: [1.14, 1.2, 1.26, 1.32, 1.38, 1.44, 1.5, 1.86],
   hias: (k, kabin) => {
     if (!kabin) return;
-    // samping kabin merah dengan garis putih miring, lalu sapuan merah-putih di belakang pintu masinis
-    k.poli(MERAH_KCI, [[XE, 3.36], [XE - 1.02, 3.36], [XE - 1.02, 1], [XE, 1]]);
-    k.poli("#b4bac0", [[XE - 0.12, 1], [XE - 1.02, 1], [XE - 1.02, 1.74]]);
-    k.poli(PUTIH, [[XE, 1], [XE - 0.14, 1], [XE - 1.02, 1.72], [XE - 1.02, 1.86]]);
-    k.poli(PUTIH, [[XE, 3.36], [XE - 0.1, 3.36], [XE - 0.1, 1], [XE, 1]]);
-    k.poli(MERAH_KCI, [[XE - 1.76, 3.36], [XE - 2.4, 3.36], [XE - 1.9, 1], [XE - 1.76, 1]]);
-    k.poli(PUTIH, [[XE - 2.4, 3.36], [XE - 2.5, 3.36], [XE - 2.0, 1], [XE - 1.9, 1]]);
+    k.poli(MERAH_KCI, [
+      [XE, 3.36],
+      [XE - 1.02, 3.36],
+      [XE - 1.02, 1],
+      [XE, 1],
+    ]);
+    k.poli("#b4bac0", [
+      [XE - 0.12, 1],
+      [XE - 1.02, 1],
+      [XE - 1.02, 1.74],
+    ]);
+    k.poli(PUTIH, [
+      [XE, 1],
+      [XE - 0.14, 1],
+      [XE - 1.02, 1.72],
+      [XE - 1.02, 1.86],
+    ]);
+    k.poli(PUTIH, [
+      [XE, 3.36],
+      [XE - 0.1, 3.36],
+      [XE - 0.1, 1],
+      [XE, 1],
+    ]);
+    k.poli(MERAH_KCI, [
+      [XE - 1.76, 3.36],
+      [XE - 2.4, 3.36],
+      [XE - 1.9, 1],
+      [XE - 1.76, 1],
+    ]);
+    k.poli(PUTIH, [
+      [XE - 2.4, 3.36],
+      [XE - 2.5, 3.36],
+      [XE - 2.0, 1],
+      [XE - 1.9, 1],
+    ]);
   },
   kacaMuka: [1.18, 2.42, 3.36],
   lukis: (k) => {
     k.isi("#c3c9ce", 1.4, 1, 3.68);
     k.isi(PUTIH, 1.37, 1, 3.6, 0.16);
-    // bidang hitam menerus sampai di bawah jendela
     k.isi("#0d1016", 1.24, 2.02, 3.47, 0.15);
     k.isi("#171e30", 1.21, 2.05, 2.42, 0.08);
-    // dilihat dari depan: jendela sempit di kiri, jendela masinis lebar di kanan
-    for (const [a, b] of [[-1.17, -0.6], [-0.51, 1.17]]) {
+    for (const [a, b] of [
+      [-1.17, -0.6],
+      [-0.51, 1.17],
+    ]) {
       k.kotak("#050607", a, b, 2.42, 3.38, 0.1);
       k.lubang(a + 0.045, b - 0.045, 2.465, 3.335, 0.07);
     }
@@ -324,14 +449,12 @@ const JR205: Profil = {
     k.sapu(-0.98, 2.44, -0.74);
     k.sapu(-0.2, 2.44, 0.28);
     k.sapu(0.45, 2.44, 0.92);
-    // pita merah di antara bidang putih, lampu bulat berbingkai krom
     k.isi("#a9b0b7", 1.37, 1.95, 1.968);
     k.isi(MERAH_KCI, 1.4, 1.46, 1.88);
     k.isi("rgba(70,6,14,0.45)", 1.4, 1.46, 1.485);
     k.isi("#d4d9dd", 0.85, 1.9, 1.925, 0.01);
     k.lampu("utama", 1.12, 1.65, 0.115);
     k.lampu("ekor", 1.08, 1.31, 0.075);
-    // pijakan berlubang dan debu rel
     k.isi("#99a0a7", 1.02, 1.08, 1.17);
     for (let y = -0.98; y < 0.98; y += 0.07) k.kotak("#5d646b", y, y + 0.035, 1.1, 1.15);
     k.isi("rgba(74,58,42,0.16)", 1.4, 1, 1.08);
@@ -346,7 +469,6 @@ const JR205: Profil = {
   },
   depan: (r, p) => {
     hidung(r, p, MERAH_KCI, "#25292e");
-    // braket kawat pelindung kaca, pijakan, dan pegangan
     for (const y of [-1.02, -0.62, 0.1, 0.92]) r.kotak(KARET, XE - 0.28, XE - 0.02, y - 0.04, y + 0.04, 3.42, 3.52);
     r.kotak(["baja", "#aab0b6"], XE - 0.1, XE + 0.12, -1.02, 1.02, 1.05, 1.09);
     r.batang(LOGAM, [XE + 0.05, -0.85, 1.92], [XE + 0.05, 0.85, 1.92], 0.026);
@@ -354,7 +476,6 @@ const JR205: Profil = {
   },
 };
 
-// ---- Tokyo Metro 7000: aluminium, muka marun-kuning dengan pintu darurat di tengah dan kaca lebar di kanan
 const MARUN = "#a61f36";
 const KUNING = "#e2b41b";
 const TM7000: Profil = {
@@ -374,7 +495,11 @@ const TM7000: Profil = {
   panel: 1.5,
   palangKaca: 2.4,
   pintuWarna: ["baja", "#bcc1c5"],
-  pitaPintu: [[1.74, 1.88, MERAH_KCI], [1.71, 1.74, PUTIH], [1.57, 1.71, KUNING]],
+  pitaPintu: [
+    [1.74, 1.88, MERAH_KCI],
+    [1.71, 1.74, PUTIH],
+    [1.57, 1.71, KUNING],
+  ],
   lorong: 0.58,
   zona: 0.7,
   kabinSisi: 1.9,
@@ -401,22 +526,25 @@ const TM7000: Profil = {
     k.isi(KUNING, 1.4, 1.487, 2.013);
     k.isi("#f2ede2", 1.4, 1.1, 1.19);
     k.isi("#121417", 0.5, 1, 1.19, 0.05);
-    // jendela sempit kiri, rambu tujuan, dan pintu darurat bernomor rangkaian
     k.kotak("#090b0d", -1.34, -1.02, 2.2, 3.3, 0.12);
     k.lubang(-1.295, -1.065, 2.245, 3.255, 0.09);
     k.kotak("#090b0d", -0.96, -0.26, 3.35, 3.56, 0.05);
     k.teks("TANGERANG", -0.61, 3.45, 0.11, "#f6f7f8", true, false);
-    for (const [a, b, c, d] of [[-0.985, -0.965, 1.22, 3.32], [-0.255, -0.235, 1.22, 3.32], [-0.985, -0.235, 3.3, 3.32], [-0.985, -0.235, 1.22, 1.24]]) k.kotak("rgba(45,4,14,0.7)", a, b, c, d);
+    for (const [a, b, c, d] of [
+      [-0.985, -0.965, 1.22, 3.32],
+      [-0.255, -0.235, 1.22, 3.32],
+      [-0.985, -0.235, 3.3, 3.32],
+      [-0.985, -0.235, 1.22, 1.24],
+    ])
+      k.kotak("rgba(45,4,14,0.7)", a, b, c, d);
     k.kotak("#c9ced2", -0.36, -0.3, 1.95, 2.13, 0.02);
     k.teks("7117", -0.61, 2.24, 0.2, "#fbfbf8", false, false);
-    // kaca masinis dengan kawat pelindung
     k.kotak("#090b0d", -0.2, 1.345, 2.14, 3.55, 0.14);
     k.lubang(-0.14, 1.285, 2.2, 3.49, 0.1);
     k.kisi(-0.14, 1.285, 2.2, 3.49, 0.075, "rgba(10,12,14,0.5)");
     k.kotak("#6b1424", 0, 0.62, 2.22, 2.36, 0.02);
     k.teks("Tangerang", 0.31, 2.29, 0.085, "#ffffff", true, false);
     k.sapu(0.5, 2.18, 0.95);
-    // lampu utama bulat di pita kuning, lampu ekor kotak di bawahnya
     k.lampu("utama", 1.16, 1.75, 0.115);
     for (const s of [-1, 1]) {
       k.kotak("#ece8dd", s * 1.18 - 0.13, s * 1.18 + 0.13, 1.22, 1.43, 0.05);
@@ -428,23 +556,30 @@ const TM7000: Profil = {
   logo: { teks: "KAI Commuter", warna: "#1d2a6b", z: 1.32, led: "COMMUTER LINE" },
   atas: (r, jenis, p) => {
     const z = p.puncak;
-    for (const [a, b] of jenis === "panto" ? [[-6.6, -2.9], [-1.0, 2.7]] : [[-6.6, -2.9], [2.9, 6.6]]) acBulat(r, a, b, 1.1, z, 0.42, "#d3d7da");
+    for (const [a, b] of jenis === "panto"
+      ? [
+          [-6.6, -2.9],
+          [-1.0, 2.7],
+        ]
+      : [
+          [-6.6, -2.9],
+          [2.9, 6.6],
+        ])
+      acBulat(r, a, b, 1.1, z, 0.42, "#d3d7da");
     jalurKabel(r, z);
     if (jenis === "panto") pantograf(r, 5.8, z);
   },
   depan: (r, p) => {
     rok(r, MARUN);
-    // dua antena berkaki di tepi depan atap dan cermin merah di kedua sisi
     for (const y of [0.05, 0.55]) {
       r.silinder(LOGAM, 0.09, 0.08, XE - 0.75, y, p.puncak + 0.02, "z");
       r.silinder(LOGAM, 0.045, 0.3, XE - 0.75, y, p.puncak + 0.2, "z", 0.035);
     }
-    for (const s of [-1, 1]) r.kotak(["cat", "#8d1a2e"], XE - 0.5, XE - 0.42, ...(s > 0 ? [1.41, 1.52] : [-1.52, -1.41]) as [number, number], 1.85, 2.12);
+    for (const s of [-1, 1]) r.kotak(["cat", "#8d1a2e"], XE - 0.5, XE - 0.42, ...((s > 0 ? [1.41, 1.52] : [-1.52, -1.41]) as [number, number]), 1.85, 2.12);
     r.batang(LOGAM, [XE + 0.04, -0.98, 1.25], [XE + 0.04, -0.24, 1.25], 0.03);
   },
 };
 
-// ---- CRRC SFC120-V (CLI-125): topeng hitam mengilap, bingkai merah-jingga, badan perak bercorak lengkung
 const JINGGA = "#ec3b2b";
 const CLI125: Profil = {
   panto: true,
@@ -476,40 +611,112 @@ const CLI125: Profil = {
     return ["baja", "#c1c7cc"];
   },
   hias: (k, kabin) => {
-    // sapuan merah dan putih melengkung di antara pintu, berulang sepanjang rangkaian
     for (const x of kabin ? [-4.8, 0.1] : [-4.8, 4.8]) {
-      k.poli(PUTIH, [[x - 1.7, 1.12], [x + 0.35, 3.32, x + 0.1, 1.5], [x + 0.8, 3.32], [x - 1.1, 1.12, x + 0.5, 1.5]]);
-      k.poli(JINGGA, [[x - 1.1, 1.12], [x + 0.8, 3.32, x + 0.5, 1.5], [x + 1.75, 3.32], [x + 0.2, 1.12, x + 1.5, 1.6]]);
-      k.poli("#a3b0ba", [[x + 0.45, 1.12], [x + 1.95, 3.32, x + 1.75, 1.7], [x + 2.1, 3.32], [x + 0.62, 1.12, x + 1.9, 1.7]]);
+      k.poli(PUTIH, [
+        [x - 1.7, 1.12],
+        [x + 0.35, 3.32, x + 0.1, 1.5],
+        [x + 0.8, 3.32],
+        [x - 1.1, 1.12, x + 0.5, 1.5],
+      ]);
+      k.poli(JINGGA, [
+        [x - 1.1, 1.12],
+        [x + 0.8, 3.32, x + 0.5, 1.5],
+        [x + 1.75, 3.32],
+        [x + 0.2, 1.12, x + 1.5, 1.6],
+      ]);
+      k.poli("#a3b0ba", [
+        [x + 0.45, 1.12],
+        [x + 1.95, 3.32, x + 1.75, 1.7],
+        [x + 2.1, 3.32],
+        [x + 0.62, 1.12, x + 1.9, 1.7],
+      ]);
     }
     if (!kabin) return;
-    k.poli(PUTIH, [[XE, 1.12], [XE - 1.3, 1.12], [XE - 0.7, 1.5, XE - 0.95, 1.2], [XE, 1.5]]);
-    k.poli(JINGGA, [[XE, 3.32], [XE - 0.95, 3.32], [XE - 1.18, 2.1, XE - 1.25, 2.7], [XE - 0.5, 1.34, XE - 1.0, 1.5], [XE, 1.34]]);
+    k.poli(PUTIH, [
+      [XE, 1.12],
+      [XE - 1.3, 1.12],
+      [XE - 0.7, 1.5, XE - 0.95, 1.2],
+      [XE, 1.5],
+    ]);
+    k.poli(JINGGA, [
+      [XE, 3.32],
+      [XE - 0.95, 3.32],
+      [XE - 1.18, 2.1, XE - 1.25, 2.7],
+      [XE - 0.5, 1.34, XE - 1.0, 1.5],
+      [XE, 1.34],
+    ]);
   },
   kacaMuka: [1.1, 2.14, 3.06],
   lukis: (k) => {
     k.isi("#d4d8dc", 1.475, 1, 3.74);
-    k.bentuk(JINGGA, [[0, 3.74], [1.475, 3.74], [1.475, 1.34], [1.05, 1.52, 1.3, 1.36], [0, 1.6]]);
-    k.bentuk("#090b0e", [[0, 3.74], [0.95, 3.74], [1.24, 3.35, 1.2, 3.66], [1.2, 2.05], [0.92, 1.66, 1.17, 1.7], [0, 1.62]]);
-    k.bentuk("#d4d8dc", [[0, 1.63], [0.9, 1.67], [1.3, 1.36, 1.12, 1.44], [1.3, 1], [0, 1]]);
+    k.bentuk(JINGGA, [
+      [0, 3.74],
+      [1.475, 3.74],
+      [1.475, 1.34],
+      [1.05, 1.52, 1.3, 1.36],
+      [0, 1.6],
+    ]);
+    k.bentuk("#090b0e", [
+      [0, 3.74],
+      [0.95, 3.74],
+      [1.24, 3.35, 1.2, 3.66],
+      [1.2, 2.05],
+      [0.92, 1.66, 1.17, 1.7],
+      [0, 1.62],
+    ]);
+    k.bentuk("#d4d8dc", [
+      [0, 1.63],
+      [0.9, 1.67],
+      [1.3, 1.36, 1.12, 1.44],
+      [1.3, 1],
+      [0, 1],
+    ]);
     k.kaca(1.05, 2.18, 3.02, 0.12);
     k.isi("rgba(6,8,10,0.55)", 1.05, 2.92, 3.02, 0.04);
     k.sapu(-0.55, 2.2, -0.1);
     k.led("CIKARANG", 0.42, 3.14, 3.3, "#ffb02e");
     k.teks("KAI", 0, 2.02, 0.17, "#ffffff");
     k.teks("Commuter", 0, 1.86, 0.08, "#ffffff", false, false);
-    // lampu LED tipis miring di kiri-kanan logo
-    k.sorot("utama", [[0.48, 1.86], [0.95, 2.02], [0.99, 1.93], [0.52, 1.78]]);
-    k.sorot("ekor", [[1.0, 2.05], [1.12, 2.12], [1.14, 2.02], [1.03, 1.95]]);
+    k.sorot("utama", [
+      [0.48, 1.86],
+      [0.95, 2.02],
+      [0.99, 1.93],
+      [0.52, 1.78],
+    ]);
+    k.sorot("ekor", [
+      [1.0, 2.05],
+      [1.12, 2.12],
+      [1.14, 2.02],
+      [1.03, 1.95],
+    ]);
     k.teks("CLI-125", 0, 1.5, 0.09, "#2b2f35", false, false);
-    k.poli("#2c3036", [[0.6, 1], [1.28, 1], [1.32, 1.26], [0.68, 1.22]]);
-    k.poli("#0e1013", [[0.74, 1.04], [1.12, 1.05], [1.16, 1.18], [0.78, 1.16]]);
+    k.poli("#2c3036", [
+      [0.6, 1],
+      [1.28, 1],
+      [1.32, 1.26],
+      [0.68, 1.22],
+    ]);
+    k.poli("#0e1013", [
+      [0.74, 1.04],
+      [1.12, 1.05],
+      [1.16, 1.18],
+      [0.78, 1.16],
+    ]);
     k.isi("#101215", 0.55, 1, 1.24, 0.05);
   },
   logo: { teks: "KAI Commuter", warna: "#1d2a6b", z: 1.36, led: "COMMUTER LINE" },
   atas: (r, jenis, p) => {
     const z = p.puncak;
-    for (const [a, b] of jenis === "panto" ? [[-7.6, -3.4], [-1.4, 2.8]] : [[-7.6, -3.4], [2.4, 6.6]]) ac(r, a, b, 1.05, z, 0.24, "#c5cad0");
+    for (const [a, b] of jenis === "panto"
+      ? [
+          [-7.6, -3.4],
+          [-1.4, 2.8],
+        ]
+      : [
+          [-7.6, -3.4],
+          [2.4, 6.6],
+        ])
+      ac(r, a, b, 1.05, z, 0.24, "#c5cad0");
     jalurKabel(r, z);
     if (jenis === "panto") pantograf(r, 5.8, z);
   },
@@ -556,12 +763,24 @@ const PRAMEKS: Profil = {
     k.isi("#eef0ea", 1.495, 1, 3.68);
     k.isi("#b8bbbf", 1.495, 3.54, 3.68);
     k.isi("#4f5560", 1.495, 1, 1.46);
-    k.poli("#e2452d", [[-0.01, 1.6], [0.95, 1.6], [1.18, 2.0], [1.3, 3.1], [1.12, 3.54], [-0.01, 3.54]]);
+    k.poli("#e2452d", [
+      [-0.01, 1.6],
+      [0.95, 1.6],
+      [1.18, 2.0],
+      [1.3, 3.1],
+      [1.12, 3.54],
+      [-0.01, 3.54],
+    ]);
     k.isi("#101216", 1.04, 1.8, 3.04, 0.16);
     k.kaca(0.94, 2.24, 2.96, 0.08);
     k.wiper(0.94, 2.24);
     k.teks("KAI", 0, 2.02, 0.28, "#ffffff");
-    k.poli("#1a1d21", [[0.72, 1.5], [1.28, 1.52], [1.42, 1.78], [0.88, 1.68]]);
+    k.poli("#1a1d21", [
+      [0.72, 1.5],
+      [1.28, 1.52],
+      [1.42, 1.78],
+      [0.88, 1.68],
+    ]);
     k.lampu("utama", 0.98, 1.6, 0.07);
     k.lampu("ekor", 1.24, 1.64, 0.06);
     k.lampu("utama", 0.15, 3.3, 0.1);
@@ -569,7 +788,11 @@ const PRAMEKS: Profil = {
   },
   logo: { teks: "KAI", warna: "#d63a29", z: 1.86, led: "PRAMEKS" },
   atas: (r, _j, p) => {
-    for (const [a, b] of [[-7.2, -4.4], [4.4, 7.2]]) ac(r, a, b, 0.95, p.puncak, 0.34, "#a3a8ae");
+    for (const [a, b] of [
+      [-7.2, -4.4],
+      [4.4, 7.2],
+    ])
+      ac(r, a, b, 0.95, p.puncak, 0.34, "#a3a8ae");
     for (const x of [-2.4, 2.4]) r.kotak(["cat", "#8d9297"], x - 0.8, x + 0.8, -0.3, 0.3, p.puncak - 0.05, p.puncak + 0.1);
     knalpot(r, 0, p.puncak);
   },
@@ -615,13 +838,24 @@ const YIA: Profil = {
   lukis: (k) => {
     k.isi(HIJAU[1], 1.495, 1, 3.72);
     k.isi("#2c3137", 1.2, 3.3, 3.72, 0.2);
-    k.poli("#22262b", [[-0.01, 1.5], [0.72, 1.5], [1.0, 2.0], [1.14, 3.36], [-0.01, 3.36]]);
+    k.poli("#22262b", [
+      [-0.01, 1.5],
+      [0.72, 1.5],
+      [1.0, 2.0],
+      [1.14, 3.36],
+      [-0.01, 3.36],
+    ]);
     k.kaca(0.98, 2.04, 2.96, 0.1);
     k.wiper(0.98, 2.04);
     k.led("BANDARA YIA", 0.5, 3.03, 3.21);
     k.isi("#f3f4f6", 0.44, 1.6, 1.93, 0.08);
     k.teks("KAI", 0, 1.765, 0.27, "#1d4f9e");
-    k.poli("#14171a", [[0.62, 1.68], [1.0, 1.62], [1.14, 1.9], [0.72, 1.86]]);
+    k.poli("#14171a", [
+      [0.62, 1.68],
+      [1.0, 1.62],
+      [1.14, 1.9],
+      [0.72, 1.86],
+    ]);
     k.lampu("utama", 0.82, 1.77, 0.07);
     k.lampu("ekor", 1.02, 1.77, 0.055);
     k.lampu("utama", 0.55, 3.42, 0.05);
@@ -652,7 +886,7 @@ const MRT: Profil = {
   panel: 1.6,
   pintuWarna: ["baja", "#a9b0b8"],
   lorong: 0.95,
-  zona: 2.25, // pintu depan (sampai 7,65 m) harus bebas dari hidung yang melengkung
+  zona: 2.25,
   kabinSisi: 2.33,
   sudut: 1.0,
   ujungAtap: 0.5,
@@ -671,10 +905,21 @@ const MRT: Profil = {
     k.isi("#a4aab1", 1.475, 1, 3.62);
     k.isi("#1f2a63", 1.475, 1, 1.9);
     k.isi("#0d0f12", 1.36, 1.55, 3.46, 0.42);
-    k.poli("#1f2a63", [[-0.01, 1], [1.3, 1], [1.36, 1.9], [0.9, 1.62], [-0.01, 1.5]]);
+    k.poli("#1f2a63", [
+      [-0.01, 1],
+      [1.3, 1],
+      [1.36, 1.9],
+      [0.9, 1.62],
+      [-0.01, 1.5],
+    ]);
     k.garis("#2f8cff", 0.05, [-1.4, 1.95], [0, 1.08], [1.4, 1.95]);
     k.kaca(1.12, 2.04, 3.02, 0.24);
-    k.poli("#0d0f12", [[0.34, 2.04], [0.38, 2.04], [0.38, 3.02], [0.34, 3.02]]);
+    k.poli("#0d0f12", [
+      [0.34, 2.04],
+      [0.38, 2.04],
+      [0.38, 3.02],
+      [0.34, 3.02],
+    ]);
     k.wiper(1.1, 2.04);
     k.led("MRT", 0.28, 3.1, 3.28);
     k.teks("MRT", 0.42, 1.84, 0.2, "#ffffff");
@@ -684,7 +929,11 @@ const MRT: Profil = {
   },
   logo: { teks: "MRT Jakarta", warna: "#1f2a63", z: 1.53, led: "MRT JAKARTA" },
   atas: (r, jenis, p) => {
-    for (const [a, b] of [[-8.4, -4], [-2.4, 2.4]]) ac(r, a, b, 0.95, p.puncak, 0.24, "#c9ced4");
+    for (const [a, b] of [
+      [-8.4, -4],
+      [-2.4, 2.4],
+    ])
+      ac(r, a, b, 0.95, p.puncak, 0.24, "#c9ced4");
     r.kotak(["baja", "#9ca2a9"], 4, jenis === "panto" ? 4.6 : 7.6, -0.8, 0.8, p.puncak - 0.1, p.puncak + 0.18);
     if (jenis === "panto") pantograf(r, 5.8, p.puncak);
   },
@@ -722,10 +971,24 @@ const JBDB: Profil = {
   },
   hias: (k, kabin) => {
     if (!kabin) return;
-    // garis putih melengkung turun ke hidung, dan bidang hitam menyatu dengan kaca depan
-    k.poli(MERAH_LRT[1], [[XE, 1.76], [XE - 4.4, 1.76], [XE - 4.4, 1.5], [XE, 1.5]]);
-    k.poli("#eceef1", [[XE - 4.4, 1.76], [XE, 1.2, XE - 1.7, 1.74], [XE, 1.02], [XE - 4.4, 1.58, XE - 1.9, 1.5]]);
-    k.poli("#14171b", [[XE - 2.45, 3.05], [XE - 0.5, 2.75, XE - 1.1, 3.05], [XE - 0.9, 1.9, XE - 0.5, 2.1], [XE - 2.45, 1.8]]);
+    k.poli(MERAH_LRT[1], [
+      [XE, 1.76],
+      [XE - 4.4, 1.76],
+      [XE - 4.4, 1.5],
+      [XE, 1.5],
+    ]);
+    k.poli("#eceef1", [
+      [XE - 4.4, 1.76],
+      [XE, 1.2, XE - 1.7, 1.74],
+      [XE, 1.02],
+      [XE - 4.4, 1.58, XE - 1.9, 1.5],
+    ]);
+    k.poli("#14171b", [
+      [XE - 2.45, 3.05],
+      [XE - 0.5, 2.75, XE - 1.1, 3.05],
+      [XE - 0.9, 1.9, XE - 0.5, 2.1],
+      [XE - 2.45, 1.8],
+    ]);
   },
   kacaMuka: [1.0, 2.04, 3.12],
   lukis: (k) => {
@@ -736,14 +999,23 @@ const JBDB: Profil = {
     k.wiper(0.95, 2.08);
     k.led("LRT", 0.26, 3.16, 3.33);
     k.teks("KAI", 0, 1.8, 0.24, "#ffffff");
-    k.poli("#f4f5f7", [[0.88, 1.62], [1.1, 1.72], [1.22, 2.12], [1.04, 1.92]]);
+    k.poli("#f4f5f7", [
+      [0.88, 1.62],
+      [1.1, 1.72],
+      [1.22, 2.12],
+      [1.04, 1.92],
+    ]);
     k.lampu("utama", 1.05, 1.82, 0.07);
     k.lampu("ekor", 0.8, 1.6, 0.055);
     k.isi("#15171a", 0.6, 1, 1.24, 0.05);
   },
   logo: { teks: "LRT Jabodebek", warna: "#ffffff", z: 1.35, led: "LRT JABODEBEK" },
   atas: (r, _j, p) => {
-    for (const [a, b] of [[-7.4, -2.4], [2.4, 7.4]]) ac(r, a, b, 0.85, p.puncak, 0.26, "#c3c7cd");
+    for (const [a, b] of [
+      [-7.4, -2.4],
+      [2.4, 7.4],
+    ])
+      ac(r, a, b, 0.85, p.puncak, 0.26, "#c3c7cd");
     r.kotak(["cat", "#8d9297"], -1.2, 1.2, -0.4, 0.4, p.puncak - 0.05, p.puncak + 0.12);
   },
   depan: (r, p) => hidung(r, p, "#22262c", "#2c3138"),
@@ -793,9 +1065,24 @@ const LRTJ: Profil = {
   },
   logo: { teks: "LRT Jakarta", warna: "#d7263d", z: 1.5, led: "LRT JAKARTA" },
   atas: (r, _j, p) => {
-    for (const [a, b] of [[-6.4, -1.6], [1.6, 6.4]]) ac(r, a, b, 0.85, p.puncak, 0.24, "#c3c7cd");
+    for (const [a, b] of [
+      [-6.4, -1.6],
+      [1.6, 6.4],
+    ])
+      ac(r, a, b, 0.85, p.puncak, 0.24, "#c3c7cd");
   },
   depan: (r, p) => hidung(r, p, "#5b6067", "#d9dce0"),
 };
 
-export const PROFIL: Record<KunciGaya, Profil> = { krl: KRL, kfw: KFW, jr205: JR205, tm7000: TM7000, cli125: CLI125, prameks: PRAMEKS, yia: YIA, mrt: MRT, jbdb: JBDB, lrtj: LRTJ };
+export const PROFIL: Record<KunciGaya, Profil> = {
+  krl: KRL,
+  kfw: KFW,
+  jr205: JR205,
+  tm7000: TM7000,
+  cli125: CLI125,
+  prameks: PRAMEKS,
+  yia: YIA,
+  mrt: MRT,
+  jbdb: JBDB,
+  lrtj: LRTJ,
+};

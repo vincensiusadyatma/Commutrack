@@ -1,5 +1,3 @@
-// Tema terang/gelap. Pilihan pengguna disimpan di localStorage; tanpa pilihan, ikut pengaturan sistem.
-// Atribut data-tema di <html> diset oleh skrip di layout sebelum halaman tampil (tanpa kedip).
 import { ambil, taruh } from "./simpan";
 
 export type Tema = "terang" | "gelap";
@@ -15,7 +13,6 @@ export const temaEfektif = (): Tema => {
 
 export const langgananTema = (cb: () => void) => {
   const mq = mediaGelap();
-  // tema diganti di tab lain: atribut CSS di tab ini ikut diganti, bukan hanya gaya peta
   const dariTabLain = () => {
     const s = ambil(KUNCI_TEMA);
     if (s) document.documentElement.dataset.tema = s;
@@ -35,5 +32,5 @@ export const gantiTema = () => {
   const baru: Tema = temaEfektif() === "gelap" ? "terang" : "gelap";
   taruh(KUNCI_TEMA, baru);
   document.documentElement.dataset.tema = baru;
-  window.dispatchEvent(new Event(KUNCI_TEMA)); // beri tahu komponen di tab ini
+  window.dispatchEvent(new Event(KUNCI_TEMA));
 };

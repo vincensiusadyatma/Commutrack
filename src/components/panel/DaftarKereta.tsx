@@ -19,12 +19,10 @@ type Props = {
   onKereta: (no: string) => void;
 };
 
-// filter arah + jadwal hari ini: yang sedang berjalan di atas, lalu yang paling dekat berangkat
 export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan, batas, onTambah, onKereta }: Props) {
   const { RUTE, TRIPS: trips, stasiunRute, relRute, grupRute } = useData();
   const ruteDari = (id: string) => RUTE.find((r) => r.id === id)!;
-  const cari = useDeferredValue(q).trim().toLowerCase(); // mengetik tidak menunggu ribuan baris disaring
-  // pilihan arah mengikuti sistem yang dipilih; bila arah lama tidak ada lagi, kembali ke "semua"
+  const cari = useDeferredValue(q).trim().toLowerCase();
   const tujuanList = useMemo(
     () => [...new Set(trips.filter((t) => sistem === "semua" || grupRute(t.rute) === sistem).map((t) => t.tujuan))].sort((a, b) => a.localeCompare(b)),
     [trips, sistem, grupRute],
@@ -32,7 +30,6 @@ export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan
   const tujuanAktif = tujuanList.includes(tujuan) ? tujuan : "semua";
   const daftarKereta = useMemo(() => {
     const cocok = (s: string) => s.toLowerCase().includes(cari);
-    // nama stasiun yang dilewati juga dicari (minimal 3 huruf, supaya tidak terlalu banyak yang cocok)
     const ruteLewat = new Set(cari.length < 3 ? [] : RUTE.filter((r) => stasiunRute(r.id).some((s) => cocok(s.nama))).map((r) => r.id));
     const hasil = trips.filter(
       (t) =>
@@ -74,8 +71,7 @@ export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan
       </div>
       <ul className="-mx-2">
         {now === null
-          ? // jadwal belum siap (sebelum jam pertama terbaca): kerangka kosong
-            Array.from({ length: 5 }, (_, i) => (
+          ? Array.from({ length: 5 }, (_, i) => (
               <li key={i} className="p-2" aria-hidden="true">
                 <Skeleton />
               </li>
@@ -85,7 +81,6 @@ export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan
               const k = kereta.find((x) => x.no === t.no);
               const st = status(t, s, now);
               const lagi = menitTrip(t)[0] - now;
-              // bagian perjalanan yang sudah ditempuh, sama dengan garis jalur di atas peta
               const maju = k ? (k.berhenti ? k.ke : k.ke - 1 + k.maju) / Math.max(1, s.length - 1) : 0;
               return (
                 <li key={t.no} className="[contain-intrinsic-size:auto_4.5rem] [content-visibility:auto]">
@@ -110,7 +105,9 @@ export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan
                         </span>
                       )}
                     </span>
-                    <span className={`shrink-0 text-kecil font-semibold tabular-nums ${st === "berjalan" ? "text-aksen-teks" : st === "belum" ? "text-teks" : "text-teks-redup"}`}>
+                    <span
+                      className={`shrink-0 text-kecil font-semibold tabular-nums ${st === "berjalan" ? "text-aksen-teks" : st === "belum" ? "text-teks" : "text-teks-redup"}`}
+                    >
                       {st === "berjalan" ? tx("Berjalan") : st === "selesai" ? tx("Selesai") : lagi < 60 ? formatLagi(lagi) : tx("Belum berangkat")}
                     </span>
                   </button>
@@ -124,7 +121,8 @@ export default function DaftarKereta({ now, kereta, q, sistem, tujuan, setTujuan
           onClick={onTambah}
           className="mt-3 min-h-11 w-full rounded-xl md:min-h-9 bg-kartu px-4 text-isi font-medium text-teks transition-colors hover:bg-garis focus-visible:outline-2 focus-visible:outline-teks"
         >
-          {tx("Tampilkan lebih banyak (")}{daftarKereta.length - batas} {tx("lagi)")}
+          {tx("Tampilkan lebih banyak (")}
+          {daftarKereta.length - batas} {tx("lagi)")}
         </button>
       )}
       {now !== null && daftarKereta.length === 0 && <KosongCari teks={q} />}

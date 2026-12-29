@@ -16,43 +16,63 @@ import { type V3, XE } from "./rakit";
 import { ukuranRuang } from "./ruang";
 import { lepasBahan } from "./stiker";
 
-// Penampil satu rangkaian kereta dari dekat: bentuk kereta yang sama dengan di peta, tetapi isinya sungguhan, bahannya
-// berpeta normal dan kekasaran, dan cahayanya lewat pascaproses yang tidak mungkin dipasang di kanvas peta.
 const LAYAR_BESAR = Math.max(window.innerWidth, window.innerHeight) > 1000;
-const SKALA = !LAYAR_BESAR ? 2 : GPU_LEMAH ? 3 : 4; // ketajaman lukisan badan; selalu lebih besar dari SKALA_PETA
-const SIANG = 8.25 * 60; // menit; matahari pagi menerangi muka dan sisi kereta
+const SKALA = !LAYAR_BESAR ? 2 : GPU_LEMAH ? 3 : 4;
+const SIANG = 8.25 * 60;
 const MALAM = 19.5 * 60;
-const MS_LAMBAT = 21; // rata-rata di atas ini berarti di bawah 48 gambar per detik
-// Piksel yang dihitung saat ada yang bergerak, dan untuk satu gambar tajam begitu semuanya diam.
+const MS_LAMBAT = 21;
 const PIKSEL_GERAK = GPU_LEMAH ? 900_000 : 2_600_000;
 const PIKSEL_DIAM = GPU_LEMAH ? 1_900_000 : 4_000_000;
-const TERANG_PANTUL = [1, 0.9]; // kekuatan pantulan siang dan malam
-const JEDA_TAJAM = 8; // frame tanpa gerak sebelum gambar tajamnya dibuat
+const TERANG_PANTUL = [1, 0.9];
+const JEDA_TAJAM = 8;
 
-// [letak kamera, titik yang dilihat] dalam meter; gerbong depan berpusat di x = 0 dan menghadap +x. Sudut dari dalam
-// gerbong dihitung dari ukuran ruangnya.
 const SUDUT = {
-  luar: () => [[17, -13, 5], [0, 0, 1.9]],
-  muka: () => [[XE + 8, -1.8, 2.5], [XE - 1, 0, 2.15]],
-  samping: () => [[0, -17, 2.8], [0, 0, 2]],
-  jendela: ({ xb, zl }) => [[xb - 0.9, 0.12, zl + 1.6], [xb - 4.1, -0.1, zl + 1.36]],
-  kabin: ({ xb, zl }) => [[xb + 0.34, -0.42, zl + 1.62], [xb + 1.7, 0.2, zl + 1.02]],
-  atap: () => [[XE + 3, -8.5, 11], [-3, 0, 3]],
-  roda: () => [[XE - 0.4, -4.4, 0.8], [XE - 3.1, 0, 0.7]],
+  luar: () => [
+    [17, -13, 5],
+    [0, 0, 1.9],
+  ],
+  muka: () => [
+    [XE + 8, -1.8, 2.5],
+    [XE - 1, 0, 2.15],
+  ],
+  samping: () => [
+    [0, -17, 2.8],
+    [0, 0, 2],
+  ],
+  jendela: ({ xb, zl }) => [
+    [xb - 0.9, 0.12, zl + 1.6],
+    [xb - 4.1, -0.1, zl + 1.36],
+  ],
+  kabin: ({ xb, zl }) => [
+    [xb + 0.34, -0.42, zl + 1.62],
+    [xb + 1.7, 0.2, zl + 1.02],
+  ],
+  atap: () => [
+    [XE + 3, -8.5, 11],
+    [-3, 0, 3],
+  ],
+  roda: () => [
+    [XE - 0.4, -4.4, 0.8],
+    [XE - 3.1, 0, 0.7],
+  ],
 } satisfies Record<string, (u: ReturnType<typeof ukuranRuang>) => [V3, V3]>;
 export type SudutKamera = keyof typeof SUDUT;
 const DI_DALAM: SudutKamera[] = ["jendela", "kabin"];
 
 const jeda = () => new Promise((r) => setTimeout(r));
-// Segitiga dengan semua atribut yang dipakai kereta, untuk mengompilasi shadernya sebelum bentuk aslinya selesai dirakit.
 const CONTOH = new THREE.BufferGeometry();
-for (const [nama, n] of [["position", 3], ["normal", 3], ["color", 3], ["uv", 2], ["geser", 1]] as const) CONTOH.setAttribute(nama, new THREE.BufferAttribute(new Float32Array(3 * n), n));
+for (const [nama, n] of [
+  ["position", 3],
+  ["normal", 3],
+  ["color", 3],
+  ["uv", 2],
+  ["geser", 1],
+] as const)
+  CONTOH.setAttribute(nama, new THREE.BufferAttribute(new Float32Array(3 * n), n));
 
 export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
   renderer.shadowMap.enabled = true;
-  // Peta bayangan dibaca mentah supaya lebar penumbranya bisa dihitung. Adegannya diam, jadi peta itu cukup digambar ulang
-  // saat ada yang berubah, dan karena itu boleh sangat besar.
   renderer.shadowMap.type = THREE.BasicShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.domElement.className = "block h-full w-full";
@@ -60,10 +80,10 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
 
   const scene = new THREE.Scene();
   const kabut = new THREE.FogExp2("#ffffff", 0.0038);
-  const KABUT = new THREE.Color(0.66, 0.77, 0.86); // sedikit lebih biru dan gelap dari cakrawala
+  const KABUT = new THREE.Color(0.66, 0.77, 0.86);
   scene.fog = kabut;
   const cahaya = buatCahaya(scene, false);
-  scene.remove(cahaya.tanah, cahaya.langit); // lantai adegan ini menerima bayangan sendiri; cahaya langitnya dari pantulan
+  scene.remove(cahaya.tanah, cahaya.langit);
   const { matahari } = cahaya;
   matahari.shadow.mapSize.setScalar(GPU_LEMAH || !LAYAR_BESAR ? 2048 : 4096);
   matahari.shadow.normalBias = 0.02;
@@ -82,18 +102,16 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
   });
   const pasca = buatPasca(renderer, kamera, matahari);
 
-  // ---- ukuran, mengikuti wadah; resolusi geraknya turun bertahap bila GPU tidak kuat
   const rasioUntuk = (piksel: number) => Math.min(window.devicePixelRatio, 2, Math.sqrt(piksel / Math.max(1, wadah.clientWidth * wadah.clientHeight)));
-  let turun = 1; // pengali resolusi gerak
-  let tajam = false; // yang tampil sekarang gambar tajamnya
-  let basi = true; // gambar di layar harus dibuat ulang walau tidak ada yang bergerak
-  let ruang = 0; // 0 di luar, 1 di dalam gerbong: sudut pandang melebar dan mata menyesuaikan terangnya
+  let turun = 1;
+  let tajam = false;
+  let basi = true;
+  let ruang = 0;
   const aturKamera = () => {
     const { clientWidth: w, clientHeight: h } = wadah;
     const tegak = kamera.aspect < 1;
     kamera.fov = THREE.MathUtils.lerp(tegak ? 42 : 32, tegak ? 78 : 58, ruang);
-    kamera.near = ruang ? 0.08 : 0.5; // di luar bidang dekatnya jauh, supaya daun pintu gerbong belakang tidak berebut kedalaman
-    // layar tegak: gambar dinaikkan sedikit karena tombol-tombol menutupi bagian bawah
+    kamera.near = ruang ? 0.08 : 0.5;
     if (tegak) kamera.setViewOffset(w, h, 0, 0.08 * h, w, h);
     else kamera.clearViewOffset();
     kamera.updateProjectionMatrix();
@@ -112,16 +130,13 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
   pengamat.observe(wadah);
   ubahUkuran();
 
-  // ---- lingkungan, disiapkan sekali saat tipe pertama dibuka
   const pm = new THREE.PMREMGenerator(renderer);
   const potret = (letak: V3) => pm.fromScene(scene, 0, 0.08, 500, { position: new THREE.Vector3(...letak) });
   let menit = SIANG;
-  // Matahari, langit, lampu, dan semua yang ikut jam. Mengembalikan seberapa malam.
   const aturJam = () => {
     const { f, malam } = cahaya.atur(menit, 0, false, 0);
-    // cahaya utama serong dari depan kiri: sisi kereta yang dilihat kamera ikut terang, dan sinarnya masuk lewat jendela
     cahaya.arahMatahari.set(0.6, -0.62, 0.52).normalize();
-    matahari.intensity *= 1.35; // langitnya sudah tidak ditambah cahaya hemisfer, jadi mataharinya boleh lebih kuat
+    matahari.intensity *= 1.35;
     const warna = langitPada(menit, false);
     const u = dunia!.latar.langit.material.uniforms;
     u.atas.value.set(warna["sky-color"]);
@@ -129,16 +144,17 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
     u.arahSinar.value.copy(cahaya.arahMatahari);
     u.siang.value = f;
     kabut.color.copy(u.ufuk.value).multiply(KABUT);
-    SERAGAM.langitDalam.value.copy(u.ufuk.value).lerp(u.atas.value, 0.12).multiplyScalar(0.02 + 1.25 * f);
-    // lampu gerbong menyala sepanjang hari, tetapi baru berpendar saat gelap
+    SERAGAM.langitDalam.value
+      .copy(u.ufuk.value)
+      .lerp(u.atas.value, 0.12)
+      .multiplyScalar(0.02 + 1.25 * f);
     SERAGAM.lampuDalam.value.set("#fff1dc").multiplyScalar(2.1 + 2.6 * malam);
     dunia!.bahan.lampu.color.copy(SERAGAM.lampuDalam.value);
-    dunia!.bahan.tutup.color.setScalar(0.03 + 0.5 * f); // tanpa cahaya sendiri, jadi terangnya ditiru dari jam
+    dunia!.bahan.tutup.color.setScalar(0.03 + 0.5 * f);
     return malam;
   };
-  // Arah cahayanya tetap sepanjang hari, jadi bayangan hanya berubah saat keretanya berganti atau pintunya bergerak.
   const perbaruiBayangan = () => {
-    cahaya.aturBayangan(-19, 0, 32, 1, 1); // seluruh rangkaian dan tanah di sekitar gerbong depan
+    cahaya.aturBayangan(-19, 0, 32, 1, 1);
     const { left, right, top, bottom, near, far } = matahari.shadow.camera;
     SERAGAM.ukurBayang.value.set(1 / (right - left), 1 / (top - bottom), far - near);
     const [mendatar, tegak, keMatahari] = SERAGAM.sumbuBayang.value;
@@ -152,20 +168,17 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
     permukaan: ReturnType<typeof siapkanPermukaan>;
     latar: ReturnType<typeof buatLatar>;
     bahan: ReturnType<typeof bahanKereta>;
-    isi: THREE.MeshStandardMaterial[]; // bahan isi gerbong
-    // kedalaman saja, dan daun pintunya ikut bergeser: untuk peta bayangan, dan untuk mengisi kedalaman isi gerbong
+    isi: THREE.MeshStandardMaterial[];
     geser: THREE.Material;
     isian: THREE.Material;
-    kasar: THREE.WebGLRenderTarget; // langit sederhana yang menerangi potretan lingkungannya
+    kasar: THREE.WebGLRenderTarget;
     pantulan: Pantulan;
-    siap: Promise<unknown>; // shader pascaproses
+    siap: Promise<unknown>;
     terpanggang?: Promise<void>;
   };
   let dunia: Dunia | null = null;
   let menungguDunia: Promise<void> | null = null;
   const siapkanDunia = async () => {
-    // Shader permukaan dan pascaproses tidak bergantung pada adegannya, jadi diminta paling awal: driver mengompilasinya di
-    // latar belakang selagi yang lain dikerjakan.
     const permukaan = siapkanPermukaan(renderer);
     const siap = pasca.susun();
     await jeda();
@@ -177,8 +190,6 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
     dunia = { permukaan, latar: buatLatar(scene, permukaan.peta), bahan, isi, geser, isian, kasar: pm.fromScene(langitPantul()), pantulan: [], siap };
     scene.environment = dunia.kasar.texture;
   };
-  // Pantulan siang dan malam dipotret dari adegannya sendiri. Yang dibuat hanya untuk jam yang dituju; pasangannya menyusul
-  // saat jamnya diganti, dan pertukarannya disamarkan dengan meredup sebentar.
   const lengkapiPantulan = () => {
     const { pantulan, kasar, isi } = dunia!;
     const k = +(menitTuju === MALAM);
@@ -187,7 +198,6 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
     menit = menitTuju;
     aturJam();
     if (!pantulan[k]) {
-      // lingkungannya saja, tanpa kereta dan bayangannya
       scene.environment = kasar.texture;
       kereta!.rangkaian.visible = false;
       perbaruiBayangan();
@@ -198,33 +208,31 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
     const { texture } = pantulan[k];
     scene.environment = texture;
     scene.environmentIntensity = TERANG_PANTUL[k];
-    // selagi isi gerbong dipotret, langit luar yang diredupkan menggantikan pantulannya
     for (const m of isi) Object.assign(m, { envMap: texture, envMapIntensity: 0.3 });
     kereta!.pantulan[k] = potret([0, 0, SERAGAM.probe.value.z]);
     for (const m of isi) m.envMapIntensity = 1;
     menit = lama;
   };
 
-  // ---- rangkaian yang sedang ditampilkan
   type Kereta = {
     gambar: THREE.Texture;
     rangkaian: THREE.Group;
-    pengisi: THREE.Group; // isi gerbong depan tanpa warna, digambar lebih dulu saat kamera di dalamnya
+    pengisi: THREE.Group;
     pantulan: Pantulan;
     rinci: { geo: THREE.BufferGeometry; batas: number[]; x: number }[];
     buang: { dispose(): void }[];
   };
   let kereta: Kereta | null = null;
-  let giliran = 0; // naik tiap ganti tipe; perakitan yang tertinggal berhenti
+  let giliran = 0;
   let lepas = false;
-  let menyiapkan = true; // belum ada yang boleh digambar
-  let saatTampil: (() => void) | null = null; // dipanggil sesudah tipe yang baru pertama kali tergambar
+  let menyiapkan = true;
+  let saatTampil: (() => void) | null = null;
   let tipe: KunciGaya = "krl";
   let sudutKini: SudutKamera = "luar";
   let pintu = 0;
   let pintuTuju = 0;
   let menitTuju = SIANG;
-  const bekas: THREE.Material[] = []; // bahan lukisan tipe sebelumnya, ditahan sampai shadernya dipakai tipe berikutnya
+  const bekas: THREE.Material[] = [];
   const bongkar = () => {
     if (!kereta) return;
     scene.remove(kereta.rangkaian);
@@ -237,14 +245,13 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
     const k = +(malam > 0.5);
     const pilih = (p: Pantulan) => (p[k] ?? p[1 - k])!.texture;
     scene.environment = pilih(dunia!.pantulan);
-    // ditulis tiap frame, karena cahaya.atur() juga mengisinya untuk peta
     scene.environmentIntensity = TERANG_PANTUL[k] * Math.min(1, 0.25 + 3 * Math.abs(malam - 0.5));
     for (const m of dunia!.isi) m.envMap = pilih(kereta!.pantulan);
   };
 
   let lalu = performance.now();
   let id = 0;
-  let diam = 0; // frame berturut-turut tanpa gerak
+  let diam = 0;
   let selang = false;
   let hitung = 0;
   let jumlahMs = 0;
@@ -275,16 +282,14 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
       kendali.target.lerp(tuju.ke, a);
       if (kamera.position.distanceTo(tuju.dari) < 0.02) tuju = null;
     }
-    // Tidak ada yang berubah: GPU dibiarkan diam, kecuali untuk satu gambar tajam sesudah sebentar.
     if (kendali.update(dt) || bergerak) diam = 0;
     else if (++diam !== JEDA_TAJAM && !basi) return;
-    if (tajam !== (diam >= JEDA_TAJAM)) {
+    if (tajam !== diam >= JEDA_TAJAM) {
       tajam = !tajam;
       ubahUkuran();
     }
     basi = false;
     if (dalam && !tuju) {
-      // di dalam gerbong kamera tidak menembus dinding, lantai, dan langit-langit
       const { xb, yw, zl, zp } = ukuranRuang(PROFIL[tipe], true);
       const [belakang, depan] = sudutKini === "kabin" ? [xb + 0.2, xb + 1.05] : [-XE + 0.4, xb - 0.25];
       batasDalam.min.set(belakang, 0.3 - yw, zl + 0.5);
@@ -304,17 +309,17 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
     if (Math.abs(pintu - pintuTuju) < 0.001) pintu = pintuTuju;
     SERAGAM.bukaPintu.value = pintu * (PROFIL[tipe].lebarPintu / 2 - 0.05);
 
-    DETIK.value = (DETIK.value + dt) % 3600; // awan dan debu ikut berhenti selama tidak digambar
+    DETIK.value = (DETIK.value + dt) % 3600;
     const malam = aturJam();
     aturPantulan(malam);
-    // bayangan daun pintu yang sedang bergerak cukup diperbarui selang satu frame
     if (pintu !== pintuLama && (pintu === pintuTuju || (selang = !selang))) perbaruiBayangan();
     pandang.copy(kendali.target).sub(kamera.position).setZ(0).normalize().setZ(0.55);
     SERAGAM.arahTepi.value.copy(pandang).normalize();
     kereta!.pengisi.visible = dalam;
     const { x: kx, y: ky, z: kz } = kamera.position;
-    dunia!.latar.aturRinci(sudutKini === "jendela" ? Infinity : dalam ? 8 : Math.hypot(Math.max(0, Math.abs(kx - 6) - 24), Math.max(0, Math.abs(ky) - 3.4), kz));
-    // Bingkai jendela, pegangan, dan pegas gerbong yang jauh lebih tipis dari satu piksel: digambar pun hanya jadi bintik.
+    dunia!.latar.aturRinci(
+      sudutKini === "jendela" ? Infinity : dalam ? 8 : Math.hypot(Math.max(0, Math.abs(kx - 6) - 24), Math.max(0, Math.abs(ky) - 3.4), kz),
+    );
     for (const { geo, batas, x } of kereta!.rinci) {
       const jauh = Math.hypot(Math.max(0, Math.abs(kx - x) - XE), ky, kz - 2);
       geo.setDrawRange(0, batas[jauh < 18 ? batas.length - 1 : 1]);
@@ -332,8 +337,11 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
     kendali.minDistance = dalam ? 0.25 : 2;
     kendali.maxDistance = dalam ? 9 : 62;
     kendali.maxPolarAngle = dalam ? 2.6 : 1.6;
-    // layar tegak: kamera mundur supaya bagian yang sama tetap masuk
-    if (!dalam) dari.sub(ke).multiplyScalar(Math.max(1, 1.15 / kamera.aspect)).add(ke);
+    if (!dalam)
+      dari
+        .sub(ke)
+        .multiplyScalar(Math.max(1, 1.15 / kamera.aspect))
+        .add(ke);
     if (!langsung) tuju = { dari, ke };
     else {
       ruang = +dalam;
@@ -346,9 +354,6 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
 
   return {
     sudut,
-    // Rakit satu tipe kereta. Pekerjaannya dipecah per gerbong dan per tekstur supaya layar persiapan sempat diperbarui, dan
-    // shadernya dikompilasi driver di latar belakang selagi bentuknya dirakit. onMaju: 0..1, dan 1 baru sesudah keretanya
-    // tergambar.
     async tampilkan(g: KunciGaya, onMaju: (maju: number) => void) {
       const ini = ++giliran;
       const usang = () => ini !== giliran;
@@ -375,9 +380,11 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
       for (const m of isi) m.envMap = scene.environment;
       const jenis: JenisGerbong[] = g === "lrtj" ? ["depan", "belakang"] : ["depan", "panto", "belakang"];
       const stiker = jenis.map((j) => stikerPamer(g, j === "belakang", SKALA, olahStiker(permukaan.peta)));
-      const contoh = new THREE.Group().add(...[...Object.values(bahan), isian, ...stiker.flatMap(({ sisi, muka }) => [sisi, muka])].map((m) => new THREE.Mesh(CONTOH, m)));
+      const contoh = new THREE.Group().add(
+        ...[...Object.values(bahan), isian, ...stiker.flatMap(({ sisi, muka }) => [sisi, muka])].map((m) => new THREE.Mesh(CONTOH, m)),
+      );
       scene.add(contoh);
-      renderer.setRenderTarget(pasca.sasaran); // varian shader yang sama dengan yang dipakai saat menggambar
+      renderer.setRenderTarget(pasca.sasaran);
       const siap = renderer.compileAsync(scene, kamera);
       scene.remove(contoh);
       buangBekas();
@@ -391,8 +398,6 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
         const gerbong = new THREE.Group();
         gerbong.position.x = -i * JARAK_GERBONG;
         if (j === "belakang") gerbong.rotation.z = Math.PI;
-        // Pengisi kedalaman lebih dulu, supaya isi gerbong yang tersembunyi tidak ikut dihitung. Yang tembus pandang:
-        // kaca dalam, lukisan sisi, lukisan muka, lalu kaca luar.
         const pasang = (geo: THREE.BufferGeometry, mat: THREE.Material, urut: number) => {
           const m = new THREE.Mesh(geo, mat);
           m.renderOrder = urut;
@@ -405,7 +410,7 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
         for (const { geo, batas } of bentuk.bagian) baru.rinci.push({ geo, batas, x: gerbong.position.x });
         for (const { geo, mat } of bentuk.bagian) pasang(geo, mat, mat === bahan.tutup ? -1 : mat.transparent ? 4 : 0);
         for (const { geo, mat } of bentuk.isi) {
-          pasang(geo, mat, 1 + i / 10); // yang dekat kamera dalam lebih dulu
+          pasang(geo, mat, 1 + i / 10);
           if (i || mat.transparent) continue;
           const m = new THREE.Mesh(geo, isian);
           m.renderOrder = 0.9;
@@ -418,13 +423,16 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
         onMaju(0.2 + (0.4 * (i + 1)) / jenis.length);
       }
       await (dunia.terpanggang ??= permukaan.panggang((m) => onMaju(0.6 + 0.15 * m)));
-      const tekstur = new Set([baru.gambar, ...stiker.flatMap(({ sisi, muka }) => [sisi, muka]).flatMap((m) => [m.map, m.emissiveMap, m.normalMap, m.roughnessMap])]);
+      const tekstur = new Set([
+        baru.gambar,
+        ...stiker.flatMap(({ sisi, muka }) => [sisi, muka]).flatMap((m) => [m.map, m.emissiveMap, m.normalMap, m.roughnessMap]),
+      ]);
       for (const t of tekstur) {
         if (!t) continue;
         await jeda();
         if (usang()) return;
         renderer.initTexture(t);
-        (t.image as HTMLCanvasElement).width = 0; // sudah tersalin ke GPU; kanvasnya sendiri memakan puluhan MB
+        (t.image as HTMLCanvasElement).width = 0;
       }
       onMaju(0.85);
       await Promise.all([siap, dunia.siap]);
@@ -434,7 +442,7 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
       if (usang()) return;
       perbaruiBayangan();
       lengkapiPantulan();
-      lalu = performance.now(); // persiapan yang lama tidak dihitung sebagai frame lambat
+      lalu = performance.now();
       saatTampil = () => onMaju(1);
       menyiapkan = false;
       basi = true;

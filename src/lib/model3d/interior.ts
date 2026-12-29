@@ -2,11 +2,7 @@ import * as THREE from "three";
 import { BAHAN, keWarna, kilap } from "./rakit";
 import { PROFIL } from "./profil";
 
-// Isi gerbong di balik kaca: bukan geometri, tapi dihitung per piksel dengan menembakkan sinar pandang ke ruang kotak
-// (interior mapping). Bangku, tiang, gantungan tangan, layar, dan penumpang (elipsoid) punya kedalaman dan bayangan
-// sendiri tanpa tambahan segitiga; biayanya hanya di piksel kaca.
-export const HEMAT = { value: 0 }; // 1: isi gerbong diganti warna rata-rata
-// Bangku tiap tipe kereta, urut sesuai PROFIL: warna kain, dan 1 bila menghadap ke depan.
+export const HEMAT = { value: 0 };
 const KURSI = {
   value: Object.values(PROFIL).map(({ kursi: [warna, lintang] }) => {
     const { r, g, b } = keWarna(warna);
@@ -14,22 +10,19 @@ const KURSI = {
   }),
 };
 
-// Bagian bawah badan lebih teduh: langit tertutup badan sendiri dan tanah.
 export const OKLUSI_KERETA = "mix(0.62, 1.0, smoothstep(0.6, 2.1, vObj.z))";
 
 const UMUM = `
 varying vec3 vArah;
-flat varying vec3 vGerbong; // nomor gerbong, jarak antarpintu (negatif: ada pintu di tengah), kode tipe
+flat varying vec3 vGerbong;
 uniform float hemat;
 uniform vec4 kursi[${KURSI.value.length}];
-// benda terdekat sejauh ini: jarak, normal, warna, dan seberapa ia menyala sendiri
 float tH;
 vec3 nH;
 vec3 wH;
 float gH;
 float acak(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 vec3 acak3(float n) { return vec3(acak(n), acak(n + 3.1), acak(n + 7.7)); }
-// arah nol membuat pembagian tak hingga
 vec3 aman(vec3 d) { return d + (1.0 - step(vec3(1e-4), abs(d))) * 2e-4; }
 bool kena(float t) { return t > 0.0 && t < tH; }
 void bidang(float t, vec3 n, vec3 w, float g) {
@@ -48,7 +41,6 @@ void elips(vec3 o, vec3 d, vec3 c, vec3 r, vec3 w) {
   float t = (-m - sqrt(q)) / k;
   if (kena(t)) bidang(t, normalize((a + b * t) / r), w, 0.0);
 }
-// dasar: telapak kaki (berdiri) atau dudukan (duduk); hadap: arah muka
 void orang(vec3 o, vec3 d, vec3 dasar, vec3 hadap, bool duduk, vec3 baju, vec3 rambut, vec3 kulit, vec3 celana) {
   float badan = duduk ? 0.3 : 1.06;
   elips(o, d, dasar + vec3(0.0, 0.0, badan), vec3(0.2, 0.2, 0.33) - 0.06 * abs(hadap), baju);
@@ -67,7 +59,6 @@ vec3 terangi(vec3 z) {
 
 const GERBONG = `
 ${UMUM}
-// jarak (bertanda) ke tengah pintu terdekat
 float kePintu(float x) {
   float j = abs(vGerbong.y);
   return (fract(x / j + (vGerbong.y < 0.0 ? 0.5 : 0.0)) - 0.5) * j;
@@ -83,7 +74,6 @@ vec3 isiGerbong(vec3 o, vec3 d, float px) {
   vec3 kain = bangku.rgb;
   vec3 logam = vec3(0.66, 0.68, 0.7);
 
-  // kotak ruangan: dinding seberang, lantai/langit-langit, ujung gerbong
   float tx = max(0.0, (sign(d.x) * 9.8 - o.x) / d.x);
   float ty = max(0.0, (sign(d.y) * 1.32 - o.y) / d.y);
   float tz = max(0.0, ((d.z > 0.0 ? 3.3 : 1.15) - o.z) / d.z);
@@ -95,7 +85,6 @@ vec3 isiGerbong(vec3 o, vec3 d, float px) {
     if (abs(abs(h.y) - 0.3) < 0.012) w = vec3(0.12);
     if (dp < 0.66 && abs(h.y) > 0.98) w = fract((h.x + h.y) / 0.09) < 0.5 || px > 0.04 ? vec3(0.74, 0.5, 0.05) : vec3(0.6, 0.4, 0.04);
     if (!lintang) {
-      // teduh di kolong bangku dan di kaki penumpang yang berdiri
       w *= 1.0 - 0.6 * smoothstep(0.62, 1.1, abs(h.y)) * step(0.88, dp);
       float c = floor(h.x / 0.8);
       float b = benih(c, 1);
@@ -106,7 +95,6 @@ vec3 isiGerbong(vec3 o, vec3 d, float px) {
     bool lampu = abs(abs(h.y) - 0.52) < 0.07;
     bidang(tH, vec3(0.0, 0.0, -1.0), lampu ? mix(vec3(0.92), vec3(2.6, 2.5, 2.3), malam) : abs(h.y) < 0.2 ? vec3(0.4) : vec3(0.76), float(lampu));
   } else if (tH == ty) {
-    // dinding seberang: daun pintu, jendela di antaranya, layar di atas pintu, poster di atas jendela
     float u = dp - 0.95;
     float panjang = abs(vGerbong.y) - 1.9;
     float lebar = panjang / max(1.0, ceil(panjang / 1.65));
@@ -125,12 +113,10 @@ vec3 isiGerbong(vec3 o, vec3 d, float px) {
     } else if (u > 0.05 && h.z > 2.95 && h.z < 3.22 && fract(u / 0.62) > 0.08) w = h.z < 3.02 ? vec3(0.9) : 0.15 + 0.7 * acak3(floor(u / 0.62) + floor(h.x / 3.0));
     bidang(tH, vec3(0.0, s, 0.0), w, g);
   } else {
-    // ujung: sambungan terbuka memperlihatkan gerbong sebelah
     bool lorong = abs(h.y) < 0.62 && h.z < 3.02;
     bidang(tH, vec3(-sign(d.x), 0.0, 0.0), lorong ? vec3(0.2 + 0.2 * smoothstep(1.2, 3.0, h.z)) : abs(h.y) < 0.7 && h.z < 3.1 ? vec3(0.15) : vec3(0.74), lorong ? 1.0 : 0.0);
   }
 
-  // dudukan bangku: satu bidang mendatar untuk semua bangku
   float t = (1.6 - o.z) / d.z;
   vec3 q = o + d * t;
   float a = abs(q.y);
@@ -140,7 +126,6 @@ vec3 isiGerbong(vec3 o, vec3 d, float px) {
     q = o + d * t;
     a = abs(q.y);
     if (kena(t) && a > 0.32 && a < 1.28 && fract(q.x / 0.95) > 0.9 && abs(kePintu(q.x)) > 1.0) bidang(t, vec3(0.0, 0.0, 1.0), vec3(0.8, 0.8, 0.77), 0.0);
-    // sandaran: bidang tegak tiap 0,95 m, dilihat dari depan atau dari belakang
     for (int i = 0; i < 3; i++) {
       float x = d.x > 0.0 ? (floor(o.x / 0.95 + 0.1) + 1.0 + float(i)) * 0.95 - 0.095 : (floor(o.x / 0.95) - float(i)) * 0.95;
       t = (x - o.x) / d.x;
@@ -151,14 +136,12 @@ vec3 isiGerbong(vec3 o, vec3 d, float px) {
     }
   } else {
     if (kena(t) && a > 0.78 && a < 1.3 && abs(kePintu(q.x)) > 0.9) bidang(t, vec3(0.0, 0.0, 1.0), kain * (abs(fract(q.x / 0.5) - 0.5) > 0.47 ? 0.45 : 1.0) * (a > 1.18 ? 0.6 : 1.0), 0.0);
-    // muka dudukan dan sandaran bangku seberang
     t = (-s * 0.78 - o.y) / d.y;
     q = o + d * t;
     if (kena(t) && q.z > 1.24 && q.z < 1.6 && abs(kePintu(q.x)) > 0.9) bidang(t, vec3(0.0, s, 0.0), q.z > 1.49 ? kain * 0.8 : logam * (fract(q.z / 0.05) < 0.4 && px < 0.03 ? 0.4 : 0.7), 0.0);
     t = (-s * 1.2 - o.y) / d.y;
     q = o + d * t;
     if (kena(t) && q.z > 1.6 && q.z < 2.1 && abs(kePintu(q.x)) > 0.9) bidang(t, normalize(vec3(0.0, s, 0.35)), kain * (abs(fract(q.x / 0.5) - 0.5) > 0.47 ? 0.5 : q.z > 2.04 ? 1.3 : 1.0), 0.0);
-    // sekat dan tiang di ujung bangku, kedua sisi
     for (int i = 0; i < 2; i++) {
       float y = (i == 0 ? -s : s) * 0.8;
       float x = o.x + d.x * (y - o.y) / d.y;
@@ -170,7 +153,6 @@ vec3 isiGerbong(vec3 o, vec3 d, float px) {
       if (kena(t) && a > 0.8 && a < 1.3 && q.z > 1.3 && q.z < 2.3) bidang(t, vec3(-sign(d.x), 0.0, 0.0), q.z > 2.24 || a < 0.84 ? logam : vec3(0.5, 0.56, 0.58), 0.0);
       if (px < 0.08) elips(o, d, vec3(x, y, 2.2), vec3(0.02, 0.02, 30.0), logam * 1.4);
     }
-    // batang dan gantungan tangan
     if (px < 0.05)
       for (int i = 0; i < 2; i++) {
         t = ((i == 0 ? s : -s) * 0.6 - o.y) / d.y;
@@ -182,7 +164,6 @@ vec3 isiGerbong(vec3 o, vec3 d, float px) {
       }
   }
 
-  // penumpang: tiga baris (sisi ini, tengah, seberang), dua orang terdekat dari titik potong sinar di tiap baris
   for (int i = 0; i < 3; i++) {
     bool duduk = lintang || i != 1;
     float y = lintang ? (i == 0 ? s * 1.02 : i == 1 ? s * 0.56 : -s * 0.8) : i == 1 ? 0.0 : (i == 0 ? s : -s) * 1.02;
@@ -202,7 +183,6 @@ vec3 isiGerbong(vec3 o, vec3 d, float px) {
       vec3 rambut = acak(b + 6.1) < 0.35 ? 0.2 + 0.6 * acak3(b + 8.3) : vec3(0.025, 0.02, 0.018);
       orang(o, d, dasar, hadap, duduk, 0.05 + 0.7 * baju * baju, rambut, mix(vec3(0.6, 0.38, 0.25), vec3(0.3, 0.17, 0.1), acak(b + 5.2)), vec3(0.04, 0.05, 0.08) + 0.12 * acak(b + 4.4));
       if (duduk && acak(b + 7.1) < 0.45) {
-        // ponsel yang menyala di tangan
         float lama = tH;
         elips(o, d, dasar + 0.27 * hadap + vec3(0.0, 0.0, 0.36), vec3(0.045, 0.045, 0.07) - 0.03 * abs(hadap), vec3(0.55, 0.8, 1.3));
         if (tH < lama) gH = 1.0;
@@ -212,7 +192,6 @@ vec3 isiGerbong(vec3 o, vec3 d, float px) {
   return terangi(o + d * tH);
 }
 vec3 isiRuang() {
-  // dari jauh satu piksel memuat banyak orang: pudar ke warna rata-rata supaya tidak berkedip
   float px = fwidth(vObj.x) + fwidth(vObj.z);
   float kasar = max(hemat, smoothstep(0.08, 0.3, px));
   vec3 rata = vec3(0.34, 0.34, 0.35);
@@ -229,7 +208,6 @@ vec3 isiKokpit(vec3 o, vec3 d) {
   tH = min(tx, min(ty, tz));
   vec3 h = o + d * tH;
   if (tH == tx && d.x < 0.0) {
-    // dinding belakang: pintu dengan jendela ke ruang penumpang, tabung pemadam, lemari alat
     bool jendela = abs(h.y + 0.1) < 0.22 && h.z > 2.05 && h.z < 2.8;
     vec3 w = abs(h.y + 0.1) < 0.36 ? vec3(0.3, 0.32, 0.34) : vec3(0.5, 0.51, 0.5);
     if (abs(abs(h.y + 0.1) - 0.36) < 0.012) w = vec3(0.08);
@@ -238,7 +216,6 @@ vec3 isiKokpit(vec3 o, vec3 d) {
     bidang(tH, vec3(1.0, 0.0, 0.0), jendela ? vec3(1.2, 1.15, 1.0) : w, float(jendela));
   } else bidang(tH, vec3(0.0, d.z < 0.0 && tH == tz ? 0.0 : -sign(d.y), d.z < 0.0 && tH == tz ? 1.0 : 0.0), tH == tz ? vec3(0.18) : vec3(0.42, 0.43, 0.43), 0.0);
 
-  // meja masinis miring: deretan layar, tombol, dan tuas kendali
   float t = (2.0 + 0.3 * (o.x - 8.95) - o.z) / (d.z - 0.3 * d.x);
   vec3 q = o + d * t;
   if (kena(t) && q.x > 8.72) {
@@ -261,7 +238,6 @@ vec3 isiKokpit(vec3 o, vec3 d) {
   q = o + d * t;
   if (kena(t) && q.z < 1.93) bidang(t, vec3(-1.0, 0.0, 0.0), vec3(0.2, 0.21, 0.22), 0.0);
   elips(o, d, vec3(8.86, 0.16, 2.02), vec3(0.03, 0.03, 0.1), vec3(0.65, 0.07, 0.05));
-  // kursi dan masinis berseragam
   t = (8.1 - o.x) / d.x;
   q = o + d * t;
   if (kena(t) && abs(q.y - 0.45) < 0.24 && q.z > 1.55 && q.z < 2.5) bidang(t, normalize(vec3(sign(-d.x), 0.0, 0.3)), vec3(0.06, 0.08, 0.13), 0.0);
@@ -272,8 +248,6 @@ vec3 isiRuang() { return 0.8 * isiKokpit(vObj, normalize(aman(vArah))); }
 `;
 
 const bahan = new Map<THREE.Material, THREE.Material>();
-// Bahan kereta: daun pintu digeser di shader (atribut `geser` per titik × `buka` per instans), jadi pintu ikut satu
-// draw call dengan badan; kaca dan lubang pintu menampilkan interior lewat emissive.
 export const PINTU = (m: THREE.Material) => {
   const B = BAHAN();
   if (m === B.nyala) return m;
@@ -289,7 +263,7 @@ export const PINTU = (m: THREE.Material) => {
           "#include <common>",
           `#include <common>
 attribute float geser;
-attribute vec4 buka; // bukaan pintu, lalu isi vGerbong
+attribute vec4 buka;
 ${isi && "varying vec3 vArah;\nflat varying vec3 vGerbong;"}`,
         )
         .replace(
@@ -314,7 +288,7 @@ ${
         sh.fragmentShader = sh.fragmentShader
           .replace("#include <common>", `#include <common>\n${isi}`)
           .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= isiRuang();");
-      kilap(sh, OKLUSI_KERETA); // sesudah isi: deklarasi vObj dan malam harus berada di atasnya
+      kilap(sh, OKLUSI_KERETA);
     };
     x.customProgramCacheKey = () => (isi === KOKPIT ? "kokpit" : isi ? "interior" : "pintu");
     bahan.set(m, x);

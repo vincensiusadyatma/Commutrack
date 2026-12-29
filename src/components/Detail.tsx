@@ -35,7 +35,6 @@ export function TombolBagikan({ salin, onClick }: { salin: boolean; onClick: () 
   );
 }
 
-// ringkasan dua kolom: [label, nilai]
 export function Ringkas({ isi }: { isi: [string, string][] }) {
   return (
     <dl className="mt-3 grid grid-cols-2 gap-x-4 border-b border-garis">
@@ -49,18 +48,13 @@ export function Ringkas({ isi }: { isi: [string, string][] }) {
   );
 }
 
-// Foto Wikimedia Commons; lisensi CC BY/BY-SA mewajibkan nama pembuat dan lisensi ditampilkan
 export function Foto({ info, alt, judul }: { info: InfoFoto | undefined; alt: string; judul?: string }) {
   if (!info) return null;
   return (
     <figure className="overflow-hidden rounded-2xl bg-kartu">
       <div className="relative aspect-[16/9]">
         <Image src={info.src} alt={alt} fill sizes="400px" className="object-cover" />
-        {judul && (
-          <span className="absolute left-2 top-2 rounded-full bg-black/65 px-2.5 py-1 text-kecil font-semibold text-white">
-            {judul}
-          </span>
-        )}
+        {judul && <span className="absolute left-2 top-2 rounded-full bg-black/65 px-2.5 py-1 text-kecil font-semibold text-white">{judul}</span>}
       </div>
       <figcaption className="px-3 py-1.5 text-kecil leading-snug text-teks-redup">
         {tx("Foto:")}{" "}
@@ -73,7 +67,6 @@ export function Foto({ info, alt, judul }: { info: InfoFoto | undefined; alt: st
   );
 }
 
-// thumbnail kecil foto rute (dekoratif; teks tombol di sampingnya sudah menjelaskan)
 export function FotoThumb({ kunci }: { kunci: string }) {
   const info = FOTO[kunci];
   if (!info) return null;
@@ -84,7 +77,6 @@ export function FotoThumb({ kunci }: { kunci: string }) {
   );
 }
 
-// terang: dipakai di atas papan gelap
 export function TombolTutup({ onClick, terang = false }: { onClick: () => void; terang?: boolean }) {
   return (
     <button
@@ -160,7 +152,7 @@ type Props = {
   onTutup: () => void;
   onStasiun: (s: Stasiun) => void;
   rute: Rute;
-  tarif: [string, string] | null; // [label, nilai]
+  tarif: [string, string] | null;
   stasiunku: string;
   salin: boolean;
   onBagikan: () => void;
@@ -170,11 +162,10 @@ type Props = {
 export default function Detail({ trip, rute, stasiun, now, aktif, tarif, stasiunku, salin, onBagikan, onModel, onTutup, onStasiun }: Props) {
   const s = urutan(trip, stasiun);
   const st = now === null ? "belum" : status(trip, stasiun, now);
-  const [lihat, setLihat] = useState<Stasiun | null>(null); // stasiun yang diklik di timeline
+  const [lihat, setLihat] = useState<Stasiun | null>(null);
   const warna = rute.warna;
   const akhirJam = trip.jam[trip.jam.length - 1];
 
-  // indeks stasiun berikutnya; semua < idx sudah dilewati (ditampilkan lengkap, yang dilewati abu-abu)
   const idx = aktif ? aktif.ke : st === "belum" ? 0 : s.length;
 
   const keterangan =
@@ -189,7 +180,6 @@ export default function Detail({ trip, rute, stasiun, now, aktif, tarif, stasiun
   const m = menitTrip(trip);
   const sisa = now === null ? null : sisaMenit(trip, now);
   const total = m[m.length - 1] - m[0];
-  // progres perjalanan 0–1: selesai = 1, belum berangkat / tidak diketahui = 0
   const progres = st === "selesai" ? 1 : sisa !== null && total > 0 ? Math.min(1, Math.max(0, 1 - sisa / total)) : 0;
   const ringkas: [string, string][] = [
     [tx("Tiba di {0}", { 0: trip.tujuan }), akhirJam],
@@ -201,12 +191,9 @@ export default function Detail({ trip, rute, stasiun, now, aktif, tarif, stasiun
     ["Lama perjalanan", tx("{0} mnt", { 0: total })],
     ...(tarif ? [tarif] : []),
   ];
-  // pengingat dipasang di Stasiunku bila kereta ini berangkat dari sana, selain itu di stasiun awal
   const iKu = s.findIndex((x) => x.kode === stasiunku);
   const iIngat = iKu >= 0 && iKu < s.length - 1 ? iKu : 0;
-  // kalender memakai jam asli, bukan jam simulasi dari penggeser waktu
   const nyata = menitDari(new Date());
-  // dini hari (sebelum 03.00), jam lewat tengah malam berarti hari ini, bukan besok
   const menitIngat = m[iIngat] >= 1440 && nyata < 180 ? m[iIngat] - 1440 : m[iIngat];
   const bisaIngat = now !== null && menitIngat - nyata > 10;
 
@@ -225,9 +212,19 @@ export default function Detail({ trip, rute, stasiun, now, aktif, tarif, stasiun
         </div>
         <p className="mt-3 text-isi font-medium leading-snug text-papan-lampu">{keterangan}</p>
         {now !== null && (
-          <div role="progressbar" aria-label={tx("Progres perjalanan")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progres * 100)} className="mt-3">
+          <div
+            role="progressbar"
+            aria-label={tx("Progres perjalanan")}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(progres * 100)}
+            className="mt-3"
+          >
             <div className="h-2 overflow-hidden rounded-full bg-papan-garis">
-              <div className="h-full rounded-full bg-papan-lampu transition-[width] duration-700 motion-reduce:transition-none" style={{ width: `${progres * 100}%` }} />
+              <div
+                className="h-full rounded-full bg-papan-lampu transition-[width] duration-700 motion-reduce:transition-none"
+                style={{ width: `${progres * 100}%` }}
+              />
             </div>
             <div className="mt-1.5 flex justify-between text-kecil tabular-nums text-papan-redup">
               <span>
@@ -245,7 +242,11 @@ export default function Detail({ trip, rute, stasiun, now, aktif, tarif, stasiun
           <button
             type="button"
             onClick={() =>
-              unduhPengingat(tx("Kereta {0}", { 0: trip.no }), tx("Kereta {0} ke {1} berangkat {2} dari {3}", { 0: trip.no, 1: trip.tujuan, 2: trip.jam[iIngat], 3: s[iIngat].nama }), msHariIni(menitIngat))
+              unduhPengingat(
+                tx("Kereta {0}", { 0: trip.no }),
+                tx("Kereta {0} ke {1} berangkat {2} dari {3}", { 0: trip.no, 1: trip.tujuan, 2: trip.jam[iIngat], 3: s[iIngat].nama }),
+                msHariIni(menitIngat),
+              )
             }
             title={`${tx("Ingatkan 10 mnt sebelum")} ${trip.jam[iIngat]} ${tx("di")} ${s[iIngat].nama}`}
             className={TOMBOL_AKSI}
@@ -259,7 +260,6 @@ export default function Detail({ trip, rute, stasiun, now, aktif, tarif, stasiun
 
       <Ringkas isi={ringkas} />
 
-      {/* foto stasiun hanya setelah stasiun di timeline diklik */}
       {lihat && (
         <div className="mt-3">
           <Foto info={FOTO[lihat.kode]} alt={tx("Stasiun {0}", { 0: lihat.nama })} judul={lihat.nama} />
@@ -283,8 +283,9 @@ export default function Detail({ trip, rute, stasiun, now, aktif, tarif, stasiun
                 }}
                 className="relative flex min-h-11 w-full items-center gap-2.5 rounded-lg px-1 md:min-h-8 text-left hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks"
               >
-                {/* garis jalur di belakang titik */}
-                {i < s.length - 1 && <span className="absolute left-[14px] top-1/2 h-full w-1" style={{ background: lewat ? "var(--garis)" : warna }} aria-hidden="true" />}
+                {i < s.length - 1 && (
+                  <span className="absolute left-[14px] top-1/2 h-full w-1" style={{ background: lewat ? "var(--garis)" : warna }} aria-hidden="true" />
+                )}
                 <span className="relative grid w-6 shrink-0 place-items-center" aria-hidden="true">
                   <span
                     className={`rounded-full border-[3px] ${berikut ? "h-6 w-6" : "h-4 w-4"}`}

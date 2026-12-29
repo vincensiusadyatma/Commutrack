@@ -1,4 +1,3 @@
-// Web Share bila ada (ponsel), selain itu salin ke papan klip. true = tautan disalin.
 export async function bagikanTautan(url: string, title: string) {
   try {
     if (navigator.share) {
@@ -8,6 +7,6 @@ export async function bagikanTautan(url: string, title: string) {
     await navigator.clipboard.writeText(url);
     return true;
   } catch {
-    return false; // dibatalkan pengguna, atau akses papan klip ditolak
+    return false;
   }
 }

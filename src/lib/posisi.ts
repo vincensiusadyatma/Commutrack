@@ -33,7 +33,6 @@ export const menitDari = (d: Date) => {
   return w.getUTCHours() * 60 + w.getUTCMinutes() + w.getUTCSeconds() / 60 + w.getUTCMilliseconds() / 60_000;
 };
 
-// hitung mundur: "Sekarang", "12 mnt", "2 j 5 mnt"
 export const formatLagi = (m: number) => {
   if (m < 1) return tx("Sekarang");
   if (m < 60) return tx("{0} mnt", { 0: Math.floor(m) });
@@ -41,8 +40,7 @@ export const formatLagi = (m: number) => {
   return tx("{0} j{1}", { 0: Math.floor(m / 60), 1: sisa ? ` ${tx("{0} mnt", { 0: sisa })}` : "" });
 };
 
-export const jamDari = (m: number) =>
-  `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(Math.floor(m % 60)).padStart(2, "0")}`;
+export const jamDari = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(Math.floor(m % 60)).padStart(2, "0")}`;
 
 const stasiunTerbalik = new WeakMap<Stasiun[], Stasiun[]>();
 export const urutan = (t: { tujuan: string }, stasiun: Stasiun[]) => {
@@ -203,7 +201,6 @@ export const jejak = (k: Aktif, stasiun: Stasiun[], rel?: Garis[], panjang = 150
     tambah(g.slice(0, titikPada(g, k.maju).sebelum + 1).reverse());
   }
   for (let i = (k.berhenti ? k.ke : k.ke - 1) - 1; i >= 0 && tempuh < panjang; i--) tambah([...segmen(k, stasiun, rel, i)].reverse().slice(1));
-  // belum bergerak dari stasiun awal: rangkaian diluruskan ke belakang, bukan bertumpuk di satu titik
   if (!tempuh) {
     const [, b] = segmen(k, stasiun, rel, 0);
     j.push([2 * k.lng - b[0], 2 * k.lat - b[1]]);
@@ -228,16 +225,14 @@ export const mungkinBerjalan = (t: Trip, now: number) => {
   return (now >= a && now <= b) || (now + 1440 >= a && now + 1440 <= b);
 };
 
-export const keretaAktif = (
-  trips: Trip[],
-  stasiunRute: (rute: string) => Stasiun[],
-  now: number,
-  relRute?: (rute: string) => Garis[] | undefined,
-) => trips.filter((t) => mungkinBerjalan(t, now)).map((t) => posisi(t, stasiunRute(t.rute), now, relRute?.(t.rute))).filter((k): k is Aktif => k !== null);
+export const keretaAktif = (trips: Trip[], stasiunRute: (rute: string) => Stasiun[], now: number, relRute?: (rute: string) => Garis[] | undefined) =>
+  trips
+    .filter((t) => mungkinBerjalan(t, now))
+    .map((t) => posisi(t, stasiunRute(t.rute), now, relRute?.(t.rute)))
+    .filter((k): k is Aktif => k !== null);
 
 const menuju = (m: number, now: number) => (((m - now) % 1440) + 1440) % 1440;
 
-// Keberangkatan per stasiun, dibangun sekali per daftar perjalanan (ribuan perjalanan × puluhan stasiun).
 const indeksCache = new WeakMap<Trip[], Map<string, [Trip, number][]>>();
 function indeksStasiun(trips: Trip[], stasiunRute: (rute: string) => Stasiun[]) {
   let x = indeksCache.get(trips);
@@ -259,7 +254,11 @@ function indeksStasiun(trips: Trip[], stasiunRute: (rute: string) => Stasiun[]) 
 export type Keberangkatan = { trip: Trip; jam: string; lagi: number };
 
 export function keberangkatan(trips: Trip[], stasiunRute: (rute: string) => Stasiun[], kode: string, now: number, batas = 6) {
-  const hasil = (indeksStasiun(trips, stasiunRute).get(kode) ?? []).map(([t, i]): Keberangkatan => ({ trip: t, jam: t.jam[i], lagi: menuju(menitTrip(t)[i], now) }));
+  const hasil = (indeksStasiun(trips, stasiunRute).get(kode) ?? []).map(([t, i]): Keberangkatan => ({
+    trip: t,
+    jam: t.jam[i],
+    lagi: menuju(menitTrip(t)[i], now),
+  }));
   return hasil.sort((a, b) => a.lagi - b.lagi).slice(0, batas);
 }
 

@@ -16,10 +16,7 @@ function catmullRom(p0: P, p1: P, p2: P, p3: P, u: number): P {
   const t2 = t1 + jarak(p1, p2);
   const t3 = t2 + jarak(p2, p3);
   const t = t1 + (t2 - t1) * u;
-  const L = (a: P, b: P, ta: number, tb: number): P => [
-    ((tb - t) * a[0] + (t - ta) * b[0]) / (tb - ta),
-    ((tb - t) * a[1] + (t - ta) * b[1]) / (tb - ta),
-  ];
+  const L = (a: P, b: P, ta: number, tb: number): P => [((tb - t) * a[0] + (t - ta) * b[0]) / (tb - ta), ((tb - t) * a[1] + (t - ta) * b[1]) / (tb - ta)];
   const A1 = L(p0, p1, 0, t1);
   const A2 = L(p1, p2, t1, t2);
   const A3 = L(p2, p3, t2, t3);

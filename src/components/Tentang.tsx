@@ -4,12 +4,11 @@ import TombolBahasa from "./TombolBahasa";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
-// Alamat tujuan laporan: email atau tautan formulir. Isi NEXT_PUBLIC_LAPOR di .env.local atau di hosting.
 const LAPOR = process.env.NEXT_PUBLIC_LAPOR;
 const tautanLapor = (tujuan: string) =>
   /^https?:\/\//.test(tujuan)
     ? tujuan
-    : `mailto:${tujuan}?subject=${encodeURIComponent("Jadwal salah - Commuter Live")}&body=${encodeURIComponent("Wilayah:\nNomor kereta / stasiun:\nYang tertulis di aplikasi:\nYang seharusnya:")}`;
+    : `mailto:${tujuan}?subject=${encodeURIComponent("Jadwal salah - Commutrack")}&body=${encodeURIComponent("Wilayah:\nNomor kereta / stasiun:\nYang tertulis di aplikasi:\nYang seharusnya:")}`;
 
 const BAGIAN: [string, string[]][] = [
   [
@@ -50,7 +49,7 @@ export default function Tentang() {
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         {tx("Kembali")}
       </Link>
-      <h1 className="mt-4 text-2xl font-semibold tracking-tight text-teks">{tx("Tentang Commuter Live")}</h1>
+      <h1 className="mt-4 text-2xl font-semibold tracking-tight text-teks">{tx("Tentang Commutrack")}</h1>
       {BAGIAN.map(([judul, isi]) => (
         <section key={judul} className="mt-6">
           <h2 className="text-[17px] font-semibold text-teks">{tx(judul)}</h2>

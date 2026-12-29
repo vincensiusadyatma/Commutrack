@@ -2,18 +2,21 @@
 import { tx, useBahasa } from "@/lib/bahasa";
 import { useId } from "react";
 
-// Layar muat: kereta melaju melewati Tugu Jogja dan Monas. Semua gerak hanya transform/opacity, jadi tetap mulus
-// di compositor walau thread utama sedang sibuk mengurai jadwal.
 const KOTA =
   "M0 80V58h18V46h14v34M40 80V52h10V38h12v42M70 80V60h22v20M100 80V62h6V50h3V34l3-10 3 10v16h3v12h6v18M132 80V48h16v32M154 80V56h20v24M182 80V40h12V30h10v50M212 80V60h16v20M236 80V64h28v-6h-10l3-6h3V22h2l2-10 2 10h2v30h3l3 6h-8v6h28v16M304 80V50h12v30";
 
-// Selalu selayar penuh dan paling depan. tampil=false: memudar lalu display:none, jadi animasinya ikut berhenti.
 export default function LayarMuat({ teks = "Memuat halaman…", tampil = true, className = "" }: { teks?: string; tampil?: boolean; className?: string }) {
   useBahasa();
   const idWarna = useId();
   return (
-    <div role="status" className={`layar-muat fixed inset-0 z-[100] flex-col items-center justify-center gap-6 bg-latar px-5 transition-[opacity,display] transition-discrete duration-500 motion-reduce:transition-none ${tampil ? "flex" : "pointer-events-none hidden opacity-0"} ${className}`}>
-      <div aria-hidden="true" className="relative h-36 w-full max-w-sm overflow-hidden [mask-image:linear-gradient(to_right,transparent,#000_18%,#000_82%,transparent)]">
+    <div
+      role="status"
+      className={`layar-muat fixed inset-0 z-[100] flex-col items-center justify-center gap-6 bg-latar px-5 transition-[opacity,display] transition-discrete duration-500 motion-reduce:transition-none ${tampil ? "flex" : "pointer-events-none hidden opacity-0"} ${className}`}
+    >
+      <div
+        aria-hidden="true"
+        className="relative h-36 w-full max-w-sm overflow-hidden [mask-image:linear-gradient(to_right,transparent,#000_18%,#000_82%,transparent)]"
+      >
         <div className="absolute left-1/2 top-2 h-24 w-24 -translate-x-1/2 rounded-full bg-gradient-to-b from-amber-400/50 to-rose-500/10" />
         <div className="muat-geser absolute bottom-9 left-0 flex w-max text-garis">
           {[0, 1, 2, 3].map((i) => (
@@ -22,7 +25,6 @@ export default function LayarMuat({ teks = "Memuat halaman…", tampil = true, c
             </svg>
           ))}
         </div>
-        {/* tiang listrik lewat lebih cepat daripada kota di belakangnya */}
         <div className="muat-geser absolute bottom-8 left-0 flex w-max text-teks-redup/50" style={{ animationDuration: "2.6s" }}>
           {[0, 1, 2, 3].map((i) => (
             <svg key={i} width="320" height="84" viewBox="0 0 320 84" fill="none" stroke="currentColor" strokeWidth="2">

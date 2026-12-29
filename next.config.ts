@@ -1,8 +1,5 @@
 import type { NextConfig } from "next";
 
-// Hanya sumber yang benar-benar dipakai. Menambah layanan luar (peta, kamera, sematan) berarti menambahkannya di sini,
-// kalau tidak browser memblokirnya. 'unsafe-inline' dibutuhkan skrip bawaan Next dan skrip tema di layout;
-// 'unsafe-eval' hanya untuk server pengembangan.
 const PETA = "https://tiles.openfreemap.org";
 const CCTV = "https://cctvjss.jogjakota.go.id";
 const CUACA = "https://api.open-meteo.com";
@@ -23,11 +20,8 @@ const CSP = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
-  // foto jarang berubah: hasil optimasi disimpan sebulan
-  // localPatterns: optimizer gambar hanya melayani foto aplikasi
   images: { minimumCacheTTL: 2592000, localPatterns: [{ pathname: "/foto/**", search: "" }] },
   poweredByHeader: false,
-  // header keamanan
   async headers() {
     return [
       {

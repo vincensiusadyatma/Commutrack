@@ -1,8 +1,6 @@
-// Pengingat lewat kalender ponsel (.ics): tetap berbunyi walau aplikasi ditutup, tanpa server.
 const waktuIcs = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, "");
 const amankan = (s: string) => s.replace(/([\\;,])/g, "\\$1");
 
-// menit ke-m pada hari ini (WIB) sebagai epoch ms; m ≥ 1440 berarti lewat tengah malam
 export function msHariIni(menit: number) {
   const wib = 7 * 3_600_000;
   const awalHari = Math.floor((Date.now() + wib) / 86_400_000) * 86_400_000 - wib;

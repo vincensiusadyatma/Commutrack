@@ -1,5 +1,3 @@
-// localStorage bisa melempar (data situs diblokir, kuota penuh); tanpa pengaman ini seluruh aplikasi ikut jatuh.
-// Saat itu terjadi, nilai hanya diingat selama halaman terbuka.
 const cadangan = new Map<string, string>();
 
 export const ambil = (kunci: string): string | null => {

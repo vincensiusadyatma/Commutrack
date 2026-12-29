@@ -1,5 +1,4 @@
 export type KunciGaya = "krl" | "kfw" | "jr205" | "tm7000" | "cli125" | "prameks" | "yia" | "mrt" | "jbdb" | "lrtj";
-// Semua tipe KRL; dipakai juga untuk memilih jalur yang berkawat listrik dan berperlintasan.
 export const KRL: KunciGaya[] = ["krl", "kfw", "jr205", "tm7000", "cli125"];
 type Kereta3d = { gaya: KunciGaya; pintu: number; laju: number; jejak: [number, number][] };
 type Xy = [number, number];
@@ -10,7 +9,6 @@ const CELAH = 1.2;
 export const JARAK_GERBONG = PANJANG + CELAH;
 const M_PER_DERAJAT = 111_320;
 
-// KRL asli 8-12 kereta; di peta dibuat 8 supaya muat di peron dan tetap ringan.
 const JUMLAH: Record<KunciGaya, number> = { krl: 8, kfw: 8, jr205: 8, tm7000: 8, cli125: 8, prameks: 6, yia: 4, mrt: 6, jbdb: 6, lrtj: 2 };
 const berpantograf = (g: KunciGaya, i: number) => (g === "mrt" ? i === 1 || i === 4 : KRL.includes(g) && (i === 1 || i === 5));
 const MAKS = Math.max(...Object.values(JUMLAH));
@@ -21,7 +19,6 @@ export const skalaZoom = (zoom: number): Skala => ({
 });
 export const panjangRangkaian = (skalaPanjang: number) => MAKS * JARAK_GERBONG * skalaPanjang;
 
-// Tipe kereta mengikuti foto rutenya, jadi model 3D dan foto di panel selalu kereta yang sama.
 const GAYA_FOTO: Record<string, KunciGaya> = {
   KRL: "krl",
   PRAMEKS: "prameks",
@@ -76,7 +73,6 @@ export function titikSepanjang(garis: [number, number][], d: number): [number, n
   return balik(titikJejak(p, d));
 }
 
-// jumlah: banyaknya gerbong per rangkaian bila bukan susunan aslinya
 export function gerbong3d(kereta: Kereta3d[], skala: Skala = { panjang: 1, lebar: 1 }, jumlah?: number) {
   const P = PANJANG * skala.panjang;
   const C = CELAH * skala.panjang;

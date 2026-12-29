@@ -27,7 +27,6 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
   const { ke, jam } = nilai;
   const [disalin, setDisalin] = useState(false);
 
-  // nama yang dipakai dua stasiun (mis. Dukuh Atas MRT dan LRT) diberi keterangan layanannya
   const label = useMemo(() => {
     const jumlah = new Map<string, number>();
     for (const s of SEMUA_STASIUN) jumlah.set(s.nama, (jumlah.get(s.nama) ?? 0) + 1);
@@ -44,7 +43,6 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
   );
   const tersimpan = favorit.some((p) => p.dari === dari && p.ke === ke);
 
-  // tautan memuat jam kereta pertama, supaya penerima melihat pilihan yang sama
   const bagikan = async () => {
     const p = new URLSearchParams({ wilayah, dari, ke, jam: jam || jamDari(hasil[0].pergi) });
     if (await bagikanTautan(`${window.location.origin}/?${p}`, `${nama(dari)} → ${nama(ke)}`)) {
@@ -144,7 +142,9 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
             <li key={n} className="rounded-xl bg-latar p-3">
               <p className="text-sub font-semibold tabular-nums text-teks">
                 {jamDari(p.pergi)} → {jamDari(p.tiba)}
-                <span className="ml-2 text-kecil font-medium text-teks-redup">{p.tiba - p.pergi} {tx("mnt")}</span>
+                <span className="ml-2 text-kecil font-medium text-teks-redup">
+                  {p.tiba - p.pergi} {tx("mnt")}
+                </span>
               </p>
               <p className="text-kecil text-teks-redup">
                 {ganti > 0 ? tx("{0}× ganti kereta", { 0: ganti }) : tx("Tanpa ganti")} ·{" "}

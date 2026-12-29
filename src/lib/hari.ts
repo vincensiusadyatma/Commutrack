@@ -1,6 +1,3 @@
-// Hari libur nasional. Pada hari ini MRT dan LRT Jabodebek memakai jadwal akhir pekan.
-// Sumber 2027: SKB 3 Menteri (setneg.go.id, 15 Sep 2026). Cuti bersama sengaja tidak dihitung.
-// Perbarui daftar ini setiap tahun.
 const LIBUR = new Set([
   "2026-12-25",
   "2027-01-01",
@@ -23,15 +20,12 @@ const LIBUR = new Set([
   "2027-12-26",
 ]);
 
-// apakah suatu saat (WIB) jatuh pada hari berjadwal akhir pekan
 function akhirPekan(d: Date) {
   const wib = new Date(d.getTime() + 7 * 3_600_000);
   const hari = wib.getUTCDay();
   return hari === 0 || hari === 6 || LIBUR.has(wib.toISOString().slice(0, 10));
 }
 
-// Jadwal akhir pekan atau bukan: `kini` untuk kereta biasa, `lintas` untuk kereta yang melewati tengah malam.
-// Sebelum 03.00 kereta semacam itu masih milik hari kemarin (yang terakhir tiba 01.23, yang pertama berangkat 03.45).
 export function hariLayanan(d = new Date()) {
   const kini = akhirPekan(d);
   const dini = new Date(d.getTime() + 7 * 3_600_000).getUTCHours() < 3;

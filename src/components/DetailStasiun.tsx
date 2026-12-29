@@ -23,7 +23,20 @@ type Props = {
   onTutup: () => void;
 };
 
-export default function DetailStasiun({ stasiun, layanan, berangkat, kamera, favorit, salin, onBagikan, onFavorit, onKereta, onKamera, onStasiun, onTutup }: Props) {
+export default function DetailStasiun({
+  stasiun,
+  layanan,
+  berangkat,
+  kamera,
+  favorit,
+  salin,
+  onBagikan,
+  onFavorit,
+  onKereta,
+  onKamera,
+  onStasiun,
+  onTutup,
+}: Props) {
   const { pindah, layananDi, halamanDjka } = useData();
   const djka = halamanDjka(stasiun.kode);
   const antarModa = pindah(stasiun.kode);

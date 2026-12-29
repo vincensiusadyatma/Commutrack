@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 
-// Ramalan per jam dari Open-Meteo untuk petak ±11 km yang dilewati jalur (stasiun berdekatan berbagi satu petak).
 type Titik = { lat: number; lng: number };
 type Jam = {
   time: number[];
@@ -27,11 +26,10 @@ async function muatCuaca(stasiun: Titik[]): Promise<DataCuaca> {
     `https://api.open-meteo.com/v1/forecast?latitude=${sel.map((x) => x.lat)}&longitude=${sel.map((x) => x.lng)}&hourly=${KOLOM}&timezone=Asia%2FJakarta&timeformat=unixtime&forecast_days=2`,
   );
   if (!res.ok) throw new Error(`cuaca ${res.status}`);
-  const isi: { hourly: Jam }[] = [await res.json()].flat(); // satu petak = objek, banyak petak = array
+  const isi: { hourly: Jam }[] = [await res.json()].flat();
   return new Map(sel.map(({ kunci }, i) => [kunci, isi[i].hourly]));
 }
 
-// Gagal atau offline: data lama tetap dipakai, dan tanpa data peta tampil seperti biasa.
 export function useCuaca(stasiun: Titik[]) {
   const [data, setData] = useState<DataCuaca | null>(null);
   useEffect(() => {
@@ -55,7 +53,6 @@ export function useCuaca(stasiun: Titik[]) {
   return data;
 }
 
-// Cuaca di jam terdekat; null bila jamnya di luar ramalan (hari ini dan besok).
 export function cuacaPada(data: DataCuaca, titik: Titik, ms: number): Cuaca | null {
   const j = data.get(petak(titik));
   if (!j) return null;
@@ -74,7 +71,6 @@ export function cuacaPada(data: DataCuaca, titik: Titik, ms: number): Cuaca | nu
 export const jamBerikut = (data: DataCuaca, titik: Titik, ms: number, banyak: number) =>
   Array.from({ length: banyak }, (_, i) => cuacaPada(data, titik, ms + (i + 1) * JAM_MS)).filter((c) => c !== null);
 
-// Kode cuaca WMO.
 export function jenisCuaca(kode: number): { teks: string; mendung: number; hujan: number } {
   if (kode >= 95) return { teks: "Hujan petir", mendung: 1, hujan: 1 };
   if ([65, 67, 82].includes(kode)) return { teks: "Hujan lebat", mendung: 1, hujan: 1 };
@@ -87,7 +83,6 @@ export function jenisCuaca(kode: number): { teks: string; mendung: number; hujan
   return { teks: "Cerah", mendung: 0, hujan: 0 };
 }
 
-// Untuk langit dan cahaya, 0..1.
 export function suasanaDari({ kode }: Cuaca) {
   const { mendung, hujan } = jenisCuaca(kode);
   return { mendung, kabut: kode === 45 || kode === 48 ? 1 : 0.6 * hujan };

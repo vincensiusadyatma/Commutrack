@@ -1,7 +1,6 @@
 import { MINI } from "@/lib/peta/konstanta";
 import { memo, type RefObject } from "react";
 
-// Peta kecil seluruh jalur; isinya diperbarui oleh loop animasi.
 type Props = {
   miniRef: RefObject<HTMLDivElement | null>;
   miniPandangRef: RefObject<SVGPolygonElement | null>;

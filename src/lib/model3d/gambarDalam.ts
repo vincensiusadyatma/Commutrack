@@ -2,7 +2,6 @@ import * as THREE from "three";
 import type { KunciGaya } from "@/lib/gerbong";
 import { ANISOTROPI } from "./rakit";
 
-// Satu lembar gambar untuk isi gerbong: layar rute, peta rute, papan teks, poster, stiker, dan instrumen kabin.
 const L = 1024;
 const LETAK = {
   rute: [0, 0, 510, 200],
@@ -21,12 +20,10 @@ const LETAK = {
   kamera: [728, 806, 292, 212],
 } satisfies Record<string, [number, number, number, number]>;
 const POSTER = Array.from({ length: 6 }, (_, i): [number, number, number, number] => [(i % 3) * 342, 442 + Math.floor(i / 3) * 114, 338, 110]);
-// geser setengah piksel supaya tepi gambar sebelahnya tidak merembes
 const keUv = ([x, y, l, t]: number[]) => [(x + 1) / L, 1 - (y + t - 1) / L, (x + l - 1) / L, 1 - (y + 1) / L];
 export const UV = Object.fromEntries(Object.entries(LETAK).map(([k, v]) => [k, keUv(v)])) as Record<keyof typeof LETAK, number[]>;
 export const UV_POSTER = POSTER.map(keUv);
 
-// Warna lin dan stasiun yang dilayani tiap tipe.
 const LIN: Record<KunciGaya, [string, string]> = {
   krl: ["#d5202d", "Yogyakarta,Lempuyangan,Maguwo,Brambanan,Klaten,Delanggu,Purwosari,Solo Balapan,Palur"],
   kfw: ["#e2801c", "Jakarta Kota,Kampung Bandan,Ancol,Tanjung Priok"],
@@ -75,7 +72,6 @@ export function teksturDalam(tipe: KunciGaya) {
     g.fillStyle = w;
     g.fillText(s, x, y, maks);
   };
-  // Lukis di dalam satu wilayah dengan titik nol di pojok kiri atasnya.
   const di = ([x, y, l, t]: number[], lukis: (l: number, t: number) => void) => {
     g.save();
     g.beginPath();
@@ -136,12 +132,10 @@ export function teksturDalam(tipe: KunciGaya) {
   di(LETAK.berjalan, (l, t) => {
     isi("#060607", 0, 0, l, t);
     teks(`Tujuan akhir ${stasiun.at(-1)}`, l / 2, t / 2 + 2, 40, "#ff8a1c", "center", 700, l - 24);
-    // kisi titik LED
     g.fillStyle = "rgba(0,0,0,0.55)";
     for (let x = 0; x < l; x += 4) g.fillRect(x, 0, 1.3, t);
     for (let y = 0; y < t; y += 4) g.fillRect(0, y, l, 1.3);
   });
-  // orang sederhana untuk rambu
   const orang = (x: number, y: number, s: number, w: string) => {
     bulat(w, x, y - 17 * s, 6.5 * s);
     isi(w, x - 7 * s, y - 9 * s, 14 * s, 18 * s, 5 * s);
@@ -204,21 +198,48 @@ export function teksturDalam(tipe: KunciGaya) {
     isi("#ffd23c", 0, 0, l, t, 8);
     g.fillStyle = "#17191b";
     g.beginPath();
-    for (const [x, y] of [[72, 12], [36, 66], [60, 66], [48, 104], [92, 48], [66, 48]]) g.lineTo(x, y);
+    for (const [x, y] of [
+      [72, 12],
+      [36, 66],
+      [60, 66],
+      [48, 104],
+      [92, 48],
+      [66, 48],
+    ])
+      g.lineTo(x, y);
     g.fill();
     teks("Tegangan tinggi", l / 2, 116, 14, "#17191b", "center", 700, l - 8);
   });
 
-  // poster: dua himbauan, tiga ajakan jalan-jalan, satu adab naik kereta
   const lukisPoster: ((l: number, t: number) => void)[] = [
     (l, t) => {
       isi(turun("#f7b45a", "#e8683a", t), 0, 0, l, t);
       bulat("#ffe7b0", 250, 46, 26);
       g.fillStyle = "#5b2a2f";
-      for (const [x, s] of [[196, 0.7], [236, 1], [280, 0.76]]) {
-        // candi: undakan yang makin sempit
+      for (const [x, s] of [
+        [196, 0.7],
+        [236, 1],
+        [280, 0.76],
+      ]) {
         g.beginPath();
-        for (const [u, v] of [[-26, 0], [-26, -14], [-20, -18], [-19, -34], [-12, -40], [-10, -56], [-4, -64], [0, -84], [4, -64], [10, -56], [12, -40], [19, -34], [20, -18], [26, -14], [26, 0]]) g.lineTo(x + u * s, 98 + v * s);
+        for (const [u, v] of [
+          [-26, 0],
+          [-26, -14],
+          [-20, -18],
+          [-19, -34],
+          [-12, -40],
+          [-10, -56],
+          [-4, -64],
+          [0, -84],
+          [4, -64],
+          [10, -56],
+          [12, -40],
+          [19, -34],
+          [20, -18],
+          [26, -14],
+          [26, 0],
+        ])
+          g.lineTo(x + u * s, 98 + v * s);
         g.fill();
       }
       isi("#3f1d24", 0, 96, l, 14);
@@ -265,7 +286,8 @@ export function teksturDalam(tipe: KunciGaya) {
     (l, t) => {
       isi(turun("#5bc0de", "#f6e3b0", t), 0, 0, l, t);
       isi("#1f8fb5", 0, 48, l, 26);
-      for (let k = 0; k < 3; k++) garis("rgba(255,255,255,0.8)", 3, Array.from({ length: 22 }, (_, i) => [i * 17, 54 + k * 9 + 2.4 * Math.sin(i * 1.4 + k)]).flat());
+      for (let k = 0; k < 3; k++)
+        garis("rgba(255,255,255,0.8)", 3, Array.from({ length: 22 }, (_, i) => [i * 17, 54 + k * 9 + 2.4 * Math.sin(i * 1.4 + k)]).flat());
       isi("#f0d59a", 0, 78, l, 40);
       garis("#7a5a36", 6, [276, 96, 284, 60, 280, 34]);
       for (let i = 0; i < 6; i++) garis("#2f7a3d", 7, [280, 34, 280 + 34 * Math.cos(i * 1.05), 30 + 15 * Math.sin(i * 1.05) + 8]);
@@ -273,14 +295,18 @@ export function teksturDalam(tipe: KunciGaya) {
     },
     (l, t) => {
       isi("#23563c", 0, 0, l, t);
-      for (const [x, s] of [[38, 0.95], [72, 1.15], [106, 0.8]]) orang(x, 60, s, "#dff0e4");
+      for (const [x, s] of [
+        [38, 0.95],
+        [72, 1.15],
+        [106, 0.8],
+      ])
+        orang(x, 60, s, "#dff0e4");
       teks("Beri tempat duduk", 142, 42, 25, "#ffffff", "left", 700, l - 152);
       teks("lansia, ibu hamil, dan difabel", 142, 72, 17, "#cfe5d7", "left", 400, l - 152);
     },
   ];
   POSTER.forEach((w, i) => di(w, lukisPoster[i]));
 
-  // instrumen kabin masinis
   const jarum = (l: number, judul: string, maks: number, nilai: number, satuan: string) => {
     isi("#0b0d0f", 0, 0, l, l);
     const [m, r] = [l / 2, l / 2 - 8];
@@ -318,18 +344,30 @@ export function teksturDalam(tipe: KunciGaya) {
     }
   });
   di(LETAK.kamera, (l, t) => {
-    // kamera peron: lantai, garis kuning, dan badan kereta dalam perspektif
     for (let k = 0; k < 4; k++) {
       const [x, y] = [(k % 2) * (l / 2), Math.floor(k / 2) * (t / 2)];
       isi(turun("#5c6b73", "#2c3438", t / 2), x + 2, y + 2, l / 2 - 4, t / 2 - 4);
       g.fillStyle = "#77756e";
       g.beginPath();
-      for (const [u, v] of [[2, 104], [2, 60], [66, 36], [110, 104]]) g.lineTo(x + u, y + v);
+      for (const [u, v] of [
+        [2, 104],
+        [2, 60],
+        [66, 36],
+        [110, 104],
+      ])
+        g.lineTo(x + u, y + v);
       g.fill();
       garis("#e2b01e", 4, [x + 98, y + 102, x + 64, y + 38]);
       g.fillStyle = "#8b9298";
       g.beginPath();
-      for (const [u, v] of [[116, 104], [70, 36], [82, 12], [143, 2], [143, 104]]) g.lineTo(x + u, y + v);
+      for (const [u, v] of [
+        [116, 104],
+        [70, 36],
+        [82, 12],
+        [143, 2],
+        [143, 104],
+      ])
+        g.lineTo(x + u, y + v);
       g.fill();
       garis(warna, 5, [x + 74, y + 30, x + 142, y + 62]);
       teks(`P${k + 1}`, x + 18, y + 16, 14, "#ffffff");

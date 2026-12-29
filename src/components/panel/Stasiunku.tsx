@@ -10,7 +10,6 @@ import { BARIS_PAPAN, PAPAN } from "./Umum";
 const ARAH_RINGKAS = 3;
 const TERLALU_JAUH_KM = 50;
 
-// stasiun pilihan disimpan di perangkat per wilayah
 export function useStasiunku() {
   const { judul, SEMUA_STASIUN } = useData();
   const KUNCI_STASIUNKU = `stasiunku-${judul}`;
@@ -39,7 +38,6 @@ export function useStasiunku() {
   return { stasiunku, setStasiunku, namaStasiunku, favorit, gantiFavorit };
 }
 
-// jarak lurus dua titik (km), rumus haversine
 const jarakKm = (s: Stasiun, lat: number, lng: number) => {
   const rad = (d: number) => (d * Math.PI) / 180;
   const dLat = rad(s.lat - lat);
@@ -50,7 +48,6 @@ const jarakKm = (s: Stasiun, lat: number, lng: number) => {
 
 type Props = Omit<ReturnType<typeof useStasiunku>, "gantiFavorit"> & { now: number | null; onKereta: (no: string) => void };
 
-// Papan keberangkatan stasiun pilihan: satu baris per tujuan, dengan hitung mundur kereta terdekat dan jam sesudahnya.
 export default function Stasiunku({ stasiunku, setStasiunku, namaStasiunku, favorit, now, onKereta }: Props) {
   const { RUTE, TRIPS: trips, SEMUA_STASIUN, stasiunRute } = useData();
   const [semuaArah, setSemuaArah] = useState(false);
@@ -72,7 +69,6 @@ export default function Stasiunku({ stasiunku, setStasiunku, namaStasiunku, favo
     setStasiunku(kode);
   };
 
-  // lokasi perangkat hanya dibaca saat tombol ditekan
   const terdekat = () => {
     if (!navigator.geolocation) return setPesan(tx("Browser tidak mendukung lokasi."));
     setPesan("");
@@ -97,7 +93,6 @@ export default function Stasiunku({ stasiunku, setStasiunku, namaStasiunku, favo
   return (
     <section aria-label={tx("Stasiunku")} className={`mb-3 ${PAPAN}`}>
       <div className="flex items-center gap-1.5 pl-3 pr-1.5 pt-1.5">
-        {/* pilihan bawaan peramban diletakkan transparan di atas nama stasiun, jadi seluruh nama bisa diketuk */}
         <label className="relative flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-lg md:min-h-9 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-papan-lampu">
           <span className="truncate text-judul font-semibold leading-tight">{namaStasiunku}</span>
           <ChevronDown className="h-4 w-4 shrink-0 text-papan-redup" aria-hidden="true" />

@@ -3,7 +3,7 @@ import type { Stasiun } from "@/lib/posisi";
 import { ambil, taruh } from "@/lib/simpan";
 
 export type Pasangan = { dari: string; ke: string };
-export type AsalTujuan = Pasangan & { jam: string }; // jam "HH:MM"; kosong = sekarang
+export type AsalTujuan = Pasangan & { jam: string };
 
 const JAM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -15,7 +15,6 @@ const baca = (kunci: string): unknown => {
   }
 };
 
-// nilai dari tautan atau penyimpanan diperiksa dulu: hanya kode stasiun dan jam yang sah yang dipakai
 function periksa(x: unknown, kode: Set<string>): AsalTujuan | null {
   const o = (x ?? {}) as Partial<AsalTujuan>;
   const dari = o.dari && kode.has(o.dari) ? o.dari : "";
@@ -24,15 +23,12 @@ function periksa(x: unknown, kode: Set<string>): AsalTujuan | null {
   return { dari, ke, jam: typeof o.jam === "string" && JAM.test(o.jam) ? o.jam : "" };
 }
 
-// Pencarian perjalanan per wilayah: diisi dari tautan (?dari=&ke=&jam=) atau pencarian terakhir, plus rute favorit.
 export function useRencana(wilayah: string, stasiun: Stasiun[]) {
   const KUNCI = `cari-${wilayah}`;
   const KUNCI_FAVORIT = `rute-favorit-${wilayah}`;
   const [kode] = useState(() => new Set(stasiun.map((s) => s.kode)));
   const [tautan] = useState(() => periksa(Object.fromEntries(new URLSearchParams(window.location.search)), kode));
-  const [nilai, ubah] = useState<AsalTujuan>(
-    () => tautan ?? periksa({ ...(baca(KUNCI) as object), jam: "" }, kode) ?? { dari: "", ke: "", jam: "" },
-  );
+  const [nilai, ubah] = useState<AsalTujuan>(() => tautan ?? periksa({ ...(baca(KUNCI) as object), jam: "" }, kode) ?? { dari: "", ke: "", jam: "" });
   const [favorit, setFavorit] = useState<Pasangan[]>(() => {
     const simpan = baca(KUNCI_FAVORIT);
     return Array.isArray(simpan) ? (simpan as Pasangan[]).filter((p) => kode.has(p?.dari) && kode.has(p?.ke)) : [];

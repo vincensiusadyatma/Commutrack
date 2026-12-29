@@ -1,4 +1,3 @@
-// Pemeriksa data jadwal dan rel. Jalankan setelah mengubah berkas di src/data: npm run cek-data
 import { readFileSync } from "node:fs";
 
 const baca = (nama) => JSON.parse(readFileSync(new URL(`../src/data/${nama}.json`, import.meta.url), "utf8"));
@@ -9,7 +8,10 @@ const menit = (j) => {
 };
 
 const masalah = [];
-for (const [namaJadwal, namaRel] of [["jadwal", "rel"], ["jadwal-jabodetabek", "rel-jabodetabek"]]) {
+for (const [namaJadwal, namaRel] of [
+  ["jadwal", "rel"],
+  ["jadwal-jabodetabek", "rel-jabodetabek"],
+]) {
   const jadwal = baca(namaJadwal);
   const rel = baca(namaRel);
   const lapor = (teks) => masalah.push(`${namaJadwal}: ${teks}`);

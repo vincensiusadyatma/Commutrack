@@ -1,6 +1,4 @@
-// Terjemahan Inggris. Kunci = kalimat Indonesia persis seperti di kode; {0}, {1} = isian.
 export const EN: Record<string, string> = {
-  // panel
   "Kereta {0}": "Train {0}",
   "{0} perjalanan · {1} stasiun{2}": "{0} trips · {1} stations{2}",
   "· tiap ±{0} mnt": "· every ±{0} min",
@@ -34,7 +32,6 @@ export const EN: Record<string, string> = {
   Tentang: "About",
   "· Tidak berafiliasi dengan KAI Commuter ·": "· Not affiliated with KAI Commuter ·",
 
-  // detail kereta, rute, CCTV
   "Foto:": "Photo:",
   "Rute {0} – {1}": "Route {0} – {1}",
   "Lihat jadwal & posisi kereta": "See timetable & train positions",
@@ -73,7 +70,6 @@ export const EN: Record<string, string> = {
   "Stasiun Tugu: jalan depan": "Tugu Station: front road",
   "Stasiun Tugu: simpang dan perlintasan": "Tugu Station: junction and crossing",
 
-  // stasiun
   Stasiun: "Station",
   "Jadikan favorit": "Add to favorites",
   Favorit: "Favorite",
@@ -88,7 +84,6 @@ export const EN: Record<string, string> = {
   "Keberangkatan per jam": "Departures per hour",
   kereta: "trains",
 
-  // pilih wilayah, galat
   "Jawa Tengah & DIY": "Central Java & Yogyakarta",
   "KRL, Prameks, dan KA Bandara YIA": "KRL, Prameks, and the YIA airport train",
   Jabodetabek: "Greater Jakarta",
@@ -107,7 +102,6 @@ export const EN: Record<string, string> = {
   "Alamatnya mungkin salah ketik atau sudah dipindahkan.": "The address may be mistyped or the page has moved.",
   "Ke halaman utama": "Go to the home page",
 
-  // peta dan kontrol
   "Posisi kereta: {0} {1}, {2} stasiun lagi ke {3}": "Train position: {0} {1}, {2} more stations to {3}",
   "berhenti di": "stopped at",
   menuju: "heading to",
@@ -151,7 +145,6 @@ export const EN: Record<string, string> = {
   Sinema: "Cinema",
   "Lihat semua kereta": "Show all trains",
 
-  // layar persiapan tampilan 3D
   "Menyiapkan tampilan 3D": "Preparing the 3D view",
   "Menyiapkan model 3D": "Preparing the 3D model",
   "Mengunduh model 3D…": "Downloading the 3D model…",
@@ -160,7 +153,6 @@ export const EN: Record<string, string> = {
   "Mengecat dan memasang lampu…": "Painting and fitting the lights…",
   "Unduhan gagal, mencoba lagi…": "Download failed, trying again…",
   "Batal, tetap 2D": "Cancel, stay in 2D",
-  // penampil model 3D
   "Model 3D {0}": "3D model of {0}",
   "Tutup model 3D": "Close 3D model",
   "Model 3D tidak bisa ditampilkan di perangkat ini.": "The 3D model cannot be shown on this device.",
@@ -191,7 +183,6 @@ export const EN: Record<string, string> = {
   "12 kereta": "12 cars",
   "8, 10, atau 12 kereta": "8, 10, or 12 cars",
 
-  // cuaca
   Cerah: "Clear",
   "Cerah berawan": "Partly cloudy",
   Mendung: "Overcast",
@@ -209,7 +200,6 @@ export const EN: Record<string, string> = {
   "Efek cuaca di peta": "Weather effects on map",
   "Ramalan: Open-Meteo (CC-BY 4.0)": "Forecast: Open-Meteo (CC-BY 4.0)",
 
-  // cari perjalanan dan daftar
   "Cari perjalanan": "Plan a trip",
   "Rute favorit": "Saved routes",
   "Stasiun asal": "Origin station",
@@ -260,8 +250,7 @@ export const EN: Record<string, string> = {
   "Lokasi tidak diizinkan atau tidak tersedia.": "Location was denied or is unavailable.",
   "Lokasi Anda jauh dari jalur Commuter Line.": "You are far from the commuter lines.",
 
-  // halaman tentang
-  "Tentang Commuter Live": "About Commuter Live",
+  "Tentang Commutrack": "About Commutrack",
   Kembali: "Back",
   "Lapor jadwal salah": "Report a wrong timetable",
   "Sumber data": "Data sources",
@@ -271,7 +260,8 @@ export const EN: Record<string, string> = {
     "Greater Jakarta timetable: GAPEKA 2026 (KP-DJKA 116/2026); stations from Open-KRL (CC-BY 4.0). Effective 1 Dec 2026.",
   "Peta dan posisi rel: OpenFreeMap dan kontributor OpenStreetMap (ODbL).": "Map and track geometry: OpenFreeMap and OpenStreetMap contributors (ODbL).",
   "Foto: Wikimedia Commons; pembuat dan lisensi tertulis di bawah tiap foto.": "Photos: Wikimedia Commons; author and licence are shown under each photo.",
-  "CCTV: Pemerintah Kota Yogyakarta, JITV Pemda DIY, dan situs CCTV stasiun DJKA Kemenhub.": "CCTV: Yogyakarta City Government, JITV (DIY Government), and the DJKA (Ministry of Transportation) station CCTV site.",
+  "CCTV: Pemerintah Kota Yogyakarta, JITV Pemda DIY, dan situs CCTV stasiun DJKA Kemenhub.":
+    "CCTV: Yogyakarta City Government, JITV (DIY Government), and the DJKA (Ministry of Transportation) station CCTV site.",
   "Cuaca: ramalan Open-Meteo.com (CC-BY 4.0).": "Weather: Open-Meteo.com forecast (CC-BY 4.0).",
   "Cuaca di peta adalah ramalan per jam untuk area sekitar 11 km, bukan pengukuran di stasiun.":
     "Weather on the map is an hourly forecast for an area of about 11 km, not a measurement at the station.",
@@ -285,7 +275,6 @@ export const EN: Record<string, string> = {
   "Bila aplikasi gagal, pesan kesalahan teknis dikirim ke server aplikasi ini, tanpa nama atau lokasimu.":
     "If the app fails, a technical error message is sent to this app's server, without your name or location.",
 
-  // teks yang datang dari data
   Tarif: "Fare",
   "Tarif terjauh": "Longest-ride fare",
   "Rp20.000 (Xpress Rp40–50 ribu)": "Rp20,000 (Xpress Rp40–50 thousand)",

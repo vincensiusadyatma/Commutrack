@@ -2,8 +2,6 @@ import { tx } from "@/lib/bahasa";
 import { ChevronDown } from "lucide-react";
 import { useData } from "@/lib/konteks";
 
-// Terlipat secara default supaya jadwal tidak terdorong ke bawah.
-// batang jumlah keberangkatan per jam dari titik awal; jam sekarang disorot
 export default function Frekuensi({ now }: { now: number | null }) {
   const { FREKUENSI } = useData();
   const awal = FREKUENSI.findIndex((n) => n > 0);
@@ -18,16 +16,20 @@ export default function Frekuensi({ now }: { now: number | null }) {
     <details className="group mb-4 rounded-xl bg-kartu px-3">
       <summary className="flex min-h-11 cursor-pointer md:min-h-9 list-none items-center gap-2 focus-visible:outline-2 focus-visible:outline-teks [&::-webkit-details-marker]:hidden">
         <h2 className="flex-1 text-isi font-semibold text-teks">{tx("Keberangkatan per jam")}</h2>
-        <span className="text-kecil text-teks-redup">{total} {tx("kereta")}</span>
+        <span className="text-kecil text-teks-redup">
+          {total} {tx("kereta")}
+        </span>
         <ChevronDown className="h-4 w-4 text-teks-redup group-open:rotate-180" aria-hidden="true" />
       </summary>
       <div className="flex h-14 items-end gap-0.5" role="img" aria-label={ringkasan}>
         {jam.map((h) => (
-          <div key={h} className="flex h-full flex-1 flex-col justify-end" aria-hidden="true" title={tx("{0}:00 — {1} kereta", { 0: String(h).padStart(2, "0"), 1: FREKUENSI[h] })}>
-            <div
-              className={`w-full rounded-t ${h === jamNow ? "bg-aksen" : "bg-[#5a5a5a]"}`}
-              style={{ height: `${(FREKUENSI[h] / maks) * 100}%` }}
-            />
+          <div
+            key={h}
+            className="flex h-full flex-1 flex-col justify-end"
+            aria-hidden="true"
+            title={tx("{0}:00 — {1} kereta", { 0: String(h).padStart(2, "0"), 1: FREKUENSI[h] })}
+          >
+            <div className={`w-full rounded-t ${h === jamNow ? "bg-aksen" : "bg-[#5a5a5a]"}`} style={{ height: `${(FREKUENSI[h] / maks) * 100}%` }} />
           </div>
         ))}
       </div>

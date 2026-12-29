@@ -4,30 +4,39 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PANJANG } from "@/lib/gerbong";
 
-// Alat rakit geometri: kumpulkan segitiga/kotak per bahan, lalu gabung jadi sedikit mesh.
 export type V3 = [number, number, number];
-// ruang = lubang pintu terbuka, kabin = kaca kabin masinis; isinya digambar di interior.ts. bening = kaca tembus pandang.
 type MatPeta = "baja" | "cat" | "kaca" | "ruang" | "kabin" | "nyala" | "bening";
-// Isi gerbong sungguhan, hanya ada di penampil model (ruang.ts).
-// tutup: kulit badan yang seluruhnya tertutup lukisan sisi atau muka, jadi cukup mengisi kedalaman.
 type MatDalam = "tutup" | "panel" | "licin" | "kain" | "pipa" | "alas" | "sekat" | "lampu" | "gambar" | "layar";
 export type Mat = MatPeta | MatDalam;
 export type Cat = readonly [Mat, string];
 
-const MATS: Mat[] = ["baja", "cat", "kaca", "ruang", "kabin", "nyala", "bening", "tutup", "panel", "licin", "kain", "pipa", "alas", "sekat", "lampu", "gambar", "layar"];
+const MATS: Mat[] = [
+  "baja",
+  "cat",
+  "kaca",
+  "ruang",
+  "kabin",
+  "nyala",
+  "bening",
+  "tutup",
+  "panel",
+  "licin",
+  "kain",
+  "pipa",
+  "alas",
+  "sekat",
+  "lampu",
+  "gambar",
+  "layar",
+];
 const kosong = <T>() => Object.fromEntries(MATS.map((m) => [m, []])) as unknown as Record<Mat, T[]>;
 export const XE = PANJANG / 2;
-// Penyaringan anisotropik semua tekstur; three.js membatasinya ke kemampuan GPU.
 export const ANISOTROPI = GPU_LEMAH ? 4 : 16;
 
-// Nilai bersama semua shader; diisi tiap frame di cahaya.ts.
 export const MALAM = { value: 0 };
 export const TEPI = { value: new THREE.Color() };
 
 type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
-// Dipasang di semua bahan: cahaya tepi fresnel (langit memantul di permukaan yang dilihat menyerong) dan oklusi ambien.
-// oklusi, lampu, dan fungsi berisi GLSL; vObj = titik di ruang objek, normalDunia = normal dengan z menghadap ke atas
-// (kamera peta tidak pernah diputar karena putarannya ada di matriks proyeksi, tetapi kamera penampil model diputar).
 export const kilap = (sh: Shader, oklusi = "1.0", lampu = "vec3(0.0)", fungsi = "") => {
   sh.uniforms.malam = MALAM;
   sh.uniforms.tepi = TEPI;
@@ -51,8 +60,7 @@ export const kilap = (sh: Shader, oklusi = "1.0", lampu = "vec3(0.0)", fungsi = 
     );
 };
 
-const kaca = () =>
-  new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.06, envMapIntensity: 1.8, emissive: "#0b1e36" });
+const kaca = () => new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.06, envMapIntensity: 1.8, emissive: "#0b1e36" });
 let bahan: Record<MatPeta, THREE.MeshStandardMaterial> | null = null;
 export const BAHAN = () => {
   if (bahan) return bahan;
@@ -63,13 +71,20 @@ export const BAHAN = () => {
     ruang: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 1, envMapIntensity: 0, emissive: "#ffffff" }),
     kabin: kaca(),
     nyala: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.5 }),
-    bening: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.05, envMapIntensity: 1.6, transparent: true, opacity: 0.32, depthWrite: false }),
+    bening: new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      metalness: 0,
+      roughness: 0.05,
+      envMapIntensity: 1.6,
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false,
+    }),
   };
   for (const m of [bahan.baja, bahan.cat, bahan.kaca, bahan.bening]) {
     m.onBeforeCompile = (sh) => kilap(sh);
     m.customProgramCacheKey = () => "kilap";
   }
-  // permukaan biasa di siang hari, menyala sendiri saat gelap
   bahan.nyala.onBeforeCompile = (sh) => kilap(sh, "1.0", "vec3(1.8 * malam)");
   bahan.nyala.customProgramCacheKey = () => "nyala";
   return bahan;
@@ -87,14 +102,11 @@ export const urut = (xs: number[]) => {
   return s.filter((x, i) => i === 0 || x - s[i - 1] > 1e-6);
 };
 
-// Kotak berusuk tumpul: tiap pojok punya tiga titik, satu untuk tiap muka yang bertemu di situ. Normalnya beralih halus di
-// rusuknya, jadi tampak membulat dengan 44 segitiga saja. Susunannya sama untuk semua ukuran, maka cukup dihitung sekali.
-const POJOK = Array.from({ length: 24 }, (_, i) => ({ sumbu: i % 3, tanda: [0, 1, 2].map((s) => ((i / 3) >> s) & 1 ? 1 : -1) }));
+const POJOK = Array.from({ length: 24 }, (_, i) => ({ sumbu: i % 3, tanda: [0, 1, 2].map((s) => (((i / 3) >> s) & 1 ? 1 : -1)) }));
 const NORMAL_TUMPUL = POJOK.flatMap(({ sumbu, tanda }) => tanda.map((t, s) => (s === sumbu ? t : 0)));
 const URUTAN_TUMPUL = (() => {
   const ix: number[] = [];
   const nomor = (sumbu: number, tanda: number[]) => 3 * tanda.reduce((a, t, s) => a + (t > 0 ? 1 << s : 0), 0) + sumbu;
-  // arah putar segitiga mengikuti jumlah normal ketiga titiknya
   const segi = (...t: number[]) => {
     for (let i = 2; i < t.length; i++) {
       const [a, b, c] = [t[0], t[i - 1], t[i]].map((k) => new THREE.Vector3(...POJOK[k].tanda.map((x, s) => x * (s === POJOK[k].sumbu ? 1 : 0.8))));
@@ -106,22 +118,35 @@ const URUTAN_TUMPUL = (() => {
   for (let s = 0; s < 3; s++) {
     const [u, v] = [(s + 1) % 3, (s + 2) % 3];
     const titik = (a: number, b: number, c: number) => [0, 1, 2].map((k) => (k === s ? a : k === u ? b : c));
-    for (const a of S) segi(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([b, c]) => nomor(s, titik(a, b, c)))); // muka
-    for (const b of S) for (const c of S) segi(nomor(u, titik(-1, b, c)), nomor(u, titik(1, b, c)), nomor(v, titik(1, b, c)), nomor(v, titik(-1, b, c))); // rusuk
+    for (const a of S)
+      segi(
+        ...[
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ].map(([b, c]) => nomor(s, titik(a, b, c))),
+      );
+    for (const b of S) for (const c of S) segi(nomor(u, titik(-1, b, c)), nomor(u, titik(1, b, c)), nomor(v, titik(1, b, c)), nomor(v, titik(-1, b, c)));
   }
   for (const a of S) for (const b of S) for (const c of S) segi(...[0, 1, 2].map((s) => nomor(s, [a, b, c])));
   return ix;
 })();
 const kotakTumpul = (ukuran: V3, r: number) => {
   const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(POJOK.flatMap(({ sumbu, tanda }) => tanda.map((t, s) => t * (ukuran[s] / 2 - (s === sumbu ? 0 : r)))), 3));
+  g.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(
+      POJOK.flatMap(({ sumbu, tanda }) => tanda.map((t, s) => t * (ukuran[s] / 2 - (s === sumbu ? 0 : r)))),
+      3,
+    ),
+  );
   g.setAttribute("normal", new THREE.Float32BufferAttribute(NORMAL_TUMPUL, 3));
   g.setIndex(URUTAN_TUMPUL);
   return g;
 };
 
 export class Rakit {
-  // bundar: pengali jumlah sisi silinder dan pipa
   constructor(readonly bundar = 1) {}
   pos = kosong<number>();
   col = kosong<number>();
@@ -148,14 +173,12 @@ export class Rakit {
     this.ekstra[w[0]].push(x);
   }
 
-  // petak: sisi terpanjang satu petak (m) untuk dinding besar; tanpa ini oklusi di pojoknya melebar ke seluruh dinding.
   kotak(w: Cat, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, petak = Infinity) {
     const [l, d, t] = [x1 - x0, y1 - y0, z1 - z0];
     const bagi = (p: number) => Math.max(1, Math.ceil(p / petak));
     this.geo(w, new THREE.BoxGeometry(l, d, t, bagi(l), bagi(d), bagi(t)), new THREE.Matrix4().makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
   }
 
-  // r1: jari-jari ujung sumbu positif
   silinder(w: Cat, r: number, h: number, x: number, y: number, z: number, sumbu: "x" | "y" | "z" = "y", r1 = r) {
     const m = new THREE.Matrix4().makeTranslation(x, y, z);
     if (sumbu === "z") m.multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
@@ -163,7 +186,6 @@ export class Rakit {
     this.geo(w, new THREE.CylinderGeometry(r1, r, h, this.bundar * (r > 0.35 ? 20 : 12)), m);
   }
 
-  // Penampang [y, z] cembung (berlawanan jarum jam dilihat dari depan) ditarik sepanjang x; sisi datar.
   prisma(w: Cat, x0: number, x1: number, p: [number, number][], m = new THREE.Matrix4()) {
     const pos: number[] = [];
     const segi = (...t: V3[]) => {
@@ -190,8 +212,6 @@ export class Rakit {
     this.geo(w, new THREE.BoxGeometry(d.length(), t, t), m);
   }
 
-  // Kotak dengan rusuk membulat, supaya tepinya menangkap cahaya. empuk: lengkungnya sungguhan, untuk bantalan yang besar.
-  // m: letak dan putaran kotaknya, kalau tidak lurus.
   bulat(w: Cat, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, r: number, empuk = false, m = new THREE.Matrix4()) {
     const [l, d, t] = [x1 - x0, y1 - y0, z1 - z0];
     const jari = Math.min(r, 0.499 * Math.min(l, d, t));
@@ -199,15 +219,18 @@ export class Rakit {
     this.geo(w, g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), m);
   }
 
-  // Pipa bundar lewat titik-titik; lebih dari dua titik jadi lengkung halus.
   pipa(w: Cat, titik: V3[], r: number, segi = 8, ruas = titik.length > 2 ? 6 * titik.length : 1) {
     const v = titik.map((t) => new THREE.Vector3(...t));
     const kali = (n: number, min: number) => Math.max(Math.min(n, min), Math.round(n * Math.min(1, this.bundar)));
-    const g = new THREE.TubeGeometry(v.length > 2 ? new THREE.CatmullRomCurve3(v, false, "centripetal") : new THREE.LineCurve3(v[0], v[1]), kali(ruas, 4), r, kali(segi, 4));
+    const g = new THREE.TubeGeometry(
+      v.length > 2 ? new THREE.CatmullRomCurve3(v, false, "centripetal") : new THREE.LineCurve3(v[0], v[1]),
+      kali(ruas, 4),
+      r,
+      kali(segi, 4),
+    );
     this.geo(w, g, new THREE.Matrix4());
   }
 
-  // Bidang dari pojok a dengan sisi u dan v, menghadap ke arah u × v, dibagi per petak supaya oklusinya tidak melebar.
   lembar(w: Cat, a: V3, u: V3, v: V3, petak = 0.3) {
     const [nu, nv] = [u, v].map((x) => Math.max(1, Math.ceil(Math.hypot(...x) / petak)));
     const g = new THREE.PlaneGeometry(1, 1, nu, nv).translate(0.5, 0.5, 0);
@@ -216,7 +239,6 @@ export class Rakit {
     this.geo(w, g, m);
   }
 
-  // Bidang bergambar; uv = [u0, v0, u1, v1] di lembar gambar gerbong.
   gambar(w: Cat, uv: number[], a: V3, u: V3, v: V3) {
     const titik = [a, a.map((x, i) => x + u[i]), a.map((x, i) => x + u[i] + v[i]), a.map((x, i) => x + v[i])];
     const g = new THREE.BufferGeometry();
@@ -228,7 +250,6 @@ export class Rakit {
     this.ekstra[w[0]].push(g);
   }
 
-  // bahan yang tidak ada di daftar dilewati
   bagian(bahan: Partial<Record<Mat, THREE.Material>> = BAHAN()): Cetak {
     const hasil: Cetak = [];
     for (const m of MATS) {
@@ -252,10 +273,8 @@ export class Rakit {
   }
 }
 
-// batas[k] = jumlah indeks sampai tingkat rincian k; sisanya dilewati lewat drawRange saat zoom jauh.
 export type Cetak = { geo: THREE.BufferGeometry; mat: THREE.Material; batas: number[] }[];
 
-// Beberapa tingkat rincian (kasar dulu) jadi satu mesh per bahan.
 export function susun(tingkat: Cetak[]): Cetak {
   return [...new Set(tingkat.flat().map((b) => b.mat))].map((mat) => {
     const milik = tingkat.map((t) => t.filter((b) => b.mat === mat).map((b) => b.geo));
@@ -265,18 +284,18 @@ export function susun(tingkat: Cetak[]): Cetak {
 }
 
 const LANGKAH = 7;
-const TEPI_KISI = LANGKAH + 2; // voksel kosong di sekeliling model, sejauh jangkauan sinar
-// arah sinar: 6 sumbu dan 8 pojok, berderet x, y, z
+const TEPI_KISI = LANGKAH + 2;
 const ARAH_AO = new Float32Array(
-  [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].flatMap((z) => {
-    const l = Math.sqrt(x * x + y * y + z * z);
-    return l === 1 || l > 1.7 ? [x / l, y / l, z / l] : [];
-  }))),
+  [-1, 0, 1].flatMap((x) =>
+    [-1, 0, 1].flatMap((y) =>
+      [-1, 0, 1].flatMap((z) => {
+        const l = Math.sqrt(x * x + y * y + z * z);
+        return l === 1 || l > 1.7 ? [x / l, y / l, z / l] : [];
+      }),
+    ),
+  ),
 );
 
-// Oklusi ambien dipanggang ke warna titik sekali saat membangun, jadi gratis di GPU: segitiga ditandai di kisi voksel,
-// lalu tiap titik menembakkan sinar pendek ke belahan normalnya. halangan: balok pejal [sudut terkecil, sudut terbesar] di
-// luar model (gerbong sebelah). Berjalan di thread utama untuk ratusan ribu titik, jadi sengaja ditulis tanpa alokasi.
 export function panggangAO(cetak: Cetak, halangan: [V3, V3][] = [], VOKSEL = 0.2) {
   const geos = cetak.filter((b) => b.mat !== BAHAN().nyala && !b.mat.transparent).map((b) => b.geo);
   const kotak = new THREE.Box3();
@@ -287,7 +306,10 @@ export function panggangAO(cetak: Cetak, halangan: [V3, V3][] = [], VOKSEL = 0.2
   const [x0, y0, z0] = kotak.min.subScalar(TEPI_KISI * VOKSEL).toArray();
   const [nx, ny, nz] = kotak.max.toArray().map((v, i) => Math.floor((v - [x0, y0, z0][i]) / VOKSEL) + 1 + TEPI_KISI);
   const isi = new Uint8Array(nx * ny * nz);
-  const tanah: [V3, V3] = [[-Infinity, -Infinity, -Infinity], [Infinity, Infinity, 0]];
+  const tanah: [V3, V3] = [
+    [-Infinity, -Infinity, -Infinity],
+    [Infinity, Infinity, 0],
+  ];
   for (const [dari, sampai] of [tanah, ...halangan]) {
     const petak = (v: V3) => [x0, y0, z0].map((o, i) => Math.min([nx, ny, nz][i], Math.max(0, Math.round((v[i] - o) / VOKSEL))));
     const [i0, j0, k0] = petak(dari);
@@ -302,7 +324,6 @@ export function panggangAO(cetak: Cetak, halangan: [V3, V3][] = [], VOKSEL = 0.2
       let a = ix[i] * 3;
       let b = ix[i + 1] * 3;
       let c = ix[i + 2] * 3;
-      // Mulai dari titik di seberang sisi terpanjang: segitiga panjang pipih cukup ditandai searah panjangnya.
       const ab = jarak2(a, b);
       const bc = jarak2(b, c);
       const ca = jarak2(c, a);
@@ -329,8 +350,7 @@ export function panggangAO(cetak: Cetak, halangan: [V3, V3][] = [], VOKSEL = 0.2
       const ky = (p[c + 1] - p[a + 1]) / VOKSEL / m;
       const kz = (p[c + 2] - p[a + 2]) / VOKSEL / m;
       for (let j = 0; j <= n; j++)
-        for (let k = 0; k <= m * (1 - j / n); k++)
-          isi[((x + jx * j + kx * k) | 0) + nx * (((y + jy * j + ky * k) | 0) + ny * ((z + jz * j + kz * k) | 0))] = 1;
+        for (let k = 0; k <= m * (1 - j / n); k++) isi[((x + jx * j + kx * k) | 0) + nx * (((y + jy * j + ky * k) | 0) + ny * ((z + jz * j + kz * k) | 0))] = 1;
     }
   }
   for (const g of geos) {
@@ -340,7 +360,6 @@ export function panggangAO(cetak: Cetak, halangan: [V3, V3][] = [], VOKSEL = 0.2
     for (let i = 0; i < p.length; i += 3) {
       let halang = 0;
       let total = 0;
-      // mulai 1,3 voksel di atas permukaan, supaya voksel permukaan itu sendiri tidak ikut menghalangi
       const ax = (p[i] - x0) / VOKSEL + 1.3 * n[i];
       const ay = (p[i + 1] - y0) / VOKSEL + 1.3 * n[i + 1];
       const az = (p[i + 2] - z0) / VOKSEL + 1.3 * n[i + 2];
@@ -381,17 +400,14 @@ export const instans = (geo: THREE.BufferGeometry, mat: THREE.Material, n: numbe
   im.visible = false;
   return im;
 };
-// Beberapa bahan di letak yang sama: matriksnya satu, jadi cukup diisi lewat mesh pertama dan dikirim ke GPU sekali.
 export const instansBersama = (c: { geo: THREE.BufferGeometry; mat: THREE.Material }[], n: number) => {
   const ims = c.map((b) => instans(b.geo, b.mat, n));
   for (const im of ims) im.instanceMatrix = ims[0].instanceMatrix;
   return ims;
 };
-// Instans kosong disembunyikan: three.js tetap memasang shader & uniform untuk mesh dengan count 0.
 export const selesai = (im: THREE.InstancedMesh, n: number) => {
   im.count = n;
   im.visible = n > 0;
-  // hanya bagian yang dipakai yang dikirim ke GPU, bukan seluruh kapasitas
   im.instanceMatrix.clearUpdateRanges();
   im.instanceMatrix.addUpdateRange(0, n * 16);
   im.instanceMatrix.needsUpdate = true;

@@ -3,8 +3,6 @@ import type { InfoKereta } from "./keretaPilihan";
 import type { Pilihan } from "@/components/Peta";
 import type { RefObject } from "react";
 
-// Kartu yang menempel di atas kereta terpilih. Titik (0, 0) wadahnya digeser ke kereta oleh loop animasi lewat transform,
-// jadi mengikuti kereta tidak memicu tata letak ulang.
 const formatJarak = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`);
 const hitungMundur = (menit: number) => {
   const s = Math.max(0, Math.round(menit * 60));
@@ -16,7 +14,10 @@ type Props = { kartuRef: RefObject<HTMLDivElement | null>; pilihan: Pilihan; inf
 export default function KartuKereta({ kartuRef, pilihan, info }: Props) {
   const { kepala, asal, sisaKepala, warnaKepala, layananKepala, stasiunBerikut, sisaStasiun, tigaStasiun, tibaAkhir, susulan, progres } = info;
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden max-md:group-data-[lembar=penuh]/app:hidden max-md:group-data-[lembar=separuh]/app:hidden">
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 overflow-hidden max-md:group-data-[lembar=penuh]/app:hidden max-md:group-data-[lembar=separuh]/app:hidden"
+    >
       <div ref={kartuRef} className="absolute left-0 top-0 will-change-transform" style={{ display: "none" }}>
         <div className="absolute bottom-4 left-0 h-14 w-0.5 -translate-x-1/2 rounded-full bg-aksen" />
         <div
@@ -35,10 +36,7 @@ export default function KartuKereta({ kartuRef, pilihan, info }: Props) {
             <>
               <ol className="mt-1.5 space-y-0.5">
                 {tigaStasiun.map((s) => (
-                  <li
-                    key={s.nama}
-                    className={`flex items-center gap-2 ${s.posisi === 0 ? "text-teks" : "text-teks-redup max-md:hidden"}`}
-                  >
+                  <li key={s.nama} className={`flex items-center gap-2 ${s.posisi === 0 ? "text-teks" : "text-teks-redup max-md:hidden"}`}>
                     <span
                       className={`h-2 w-2 shrink-0 rounded-full border-2 ${s.posisi === 0 && !kepala.berhenti ? "denyut-kecil" : ""}`}
                       style={{ borderColor: warnaKepala, background: s.posisi < 0 || (s.posisi === 0 && kepala.berhenti) ? warnaKepala : "transparent" }}
@@ -59,11 +57,19 @@ export default function KartuKereta({ kartuRef, pilihan, info }: Props) {
                   </span>
                 ) : (
                   <>
-                    <span>±{Math.round(kepala.kmj)} {tx("km/j")}</span>
-                    <span>{formatJarak(kepala.sisaM)} {tx("lagi")}</span>
+                    <span>
+                      ±{Math.round(kepala.kmj)} {tx("km/j")}
+                    </span>
+                    <span>
+                      {formatJarak(kepala.sisaM)} {tx("lagi")}
+                    </span>
                   </>
                 )}
-                {sisaStasiun > 0 && <span>{sisaStasiun} {tx("stasiun lagi")}</span>}
+                {sisaStasiun > 0 && (
+                  <span>
+                    {sisaStasiun} {tx("stasiun lagi")}
+                  </span>
+                )}
               </p>
               <div className="mt-2 h-1 overflow-hidden rounded-full bg-garis" aria-hidden="true">
                 <div className="h-full rounded-full bg-aksen" style={{ width: `${progres * 100}%` }} />
@@ -77,8 +83,8 @@ export default function KartuKereta({ kartuRef, pilihan, info }: Props) {
               </div>
               {susulan && (
                 <p className="mt-1.5 truncate border-t border-garis pt-1.5 text-kecil text-teks-redup max-md:hidden">
-                  {tx("Kereta berikutnya di")} {stasiunBerikut[0].nama}:{" "}
-                  <span className="font-medium tabular-nums text-teks">{susulan.jam}</span> ({Math.round(susulan.lagi)} {tx("mnt)")}
+                  {tx("Kereta berikutnya di")} {stasiunBerikut[0].nama}: <span className="font-medium tabular-nums text-teks">{susulan.jam}</span> (
+                  {Math.round(susulan.lagi)} {tx("mnt)")}
                 </p>
               )}
             </>

@@ -9,7 +9,7 @@ const figtree = Figtree({
   subsets: ["latin"],
 });
 
-const JUDUL = "Commuter Live: Jogja & Jabodetabek";
+const JUDUL = "Commutrack: Jogja & Jabodetabek";
 const DESKRIPSI = "Jadwal dan posisi perkiraan kereta commuter di Jawa Tengah & DIY serta Jabodetabek.";
 
 export const metadata: Metadata = {
@@ -23,7 +23,6 @@ export const metadata: Metadata = {
   },
 };
 
-// cover: supaya env(safe-area-inset-*) terisi di HP berponi
 export const viewport: Viewport = { viewportFit: "cover", themeColor: "#121212" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -31,7 +30,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="id" className={`${figtree.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://tiles.openfreemap.org" crossOrigin="anonymous" />
-        {/* pilihan tema disimpan sebelum halaman tampil, supaya tidak ada kedip terang lalu gelap */}
         <script
           dangerouslySetInnerHTML={{
             __html: `try{var t=localStorage.getItem("tema");if(t==="gelap"||t==="terang")document.documentElement.dataset.tema=t;if(localStorage.getItem("bahasa")==="en")document.documentElement.lang="en"}catch(e){}`,

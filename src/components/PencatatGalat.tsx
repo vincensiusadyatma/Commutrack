@@ -2,7 +2,6 @@
 import { useEffect } from "react";
 import { kirimGalat } from "@/lib/galat";
 
-// menangkap kesalahan yang lolos (termasuk promise tanpa penanganan)
 export default function PencatatGalat() {
   useEffect(() => {
     const salah = (e: ErrorEvent) => kirimGalat(e.error ?? e.message);

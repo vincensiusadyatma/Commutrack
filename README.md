@@ -1,11 +1,11 @@
 <p align="center">
-  <a href="https://commutrack-eight.vercel.app/"><img src="docs/pembuka.webp" width="100%" alt="Malam di Stasiun Lempuyangan: KRL 26 datang dari kejauhan dengan lampu menyala, berhenti, membuka pintu, lalu berangkat melewati kamera. Di sampingnya ada nama Commuter Live dan kartu status keretanya."></a>
+  <a href="https://commutrack-eight.vercel.app/"><img src="docs/pembuka.webp" width="100%" alt="Malam di Stasiun Lempuyangan: KRL 26 datang dari kejauhan dengan lampu menyala, berhenti, membuka pintu, lalu berangkat melewati kamera. Di sampingnya ada nama Commutrack dan kartu status keretanya."></a>
 </p>
 
 <h1 align="center">Jadwal kereta yang bisa kamu tonton</h1>
 
 <p align="center">
-  Commuter Live menjalankan semua KRL, MRT, LRT, Prameks, dan KA Bandara YIA di peta Jogja dan Jabodetabek.<br>
+  Commutrack menjalankan semua KRL, MRT, LRT, Prameks, dan KA Bandara YIA di peta Jogja dan Jabodetabek.<br>
   Ikuti satu kereta, lihat pintunya terbuka di peron, atau duduk di kursi masinisnya.
 </p>
 
@@ -213,6 +213,6 @@ Buka [http://localhost:3000](http://localhost:3000).
 - Libur nasional: SKB 3 Menteri (setneg.go.id).
 - CCTV: kamera stasiun dari kanal YouTube [JITV Pemda DIY](https://www.youtube.com/channel/UCrWSGmkE4HciRa7VmSdnxZQ/streams), kamera jalan dari [Pemerintah Kota Yogyakarta](https://cctv.jogjakota.go.id), dan tautan ke halaman kamera [DJKA Kemenhub](https://cctv-stasiun.kemenhub.go.id). Daftarnya di `src/data/cctv.ts`. Kamera Pemkot perlu izin sebelum aplikasi dipublikasikan.
 
-Semua klip di halaman ini direkam dari situsnya pada 28 Desember 2026, dengan jam yang digeser dan bagian memuat yang dipotong. Selain klip ponsel, semuanya memakai mutu penuh; di ponsel dan GPU terintegrasi sebagian detail dikurangi, misalnya atap genting. Di klip pembuka, stasiun, dan siang ke malam, kameranya digerakkan lewat kode dan tombol-tombolnya disembunyikan. Tulisan dan kartu di klip pembuka ditambahkan saat penyuntingan, dengan angka dari `src/lib/posisi.ts`.
+Semua klip di halaman ini direkam dari situsnya pada 28 Desember 2026, dengan jam yang digeser dan bagian memuat yang dipotong. Selain klip ponsel, semuanya memakai mutu penuh; di ponsel dan GPU terintegrasi sebagian detail dikurangi, misalnya atap genting. Di klip pembuka, stasiun, dan siang ke malam, kameranya digerakkan lewat kode dan tombol-tombolnya disembunyikan. Tulisan dan kartu di klip pembuka ditambahkan saat penyuntingan, dengan angka dari `src/lib/posisi.ts`. Logo dan nama di klip pembuka dan klip desktop diganti sesudah rekaman, mengikuti logo Commutrack yang sekarang.
 
 Aplikasi ini tidak berafiliasi dengan KAI Commuter, MRT Jakarta, atau LRT.
