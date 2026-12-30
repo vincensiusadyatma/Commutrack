@@ -8,10 +8,11 @@ import { buatCahaya, langitPantul } from "./cahaya";
 import { ukuranRuang } from "./denah";
 import { teksturDalam } from "./gambarDalam";
 import { rakitPamer, stikerPamer } from "./gerbongPamer";
+import { pandangKabin } from "./kabin";
 import { buatLatar } from "./latar";
 import { buatPasca } from "./pasca";
 import { siapkanPermukaan } from "./permukaan";
-import { PROFIL } from "./profil";
+import { type Profil, PROFIL } from "./profil";
 import { DETIK } from "./properti";
 import { type V3, XE } from "./rakit";
 import { lepasBahan } from "./stiker";
@@ -43,10 +44,7 @@ const SUDUT = {
     [xb - 0.9, 0.12, zl + 1.6],
     [xb - 4.1, -0.1, zl + 1.36],
   ],
-  kabin: ({ xb, zl }) => [
-    [xb + 0.34, -0.42, zl + 1.62],
-    [xb + 1.7, 0.2, zl + 1.02],
-  ],
+  kabin: (_u, p) => pandangKabin(p),
   atap: () => [
     [XE + 3, -8.5, 11],
     [-3, 0, 3],
@@ -55,7 +53,7 @@ const SUDUT = {
     [XE - 0.4, -4.4, 0.8],
     [XE - 3.1, 0, 0.7],
   ],
-} satisfies Record<string, (u: ReturnType<typeof ukuranRuang>) => [V3, V3]>;
+} satisfies Record<string, (u: ReturnType<typeof ukuranRuang>, p: Profil) => [V3, V3]>;
 export type SudutKamera = keyof typeof SUDUT;
 const DI_DALAM: SudutKamera[] = ["jendela", "kabin"];
 
@@ -332,7 +330,7 @@ export function buatPamer(wadah: HTMLElement, onSentuh: () => void) {
   id = requestAnimationFrame(gambar);
 
   const sudut = (nama: SudutKamera, langsung = false) => {
-    const [dari, ke] = SUDUT[nama](ukuranRuang(PROFIL[tipe], true)).map((x) => new THREE.Vector3(...(x as V3)));
+    const [dari, ke] = SUDUT[nama](ukuranRuang(PROFIL[tipe], true), PROFIL[tipe]).map((x) => new THREE.Vector3(...(x as V3)));
     const dalam = DI_DALAM.includes(nama);
     sudutKini = nama;
     kendali.minDistance = dalam ? 0.25 : 2;

@@ -72,7 +72,6 @@ const JEDA_IKUT = 1.1;
 const PUTAR_SAMPING = 0.9;
 const PUTAR_BADAN = 7.5;
 const LAJU_PUTAR = 0.42;
-const TUNDUK_MASINIS = 0.1;
 const TINGGI_MATA = { berdiri: 1.58, duduk: 1.17 };
 const TINGGI_POROS = { berdiri: 1.44, duduk: 1 };
 
@@ -648,9 +647,9 @@ export function kameraJalan(j: Pejalan, dt: number, w: Dunia, tenang = false): P
   return { lng: mx, lat: my, tinggi: j.z + j.susul[2] + j.pinggang + j.lengan * s + ayun, arah, tunduk: j.tunduk };
 }
 
-export function kameraMasinis(g: Pose, [x, y, z]: Arah): Pandangan {
+export function kameraMasinis(g: Pose, { letak: [x, y, tinggi], tunduk }: { letak: Arah; tunduk: number }): Pandangan {
   const [lng, lat] = keDunia(g, x, y);
-  return { lng, lat, tinggi: z, arah: g.arah, tunduk: TUNDUK_MASINIS };
+  return { lng, lat, tinggi, arah: g.arah, tunduk };
 }
 
 export function pemainDari(j: Pejalan, w: Dunia): Pemain {

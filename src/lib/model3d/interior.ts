@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { BAHAN, keWarna, kilap } from "./rakit";
-import { PROFIL } from "./profil";
+import { PROFIL, yMasinis } from "./profil";
 
+const MASINIS = { value: Object.values(PROFIL).map(yMasinis) };
 export const HEMAT = { value: 0 };
 const KURSI = {
   value: Object.values(PROFIL).map(({ kursi: [warna, lintang] }) => {
@@ -17,6 +18,7 @@ varying vec3 vArah;
 flat varying vec3 vGerbong;
 uniform float hemat;
 uniform vec4 kursi[${KURSI.value.length}];
+uniform float masinis[${KURSI.value.length}];
 float tH;
 vec3 nH;
 vec3 wH;
@@ -202,6 +204,7 @@ vec3 isiRuang() {
 const KOKPIT = `
 ${UMUM}
 vec3 isiKokpit(vec3 o, vec3 d) {
+  float ym = masinis[int(vGerbong.z + 0.5)];
   float tx = max(0.0, ((d.x > 0.0 ? 10.2 : 7.75) - o.x) / d.x);
   float ty = max(0.0, (sign(d.y) * 1.34 - o.y) / d.y);
   float tz = max(0.0, ((d.z > 0.0 ? 3.5 : 1.15) - o.z) / d.z);
@@ -221,7 +224,7 @@ vec3 isiKokpit(vec3 o, vec3 d) {
   if (kena(t) && q.x > 8.72) {
     vec3 w = vec3(0.1, 0.11, 0.12);
     float g = 0.0;
-    float y = q.y - 0.45;
+    float y = q.y - ym;
     float k = fract((y + 0.75) / 0.3) - 0.5;
     if (q.x > 8.98 && q.x < 9.2 && y > -0.75 && y < 0.45 && abs(k) < 0.42) {
       float layar = floor((y + 0.75) / 0.3);
@@ -237,11 +240,11 @@ vec3 isiKokpit(vec3 o, vec3 d) {
   t = (8.72 - o.x) / d.x;
   q = o + d * t;
   if (kena(t) && q.z < 1.93) bidang(t, vec3(-1.0, 0.0, 0.0), vec3(0.2, 0.21, 0.22), 0.0);
-  elips(o, d, vec3(8.86, 0.16, 2.02), vec3(0.03, 0.03, 0.1), vec3(0.65, 0.07, 0.05));
+  elips(o, d, vec3(8.86, ym - 0.29, 2.02), vec3(0.03, 0.03, 0.1), vec3(0.65, 0.07, 0.05));
   t = (8.1 - o.x) / d.x;
   q = o + d * t;
-  if (kena(t) && abs(q.y - 0.45) < 0.24 && q.z > 1.55 && q.z < 2.5) bidang(t, normalize(vec3(sign(-d.x), 0.0, 0.3)), vec3(0.06, 0.08, 0.13), 0.0);
-  orang(o, d, vec3(8.32, 0.45, 1.6), vec3(1.0, 0.0, 0.0), true, vec3(0.62, 0.66, 0.72), vec3(0.03, 0.04, 0.12), vec3(0.5, 0.31, 0.2), vec3(0.04, 0.05, 0.1));
+  if (kena(t) && abs(q.y - ym) < 0.24 && q.z > 1.55 && q.z < 2.5) bidang(t, normalize(vec3(sign(-d.x), 0.0, 0.3)), vec3(0.06, 0.08, 0.13), 0.0);
+  orang(o, d, vec3(8.32, ym, 1.6), vec3(1.0, 0.0, 0.0), true, vec3(0.62, 0.66, 0.72), vec3(0.03, 0.04, 0.12), vec3(0.5, 0.31, 0.2), vec3(0.04, 0.05, 0.1));
   return terangi(o + d * tH);
 }
 vec3 isiRuang() { return 0.8 * isiKokpit(vObj, normalize(aman(vArah))); }
@@ -258,6 +261,7 @@ export const PINTU = (m: THREE.Material) => {
     x.onBeforeCompile = (sh) => {
       sh.uniforms.hemat = HEMAT;
       sh.uniforms.kursi = KURSI;
+      sh.uniforms.masinis = MASINIS;
       sh.vertexShader = sh.vertexShader
         .replace(
           "#include <common>",

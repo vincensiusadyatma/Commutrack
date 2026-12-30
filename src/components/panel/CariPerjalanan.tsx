@@ -2,11 +2,13 @@ import { tx } from "@/lib/bahasa";
 import { useMemo, useState } from "react";
 import { ArrowDownUp, Check, Footprints, Share2, Star } from "lucide-react";
 import { bagikanTautan } from "@/lib/bagikan";
+import { tanggalWib } from "@/lib/hari";
 import { useData } from "@/lib/konteks";
 import { cariPerjalanan, jumlahNaik } from "@/lib/perjalanan";
 import { jamDari, SEHARI } from "@/lib/posisi";
 import { tulisTarif } from "@/lib/tarif";
 import PilihTanggal, { hariIni, useTanggal } from "../PilihTanggal";
+import { useLabelStasiun } from "./Umum";
 import type { Rencana } from "./useRencana";
 
 type Props = {
@@ -22,18 +24,14 @@ const TOMBOL =
   "inline-flex min-h-11 items-center gap-1.5 rounded-full bg-latar px-3 text-kecil font-medium text-teks transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-teks md:min-h-7";
 
 export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: Props) {
-  const { SEMUA_STASIUN, JADWAL, stasiunRute, pindah, layananDi, warnaRute, tarifPerjalanan, tarifPerkiraan } = useData();
+  const { JADWAL, stasiunRute, pindah, warnaRute, tarifPerjalanan, tarifPerkiraan } = useData();
   const { wilayah, nilai, ubah, favorit, gantiFavorit } = rencana;
   const dari = nilai.dari || asalBawaan;
   const { ke, jam, tiba, sedikit } = nilai;
   const tanggal = useTanggal();
   const [disalin, setDisalin] = useState(false);
 
-  const label = useMemo(() => {
-    const jumlah = new Map<string, number>();
-    for (const s of SEMUA_STASIUN) jumlah.set(s.nama, (jumlah.get(s.nama) ?? 0) + 1);
-    return new Map(SEMUA_STASIUN.map((s) => [s.kode, jumlah.get(s.nama)! > 1 ? `${s.nama} (${layananDi(s.kode)[0]})` : s.nama]));
-  }, [SEMUA_STASIUN, layananDi]);
+  const label = useLabelStasiun();
   const opsi = useMemo(() => [...label].sort((a, b) => a[1].localeCompare(b[1])), [label]);
   const nama = (kode: string) => label.get(kode) ?? kode;
 
@@ -49,7 +47,8 @@ export default function CariPerjalanan({ now, asalBawaan, rencana, onKereta }: P
     const p = new URLSearchParams({ wilayah, dari, ke, jam: jam || jamDari(hasil[0].pergi) });
     if (tiba) p.set("tiba", "1");
     if (sedikit) p.set("sedikit", "1");
-    if (tanggal !== hariIni()) p.set("tanggal", tanggal);
+    const tanggalPergi = !jam && hasil[0].pergi >= SEHARI ? tanggalWib(new Date(Date.parse(tanggal) + 86_400_000)) : tanggal;
+    if (tanggalPergi !== hariIni()) p.set("tanggal", tanggalPergi);
     if (await bagikanTautan(`${window.location.origin}/?${p}`, `${nama(dari)} → ${nama(ke)}`)) {
       setDisalin(true);
       setTimeout(() => setDisalin(false), 2000);

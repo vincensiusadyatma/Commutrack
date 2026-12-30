@@ -5,7 +5,7 @@ import { useData } from "@/lib/konteks";
 import { jamDari, keberangkatan, type Keberangkatan, type Stasiun } from "@/lib/posisi";
 import { ambil, taruh } from "@/lib/simpan";
 import { IkonRute } from "../Detail";
-import { BARIS_PAPAN, PAPAN } from "./Umum";
+import { BARIS_PAPAN, PAPAN, useLabelStasiun } from "./Umum";
 
 const ARAH_RINGKAS = 3;
 const TERLALU_JAUH_KM = 50;
@@ -21,7 +21,7 @@ export function useStasiunku() {
   useEffect(() => {
     taruh(KUNCI_STASIUNKU, stasiunku);
   }, [KUNCI_STASIUNKU, stasiunku]);
-  const namaStasiunku = SEMUA_STASIUN.find((x) => x.kode === stasiunku)?.nama ?? "";
+  const namaStasiunku = useLabelStasiun().get(stasiunku) ?? "";
   const KUNCI_FAVORIT = `favorit-${judul}`;
   const [favorit, setFavorit] = useState<string[]>(() => {
     try {
@@ -53,11 +53,12 @@ export default function Stasiunku({ stasiunku, setStasiunku, namaStasiunku, favo
   const [semuaArah, setSemuaArah] = useState(false);
   const [mencari, setMencari] = useState(false);
   const [pesan, setPesan] = useState("");
-  const pilihanStasiun = useMemo(() => [...SEMUA_STASIUN].sort((a, b) => a.nama.localeCompare(b.nama)), [SEMUA_STASIUN]);
+  const label = useLabelStasiun();
+  const pilihanStasiun = useMemo(() => [...label].sort((a, b) => a[1].localeCompare(b[1])), [label]);
   const arahStasiunku = useMemo(() => {
     const arah = new Map<string, Keberangkatan[]>();
     if (now === null) return arah;
-    for (const b of keberangkatan(JADWAL, stasiunRute, stasiunku, now, 24)) {
+    for (const b of keberangkatan(JADWAL, stasiunRute, stasiunku, now, Infinity)) {
       const a = arah.get(b.trip.tujuan) ?? [];
       if (a.length < 2) a.push(b);
       arah.set(b.trip.tujuan, a);
@@ -102,9 +103,9 @@ export default function Stasiunku({ stasiunku, setStasiunku, namaStasiunku, favo
             onChange={(e) => pilih(e.target.value)}
             className="absolute inset-0 h-full w-full cursor-pointer bg-latar text-base text-teks opacity-0"
           >
-            {pilihanStasiun.map((x) => (
-              <option key={x.kode} value={x.kode}>
-                {x.nama}
+            {pilihanStasiun.map(([kode, teks]) => (
+              <option key={kode} value={kode}>
+                {teks}
               </option>
             ))}
           </select>
@@ -140,7 +141,7 @@ export default function Stasiunku({ stasiunku, setStasiunku, namaStasiunku, favo
               aria-pressed={kode === stasiunku}
               className="min-h-10 shrink-0 rounded-full px-3 text-kecil font-medium text-papan-redup ring-1 ring-papan-garis hover:text-white focus-visible:outline-2 focus-visible:outline-papan-lampu aria-pressed:bg-papan-lampu aria-pressed:text-stone-950 aria-pressed:ring-0 md:min-h-6"
             >
-              {SEMUA_STASIUN.find((x) => x.kode === kode)?.nama}
+              {label.get(kode)}
             </button>
           ))}
         </div>

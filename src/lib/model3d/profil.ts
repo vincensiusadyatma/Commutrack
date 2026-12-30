@@ -2,7 +2,17 @@ import { type V3, type Cat, XE, Rakit } from "./rakit";
 import type { Kuas, KuasSisi } from "./stiker";
 import type { JenisGerbong, KunciGaya } from "@/lib/gerbong";
 
+export type Kokpit = {
+  meja: "kfw" | "jr205" | "tm7000" | "cli125";
+  y: number;
+  lantai: number;
+  tepi: number;
+  mata: [number, number];
+  dinding: [string, string];
+  kursi: string;
+};
 export type Profil = {
+  kokpit?: Kokpit;
   panto?: boolean;
   kursi: [string, boolean];
   modern?: "kain" | "plastik";
@@ -48,6 +58,9 @@ const bulat = (v: number, maks: number, r: number) => {
 };
 export const hidungX = (p: Profil, y: number, z: number) =>
   Math.max(XE - p.zona + 0.05, XE - p.miring(z) - bulat(Math.abs(y), p.lebar / 2, p.sudut) - bulat(z, p.puncak, p.ujungAtap));
+
+export const Y_MASINIS = 0.42;
+export const yMasinis = (p: Profil) => p.kokpit?.y ?? Y_MASINIS;
 
 const KARET: Cat = ["cat", "#111316"];
 const LOGAM: Cat = ["baja", "#cdd2d7"];
@@ -207,6 +220,7 @@ const knalpot = (r: Rakit, x: number, z: number) => r.silinder(["cat", "#2c2e31"
 
 type WarnaKfw = { muka: string; dasar: string; badan: Cat; pintu: Cat; pita?: string; bilah: string; led: [string, string]; kursi: string };
 const kfw = (c: WarnaKfw): Profil => ({
+  kokpit: { meja: "kfw", y: -0.55, lantai: 0, tepi: 0.84, mata: [1.4, 2.5], dinding: ["#cbc3ab", "#e6dfca"], kursi: "#20282a" },
   panto: true,
   kursi: [c.kursi, false],
   lebar: 2.8,
@@ -358,6 +372,7 @@ const KFW = kfw({
 
 const MERAH_KCI = "#c91f2e";
 const JR205: Profil = {
+  kokpit: { meja: "jr205", y: 0.55, lantai: 0.15, tepi: 0.8, mata: [1.36, 2.7], dinding: ["#899c89", "#abbda8"], kursi: "#2c453e" },
   panto: true,
   kursi: ["#27508f", false],
   pegangan3: true,
@@ -479,6 +494,7 @@ const JR205: Profil = {
 const MARUN = "#a61f36";
 const KUNING = "#e2b41b";
 const TM7000: Profil = {
+  kokpit: { meja: "tm7000", y: 0.6, lantai: 0.1, tepi: 0.78, mata: [1.38, 2.62], dinding: ["#8a9d8a", "#b1c0ab"], kursi: "#27457c" },
   panto: true,
   kursi: ["#8c2f3c", false],
   pegangan3: true,
@@ -582,6 +598,7 @@ const TM7000: Profil = {
 
 const JINGGA = "#ec3b2b";
 const CLI125: Profil = {
+  kokpit: { meja: "cli125", y: 0, lantai: 0, tepi: 0.84, mata: [1.4, 2.5], dinding: ["#bfc5c5", "#dee2e1"], kursi: "#1b1e21" },
   panto: true,
   kursi: ["#b23a2e", false],
   modern: "kain",

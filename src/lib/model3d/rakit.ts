@@ -253,6 +253,14 @@ export class Rakit {
     this.ekstra[w[0]].push(g);
   }
 
+  lingkaran(w: Cat, uv: number[], jari: number, m: THREE.Matrix4) {
+    const g = new THREE.CircleGeometry(jari, Math.round(32 * Math.min(1, this.bundar)));
+    const a = g.getAttribute("uv");
+    for (let i = 0; i < a.count; i++) a.setXY(i, uv[0] + a.getX(i) * (uv[2] - uv[0]), uv[1] + a.getY(i) * (uv[3] - uv[1]));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(Array(a.count).fill(keWarna(w[1]).toArray()).flat(), 3));
+    this.ekstra[w[0]].push(g.applyMatrix4(m));
+  }
+
   bagian(bahan: Partial<Record<Mat, THREE.Material>> = BAHAN()): Cetak {
     const hasil: Cetak = [];
     for (const m of MATS) {

@@ -74,6 +74,7 @@ function pindai(
   if (asal === tujuan) return null;
   const label = Array.from({ length: maks + 1 }, () => new Map<string, Label>());
   const dinaiki = label.map(() => new Map<number, Sambungan>());
+  const turun = label.map(() => new Map<string, Label & { tiba: number }>());
   let sampai = Infinity;
   let lapisSampai = 0;
   const taruh = (n: number, ke: string, tiba: number, jeda: number, langkah: Langkah, lapis: number) => {
@@ -104,14 +105,18 @@ function pindai(
       }
       const ke = Math.min(n + 1, maks);
       const langkah: Naik = { jenis: "naik", trip: c.trip, dari: naik.dari, ke: c.ke, pergi: naik.pergi, tiba: c.tiba, henti: c.i - naik.i + 1, hari: c.hari };
-      if (taruh(ke, c.ke, c.tiba, GANTI_MENIT, langkah, n)) jalanDari(ke, c.ke, c.tiba, GANTI_MENIT);
+      taruh(ke, c.ke, c.tiba, GANTI_MENIT, langkah, n);
+      if (c.tiba < (turun[ke].get(c.ke)?.tiba ?? Infinity)) {
+        turun[ke].set(c.ke, { saat: c.tiba, tiba: c.tiba, langkah, lapis: n });
+        jalanDari(ke, c.ke, c.tiba, GANTI_MENIT);
+      }
     }
   }
 
   if (sampai === Infinity) return null;
   const langkah: Langkah[] = [];
   for (let kode = tujuan, n = lapisSampai; kode !== asal;) {
-    const l = label[n].get(kode);
+    const l = langkah[0]?.jenis === "jalan" ? turun[n].get(kode) : label[n].get(kode);
     if (!l?.langkah || langkah.length > 20) return null;
     langkah.unshift(l.langkah);
     kode = l.langkah.dari;

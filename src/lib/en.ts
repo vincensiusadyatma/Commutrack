@@ -1,6 +1,8 @@
 export const EN: Record<string, string> = {
   "Kereta {0}": "Train {0}",
   "{0} perjalanan · {1} stasiun{2}": "{0} trips · {1} stations{2}",
+  "Tidak beroperasi pada tanggal ini · {0} stasiun": "Not running on this date · {0} stations",
+  "lewat {0}": "via {0}",
   "· tiap ±{0} mnt": "· every ±{0} min",
   "Kereta pertama": "First train",
   "Kereta terakhir": "Last train",

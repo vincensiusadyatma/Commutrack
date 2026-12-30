@@ -1,18 +1,22 @@
 import * as THREE from "three";
 import { UV } from "./gambarDalam";
 import type { KunciGaya } from "@/lib/gerbong";
-import { hidungX, type Profil, PROFIL } from "./profil";
-import { type Cat, Rakit, type V3 } from "./rakit";
+import { BAJA, type Instrumen, pita } from "./bidang";
+import { mejaCli125 } from "./mejaCli125";
+import { mejaJr205 } from "./mejaJr205";
+import { mejaKfw } from "./mejaKfw";
+import { mejaTm7000 } from "./mejaTm7000";
+import { hidungX, type Profil, PROFIL, Y_MASINIS, yMasinis } from "./profil";
+import { type Cat, Rakit, type V3, XE } from "./rakit";
 import { ukuranRuang } from "./denah";
 
+const MEJA_KRL = { kfw: mejaKfw, jr205: mejaJr205, tm7000: mejaTm7000, cli125: mejaCli125 };
 const MEJA: Cat = ["panel", "#3b4147"];
 const GELAP: Cat = ["panel", "#17191c"];
 const LICIN: Cat = ["licin", "#1c1f22"];
-const DINDING: Cat = ["panel", "#b9bdbd"];
-const BAJA: Cat = ["pipa", "#c3c8cc"];
 const TOMBOL = ["#2a2e32", "#d8d8d2", "#2a2e32", "#9c2a26", "#2a2e32", "#b98f2c", "#2a2e32", "#3f7a50"];
 
-export const Y_MASINIS = 0.42;
+const lantaiMasinis = (p: Profil) => ukuranRuang(p, true).zl + (p.kokpit?.lantai ?? 0);
 const letakMeja = (p: Profil) => {
   const { zl } = ukuranRuang(p, true);
   const yd = p.lebar / 2 - 0.12 - 0.36 * p.sudut;
@@ -20,11 +24,32 @@ const letakMeja = (p: Profil) => {
   const xg = Math.min(hidungX(p, 0, zh), hidungX(p, yd, zh)) - 0.07;
   return { yd, zh, xg, xd: xg - 0.8 };
 };
-export const kursiMasinis = (p: Profil): V3 => [letakMeja(p).xd - 0.27, Y_MASINIS, ukuranRuang(p, true).zl + 0.52];
-export const mataMasinis = (g: KunciGaya): V3 => {
+const xKursi = (p: Profil) => (p.kokpit ? XE - p.kokpit.tepi - 0.385 : letakMeja(p).xd - 0.3);
+export const kursiMasinis = (p: Profil): V3 => [xKursi(p) + 0.03, yMasinis(p), lantaiMasinis(p) + 0.52];
+export const mataMasinis = (g: KunciGaya): { letak: V3; tunduk: number } => {
   const p = PROFIL[g];
+  if (p.kokpit) return { letak: [XE - p.kokpit.mata[0], p.kokpit.y, p.kokpit.mata[1]], tunduk: 0.24 };
   const [x, y, z] = kursiMasinis(p);
-  return [x + 0.12, y, Math.max(z + 0.76, p.kacaMuka[1] + 0.32)];
+  return { letak: [x - 0.14, y, Math.max(z + 0.76, p.kacaMuka[1] + 0.32)], tunduk: 0.2 };
+};
+export const pandangKabin = (p: Profil): [V3, V3] => {
+  const { xb, zl } = ukuranRuang(p, true);
+  if (!p.kokpit)
+    return [
+      [xb + 0.34, -0.42, zl + 1.62],
+      [xb + 1.7, 0.2, zl + 1.02],
+    ];
+  const { y, mata } = p.kokpit;
+  if (!y)
+    return [
+      [xb + 0.5, 0, mata[1] + 0.44],
+      [XE - 0.6, 0, mata[1] - 0.58],
+    ];
+  const samping = -Math.sign(y) * 0.46;
+  return [
+    [xb + 0.3, y + samping, mata[1] + 0.3],
+    [XE - 0.5, y + 0.1 * samping, mata[1] - 0.5],
+  ];
 };
 const panelMeja = (p: Profil) => {
   const { zh, xd } = letakMeja(p);
@@ -40,43 +65,25 @@ const Y_LAJU = Y_MASINIS + 0.09;
 const Y_TIMS = Y_MASINIS + 0.36;
 const LEBAR_TIMS = 0.3;
 const tinggiLayar = (tinggi: number) => Math.min(0.2, tinggi - 0.05);
-export const letakJam = (g: KunciGaya) => {
-  const p = PROFIL[g];
+const instrumenUmum = (p: Profil): Instrumen => {
   const { naik, kanan, keluar, tinggi, di } = panelMeja(p);
-  if (Y_TIMS + LEBAR_TIMS / 2 > letakMeja(p).yd) return null;
+  const pada = (y: number) => new THREE.Matrix4().makeBasis(kanan, naik, keluar).setPosition(...di(y, tinggi / 2, 0.018));
+  const jarum = { m: pada(Y_LAJU), warna: "#c4262b" };
+  if (Y_TIMS + LEBAR_TIMS / 2 > letakMeja(p).yd) return { jarum };
   const [l, t] = [LEBAR_TIMS - 0.012, tinggiLayar(tinggi) - 0.01];
-  const [x, y] = [l * (240 / 292 - 0.5), t * (0.5 - 16 / 212)];
-  return new THREE.Matrix4()
-    .makeBasis(kanan, naik, keluar)
-    .setPosition(...di(Y_TIMS, tinggi / 2, 0.018))
-    .multiply(new THREE.Matrix4().makeTranslation(x, y, 0))
-    .multiply(new THREE.Matrix4().makeScale((l * 96) / 292, (t * 26) / 212, 1));
+  const jam = pada(Y_TIMS)
+    .multiply(new THREE.Matrix4().makeTranslation(l * (240 / 292 - 0.5), t * (0.5 - 16 / 212), 0))
+    .scale(new THREE.Vector3((l * 96) / 292, (t * 26) / 212, 1));
+  return { jarum, jam };
 };
-export const letakJarum = (g: KunciGaya) => {
-  const { naik, kanan, keluar, tinggi, di } = panelMeja(PROFIL[g]);
-  return new THREE.Matrix4().makeBasis(kanan, naik, keluar).setPosition(...di(Y_LAJU, tinggi / 2, 0.018));
-};
+const hidup = new Map<Profil, Instrumen>();
+export const instrumenMasinis = (g: KunciGaya) => hidup.get(PROFIL[g]);
 
-export function kabinMasinis(p: Profil, bundar = 1) {
-  const r = new Rakit(bundar);
-  const { yw, zl, zp, xb } = ukuranRuang(p, true);
-  const [lebarKaca, , kaca1] = p.kacaMuka;
+function mejaUmum(r: Rakit, p: Profil): Instrumen {
+  const { zl } = ukuranRuang(p, true);
   const ym = Y_MASINIS;
   const { yd, zh, xg, xd } = letakMeja(p);
   const { xi, xa, zw, naik, kanan, keluar, tinggi, di } = panelMeja(p);
-
-  const pos: number[] = [];
-  const ix: number[] = [];
-  for (let i = 0; i <= 16; i++) {
-    const y = -yw + (2 * yw * i) / 16;
-    pos.push(xb, y, zl, hidungX(p, y, zl) - 0.05, y, zl);
-    if (i) ix.push(2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i - 2, 2 * i + 1, 2 * i);
-  }
-  const lantai = new THREE.BufferGeometry();
-  lantai.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  lantai.setIndex(ix);
-  lantai.computeVertexNormals();
-  r.geo(["alas", "#4d5256"], lantai, new THREE.Matrix4());
 
   for (const [a, b] of [
     [-yd, ym - 0.36],
@@ -164,8 +171,11 @@ export function kabinMasinis(p: Profil, bundar = 1) {
     r.bulat(["panel", "#8d8f90"], 0.075 - i * 0.02, 0.079 - i * 0.02, i % 3 ? -0.02 : -0.065, 0.065, 0.0075, 0.0079, 0.0001, false, letakPapan);
   r.bulat(BAJA, 0.085, 0.112, -0.03, 0.03, 0.006, 0.014, 0.003, false, letakPapan);
 
-  const xs = xd - 0.3;
-  const KULIT: Cat = ["kain", "#20262e"];
+  return instrumenUmum(p);
+}
+
+function kursi(r: Rakit, xs: number, ym: number, zl: number, warna: string) {
+  const KULIT: Cat = ["kain", warna];
   r.silinder(["pipa", "#5a6066"], 0.17, 0.025, xs, ym, zl + 0.013, "z", 0.15);
   r.silinder(["pipa", "#777d83"], 0.045, 0.38, xs, ym, zl + 0.2, "z");
   r.bulat(GELAP, xs - 0.15, xs + 0.15, ym - 0.15, ym + 0.15, zl + 0.36, zl + 0.42, 0.02);
@@ -179,6 +189,34 @@ export function kabinMasinis(p: Profil, bundar = 1) {
     r.bulat(LICIN, xs - 0.2, xs + 0.13, ym + s * 0.29 - 0.03, ym + s * 0.29 + 0.03, zl + 0.7, zl + 0.735, 0.015);
     r.batang(GELAP, [xs - 0.12, ym + s * 0.29, zl + 0.71], [xs - 0.16, ym + s * 0.27, zl + 0.5], 0.03);
   }
+}
+
+function lantaiKabin(r: Rakit, p: Profil) {
+  const { yw, zl, xb } = ukuranRuang(p, true);
+  const naik = p.kokpit?.lantai ?? 0;
+  const muka = naik ? xb + 0.36 : xb;
+  const petak = (z: number, x0: number, x1: (y: number) => number) => {
+    const y = Array.from({ length: 17 }, (_, i) => -yw + (yw * i) / 8);
+    pita(
+      r,
+      ["alas", "#4d5256"],
+      y.map((y): V3 => [x0, y, z]),
+      y.map((y): V3 => [x1(y), y, z]),
+    );
+  };
+  petak(zl + naik, muka, (y) => hidungX(p, y, zl) - 0.05);
+  if (!naik) return;
+  petak(zl, xb, () => muka);
+  r.kotak(["panel", "#3b4045"], muka - 0.004, muka, -yw, yw, zl, zl + naik);
+  r.bulat(["pipa", "#b9a24a"], muka - 0.012, muka + 0.04, -yw, yw, zl + naik - 0.004, zl + naik + 0.006, 0.003);
+}
+
+function sekat(r: Rakit, p: Profil) {
+  const { yw, zl, zp, xb } = ukuranRuang(p, true);
+  const [lebarKaca, , kaca1] = p.kacaMuka;
+  const ym = yMasinis(p);
+  const DINDING: Cat = ["panel", p.kokpit?.dinding[1] ?? "#b9bdbd"];
+  const LEMARI: Cat = ["panel", p.kokpit?.dinding[0] ?? "#a9aeb0"];
 
   const xk = hidungX(p, 0.5, kaca1) - 0.16;
   r.bulat(["panel", "#2a3a33"], xk - 0.012, xk, ym - 0.38, Math.min(lebarKaca - 0.12, ym + 0.38), kaca1 - 0.2, kaca1 + 0.03, 0.005);
@@ -230,11 +268,19 @@ export function kabinMasinis(p: Profil, bundar = 1) {
       [zl + 0.08, zl + 0.86],
       [zl + 0.9, zl + 1.72],
     ]) {
-      r.bulat(["panel", "#a9aeb0"], xb + 0.04, xb + 0.13, y0, y1, z0, z1, 0.012);
+      r.bulat(LEMARI, xb + 0.04, xb + 0.13, y0, y1, z0, z1, 0.012);
       for (let k = 0; k < 6; k++) r.kotak(GELAP, xb + 0.128, xb + 0.1325, y0 + 0.08, y1 - 0.08, z0 + 0.08 + k * 0.03, z0 + 0.092 + k * 0.03);
       r.silinder(BAJA, 0.014, 0.016, xb + 0.135, y1 - 0.06, (z0 + z1) / 2, "x");
     }
   }
   r.gambar(["gambar", "#ffffff"], UV.listrik, [xb + 0.1315, -yw + 0.3, zl + 1.45], [0, 0.14, 0], [0, 0, 0.14]);
+}
+
+export function kabinMasinis(p: Profil, bundar = 1) {
+  const r = new Rakit(bundar);
+  lantaiKabin(r, p);
+  hidup.set(p, (p.kokpit ? MEJA_KRL[p.kokpit.meja] : mejaUmum)(r, p));
+  kursi(r, xKursi(p), yMasinis(p), lantaiMasinis(p), p.kokpit?.kursi ?? "#20262e");
+  sekat(r, p);
   return r;
 }

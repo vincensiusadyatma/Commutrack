@@ -81,8 +81,15 @@ function laju(t: number) {
 
 export type Status = "berjalan" | "belum" | "selesai";
 
-export const status = (t: Trip, stasiun: Stasiun[], now: number): Status =>
-  posisi(t, stasiun, now) ? "berjalan" : now < menitTrip(t)[0] ? "belum" : "selesai";
+const GANTI_HARI_MENIT = 180;
+
+export const status = (t: Trip, stasiun: Stasiun[], now: number): Status => {
+  if (posisi(t, stasiun, now)) return "berjalan";
+  const m = menitTrip(t);
+  const akhir = m[m.length - 1];
+  const sudahTiba = akhir >= SEHARI && now >= akhir - SEHARI && now < GANTI_HARI_MENIT;
+  return now < m[0] && !sudahTiba ? "belum" : "selesai";
+};
 
 export type Garis = [number, number][];
 const DERAJAT = 111_320;

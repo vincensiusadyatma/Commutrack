@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { denahGerbong } from "@/lib/model3d/denah";
-import { mataMasinis } from "@/lib/model3d/kabin";
+import { instrumenMasinis, kabinMasinis, mataMasinis } from "@/lib/model3d/kabin";
 import { PROFIL } from "@/lib/model3d/profil";
 import type { KunciGaya } from "@/lib/gerbong";
 import { geoWilayah } from "@/lib/peta/geo";
@@ -305,6 +305,23 @@ test("mata masinis di dalam kabin, di antara tepi bawah dan atas kaca depan", ()
     const [x, y] = keLokal(g, mata);
     assert.ok(x > xb && x < 10.5 && Math.abs(y) < yw, `${gaya}: ${x}, ${y}`);
     assert.ok(mata.tinggi > bawah + 0.2 && mata.tinggi < atas, `${gaya}: ${mata.tinggi}`);
+  }
+});
+
+test("jarum, jam, dan angka laju menghadap masinis dan masuk bingkai kameranya", () => {
+  for (const gaya of Object.keys(PROFIL) as KunciGaya[]) {
+    kabinMasinis(PROFIL[gaya], 0.6);
+    const { jarum, jam, angka } = instrumenMasinis(gaya)!;
+    const { letak, tunduk } = mataMasinis(gaya);
+    assert.ok(jarum || angka, `${gaya} tanpa penunjuk laju`);
+    for (const m of [jarum?.m, jam, angka?.m]) {
+      if (!m) continue;
+      const e = m.elements;
+      const [x, y, z] = [0, 1, 2].map((i) => e[12 + i] - letak[i]);
+      const [turun, samping] = [Math.atan2(-z, x) - tunduk, Math.atan2(y, x)].map((a) => Math.abs((a * 180) / Math.PI));
+      assert.ok(turun < 29 && samping < 44, `${gaya}: ${turun.toFixed(0)}° turun, ${samping.toFixed(0)}° samping`);
+      assert.ok(e[8] * x + e[9] * y + e[10] * z < 0, `${gaya}: instrumen membelakangi masinis`);
+    }
   }
 });
 

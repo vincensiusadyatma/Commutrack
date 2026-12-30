@@ -33,8 +33,9 @@ import {
 } from "./properti";
 import { aturDalam, gerbongNyata, nyataSiap } from "./gerbongNyata";
 import { muatOrang } from "./asetOrang";
-import { LAJU_PENUH, sudutJarum } from "./gambarDalam";
-import { letakJam, letakJarum } from "./kabin";
+import { LAJU_PENUH } from "./gambarDalam";
+import { instrumenMasinis } from "./kabin";
+import { angkaLed, sudutJarum } from "./lukis";
 import { KURSI_MASINIS } from "./penumpang";
 import { buatKeramaian, type GerbongRamai, type Keramaian, type Pemain, type PeronRamai } from "./keramaian";
 import { buatCahaya, langitPantul, LAPIS_BAYANG } from "./cahaya";
@@ -144,13 +145,30 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
   berkasIm.renderOrder = 1;
   const kilauIm = tambah(instans(KILAU().geo, KILAU().mat, KILAU_MAKS));
   kilauIm.renderOrder = 1;
-  const jarum = tambah(new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.005, 0.001).translate(0.021, 0, 0), new THREE.MeshBasicMaterial({ color: "#c4262b" })));
+  const jarum = tambah(new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.005, 0.001).translate(0.021, 0, 0), new THREE.MeshBasicMaterial()));
   Object.assign(jarum, { frustumCulled: false, matrixAutoUpdate: false, visible: false });
-  const kanvasJam = Object.assign(document.createElement("canvas"), { width: 96, height: 26 });
-  const petaJam = new THREE.CanvasTexture(kanvasJam);
-  petaJam.colorSpace = THREE.SRGBColorSpace;
-  const jam = tambah(new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ map: petaJam, toneMapped: false })));
-  Object.assign(jam, { frustumCulled: false, matrixAutoUpdate: false, visible: false });
+  const papanHidup = (lebar: number, tinggi: number) => {
+    const kanvas = Object.assign(document.createElement("canvas"), { width: lebar, height: tinggi });
+    const peta = new THREE.CanvasTexture(kanvas);
+    peta.colorSpace = THREE.SRGBColorSpace;
+    const papan = tambah(new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ map: peta, toneMapped: false })));
+    Object.assign(papan, { frustumCulled: false, matrixAutoUpdate: false, visible: false });
+    return { kanvas, peta, papan };
+  };
+  const { kanvas: kanvasJam, peta: petaJam, papan: jam } = papanHidup(96, 26);
+  const { kanvas: kanvasLaju, peta: petaLaju, papan: angkaLaju } = papanHidup(160, 64);
+  let lajuTertulis = "";
+  const tulisLaju = (laju: number, desimal: number, warna: string, latar: string) => {
+    const s = laju.toFixed(desimal);
+    const kunci = s + warna;
+    if (kunci === lajuTertulis) return;
+    lajuTertulis = kunci;
+    const k = kanvasLaju.getContext("2d")!;
+    k.fillStyle = latar;
+    k.fillRect(0, 0, 160, 64);
+    angkaLed(k, s, 150, 9, 46, warna);
+    petaLaju.needsUpdate = true;
+  };
   let detikJam = -1;
   const tulisJam = () => {
     const detik = Math.floor(menitDari(waktu()) * 60);
@@ -515,8 +533,7 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
     pandang.setFromProjectionMatrix(L);
     const naik = pemain?.kereta;
     const disopiri = naik?.kursi === KURSI_MASINIS ? naik.no : null;
-    jarum.visible = false;
-    jam.visible = false;
+    for (const x of [jarum, jam, angkaLaju]) x.visible = false;
     urutDekat.length = 0;
     jauhMelaju = Infinity;
     if (pemain)
@@ -584,19 +601,26 @@ export function lapisanKereta3d(id: string, gelap: boolean) {
           .multiply(T.compose(v.set(lx / 2, ly / 2, 0.03), tanpaPutar, ukuran.set(1 + Math.abs(lx) / (PANJANG + 2.5), 1 + Math.abs(ly) / 4.6, 1)));
         bayanganIm.setMatrixAt(nBay++, bantu);
         const kemudi = ps.jenis === "depan" && ps.no === disopiri;
-        if (kemudi) {
-          jarum.visible = true;
-          jarum.matrix
-            .copy(M)
-            .multiply(letakJarum(ps.gaya))
-            .multiply(T.makeRotationZ(-sudutJarum(ps.laju / LAJU_PENUH)));
-          jarum.matrixWorldNeedsUpdate = true;
-          const letak = letakJam(ps.gaya);
-          if (letak) {
+        const alat = kemudi && instrumenMasinis(ps.gaya);
+        if (alat) {
+          const pasang = (o: THREE.Mesh, m: THREE.Matrix4) => {
+            o.visible = true;
+            o.matrix.copy(M).multiply(m);
+            o.matrixWorldNeedsUpdate = true;
+          };
+          if (alat.jarum) {
+            pasang(jarum, alat.jarum.m);
+            jarum.matrix.multiply(T.makeRotationZ(-sudutJarum(ps.laju / LAJU_PENUH)));
+            jarum.material.color.set(alat.jarum.warna);
+          }
+          if (alat.jam) {
             tulisJam();
-            jam.visible = true;
-            jam.matrix.copy(M).multiply(letak);
-            jam.matrixWorldNeedsUpdate = true;
+            pasang(jam, alat.jam);
+          }
+          if (alat.angka) {
+            const { m, warna, latar, desimal } = alat.angka;
+            tulisLaju(ps.laju, desimal, warna, latar);
+            pasang(angkaLaju, m);
           }
         }
         if (ps.jenis === "depan" && nSorot < SOROT_MAKS) {

@@ -1,5 +1,16 @@
 import { tx } from "@/lib/bahasa";
 import { Search } from "lucide-react";
+import { useMemo } from "react";
+import { useData } from "@/lib/konteks";
+
+export function useLabelStasiun() {
+  const { SEMUA_STASIUN, layananDi } = useData();
+  return useMemo(() => {
+    const jumlah = new Map<string, number>();
+    for (const s of SEMUA_STASIUN) jumlah.set(s.nama, (jumlah.get(s.nama) ?? 0) + 1);
+    return new Map(SEMUA_STASIUN.map((s) => [s.kode, jumlah.get(s.nama)! > 1 ? `${s.nama} (${layananDi(s.kode)[0]})` : s.nama]));
+  }, [SEMUA_STASIUN, layananDi]);
+}
 
 export const BARIS =
   "flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teks";

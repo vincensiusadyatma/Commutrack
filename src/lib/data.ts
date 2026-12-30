@@ -29,6 +29,7 @@ const PINDAH_M = 400;
 const TELAT_KRL_MENIT = 10 / 60;
 
 type Titik = { lat: number; lng: number };
+const PINDAH_TERPADU = new Set(["LRTJ-MRI MRI", "LRT-DKA MRT-DKA"]);
 const meter = (a: Titik, b: Titik) => Math.hypot((a.lng - b.lng) * Math.cos((a.lat * Math.PI) / 180), a.lat - b.lat) * 111_320;
 
 export const kunciLegenda = (r: Rute) => r.layanan + r.warna;
@@ -87,7 +88,7 @@ function buatDasar(s: Sumber) {
       x.kode,
       SEMUA_STASIUN.filter((y) => y.kode !== x.kode)
         .map((y) => ({ stasiun: y, meter: Math.round(meter(x, y)) }))
-        .filter((p) => p.meter <= PINDAH_M),
+        .filter((p) => p.meter <= PINDAH_M || PINDAH_TERPADU.has([x.kode, p.stasiun.kode].sort().join(" "))),
     ]),
   );
   const pindah = (kode: string) => antarModa.get(kode) ?? [];
@@ -106,6 +107,17 @@ function buatDasar(s: Sumber) {
     }
     return total / 1000;
   };
+
+  const jumlahJalur = (kode: string) => JALUR.filter((j) => j.stasiun.some((x) => x.kode === kode)).length;
+  const lewat = new Map(
+    RUTE.flatMap((r): [string, string][] => {
+      const kembar = RUTE.filter((x) => x.id !== r.id && x.dari === r.dari && x.ke === r.ke && x.layanan === r.layanan);
+      const beda = stasiunRute(r.id).filter((a) => kembar.some((x) => !stasiunRute(x.id).some((b) => b.kode === a.kode)));
+      if (!beda.length) return [];
+      return [[r.id, beda.reduce((a, b) => (jumlahJalur(b.kode) > jumlahJalur(a.kode) ? b : a)).nama]];
+    }),
+  );
+  const lewatRute = (rute: string) => lewat.get(rute);
 
   const tarifPasti = (r: Rute) => r.sistem === "mrt" || r.sistem === "lrtj";
   const tarifRuas = (sistem: string | undefined, km: number, dari: string, ke: string) => (sistem === "mrt" && tarifMrt(dari, ke)) || tarifJarak(sistem, km);
@@ -178,6 +190,7 @@ function buatDasar(s: Sumber) {
     gayaRute,
     grupRute,
     layananDi,
+    lewatRute,
     pindah,
     tarifRute,
     tarifPerjalanan,

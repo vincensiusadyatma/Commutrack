@@ -6,6 +6,7 @@ import type { Rute } from "@/data/rute";
 import { menitTrip, SEHARI, sisaMenit, status, urutan, type Aktif, type Stasiun, type Trip } from "@/lib/posisi";
 import { BellRing, Check, Cuboid, Share2, X } from "lucide-react";
 import { teksDi } from "@/lib/langit";
+import { useData } from "@/lib/konteks";
 import { awalHari } from "@/lib/hari";
 import { waktu } from "@/lib/jam";
 import { bisaDiingatkan, unduhPengingat } from "@/lib/pengingat";
@@ -119,6 +120,7 @@ export function DetailRute({
   onTutup: () => void;
   onJadwal: () => void;
 }) {
+  const lewat = useData().lewatRute(rute.id);
   return (
     <section aria-label={tx("Rute {0} – {1}", { 0: rute.dari, 1: rute.ke })}>
       <header className={`flex items-start gap-2.5 p-3 ${PAPAN}`}>
@@ -127,7 +129,10 @@ export function DetailRute({
           <h2 className="text-balance text-judul font-semibold leading-tight">
             {rute.dari} → {rute.ke}
           </h2>
-          <p className="mt-1 text-isi text-papan-redup">{rute.layanan}</p>
+          <p className="mt-1 text-isi text-papan-redup">
+            {rute.layanan}
+            {lewat && ` · ${tx("lewat {0}", { 0: lewat })}`}
+          </p>
           <p className="mt-3 text-isi tabular-nums text-papan-lampu">{info}</p>
         </div>
         <TombolTutup onClick={onTutup} terang />

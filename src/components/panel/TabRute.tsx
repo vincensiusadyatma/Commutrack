@@ -17,7 +17,7 @@ type Props = {
 };
 
 export default function TabRute({ q, sistem, setSistem, infoRute, onRute, perencana }: Props) {
-  const { RUTE, grupRute } = useData();
+  const { RUTE, grupRute, lewatRute } = useData();
   const cari = q.trim().toLowerCase();
   const cocok = (s: string) => s.toLowerCase().includes(cari);
   const daftarRute = RUTE.filter((r) => (sistem === "semua" || grupRute(r.id) === sistem) && (cocok(r.dari) || cocok(r.ke) || cocok(r.layanan)));
@@ -40,7 +40,10 @@ export default function TabRute({ q, sistem, setSistem, infoRute, onRute, perenc
                 <span className="block text-isi font-medium leading-snug text-teks">
                   {r.dari} → {r.ke}
                 </span>
-                <span className="block text-kecil text-teks-redup">{r.layanan}</span>
+                <span className="block text-kecil text-teks-redup">
+                  {r.layanan}
+                  {lewatRute(r.id) && ` · ${tx("lewat {0}", { 0: lewatRute(r.id) })}`}
+                </span>
                 <span className="block text-kecil tabular-nums text-teks-redup">{infoRute(r)}</span>
               </span>
               <FotoThumb kunci={r.foto} />

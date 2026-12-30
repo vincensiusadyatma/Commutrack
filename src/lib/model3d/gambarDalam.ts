@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import type { KunciGaya } from "@/lib/gerbong";
+import { kameraKabin, lukisKabin } from "./gambarKabin";
+import { alatLukis, keUv, LEBAR_ATLAS, type Petak, sudutJarum, TINGGI_ATLAS } from "./lukis";
+import { PROFIL } from "./profil";
 import { ANISOTROPI } from "./rakit";
 
-const L = 1024;
 const LETAK = {
   rute: [0, 0, 510, 200],
   info: [514, 0, 510, 200],
@@ -18,9 +20,8 @@ const LETAK = {
   tekanan: [216, 806, 212, 212],
   tims: [432, 806, 292, 212],
   kamera: [728, 806, 292, 212],
-} satisfies Record<string, [number, number, number, number]>;
-const POSTER = Array.from({ length: 6 }, (_, i): [number, number, number, number] => [(i % 3) * 342, 442 + Math.floor(i / 3) * 114, 338, 110]);
-const keUv = ([x, y, l, t]: number[]) => [(x + 1) / L, 1 - (y + t - 1) / L, (x + l - 1) / L, 1 - (y + 1) / L];
+} satisfies Record<string, Petak>;
+const POSTER = Array.from({ length: 6 }, (_, i): Petak => [(i % 3) * 342, 442 + Math.floor(i / 3) * 114, 338, 110]);
 export const UV = Object.fromEntries(Object.entries(LETAK).map(([k, v]) => [k, keUv(v)])) as Record<keyof typeof LETAK, number[]>;
 export const UV_POSTER = POSTER.map(keUv);
 
@@ -38,57 +39,15 @@ const LIN: Record<KunciGaya, [string, string]> = {
 };
 
 export const LAJU_PENUH = 120;
-export const sudutJarum = (bagian: number) => Math.PI * (0.75 + 1.5 * Math.min(1, bagian));
 export function teksturDalam(tipe: KunciGaya, laju: number | null = 0) {
   const c = document.createElement("canvas");
-  c.width = c.height = L;
-  const g = c.getContext("2d")!;
+  c.width = LEBAR_ATLAS;
+  c.height = TINGGI_ATLAS;
+  const alat = alatLukis(c.getContext("2d")!);
+  const { g, isi, bulat, garis, teks, di, turun } = alat;
   const [warna, daftar] = LIN[tipe];
   const stasiun = daftar.split(",");
   const kini = Math.min(2, stasiun.length - 2);
-
-  const isi = (w: string | CanvasGradient, x: number, y: number, l: number, t: number, r = 0) => {
-    g.fillStyle = w;
-    g.beginPath();
-    g.roundRect(x, y, l, t, r);
-    g.fill();
-  };
-  const bulat = (w: string, x: number, y: number, r: number) => {
-    g.fillStyle = w;
-    g.beginPath();
-    g.arc(x, y, r, 0, 2 * Math.PI);
-    g.fill();
-  };
-  const garis = (w: string, tebal: number, titik: number[]) => {
-    g.strokeStyle = w;
-    g.lineWidth = tebal;
-    g.lineCap = g.lineJoin = "round";
-    g.beginPath();
-    for (let i = 0; i < titik.length; i += 2) g.lineTo(titik[i], titik[i + 1]);
-    g.stroke();
-  };
-  const teks = (s: string, x: number, y: number, ukuran: number, w: string, rata: CanvasTextAlign = "center", tebal = 700, maks = L) => {
-    g.font = `${tebal} ${ukuran}px Arial, sans-serif`;
-    g.textAlign = rata;
-    g.textBaseline = "middle";
-    g.fillStyle = w;
-    g.fillText(s, x, y, maks);
-  };
-  const di = ([x, y, l, t]: number[], lukis: (l: number, t: number) => void) => {
-    g.save();
-    g.beginPath();
-    g.rect(x, y, l, t);
-    g.clip();
-    g.translate(x, y);
-    lukis(l, t);
-    g.restore();
-  };
-  const turun = (atas: string, bawah: string, t: number) => {
-    const w = g.createLinearGradient(0, 0, 0, t);
-    w.addColorStop(0, atas);
-    w.addColorStop(1, bawah);
-    return w;
-  };
 
   di(LETAK.rute, (l, t) => {
     isi("#f5f7f9", 0, 0, l, t);
@@ -309,74 +268,49 @@ export function teksturDalam(tipe: KunciGaya, laju: number | null = 0) {
   ];
   POSTER.forEach((w, i) => di(w, lukisPoster[i]));
 
-  const jarum = (l: number, judul: string, maks: number, nilai: number | null, satuan: string) => {
-    isi("#0b0d0f", 0, 0, l, l);
-    const [m, r] = [l / 2, l / 2 - 8];
-    bulat("#1a1e22", m, m, r);
-    bulat("#f3f2ea", m, m, r - 6);
-    for (let i = 0; i <= 24; i++) {
-      const a = Math.PI * (0.75 + (1.5 * i) / 24);
-      const besar = i % 4 === 0;
-      const [k, s] = [Math.cos(a), Math.sin(a)];
-      garis("#15181b", besar ? 4 : 2, [m + k * (r - 14), m + s * (r - 14), m + k * (r - (besar ? 32 : 24)), m + s * (r - (besar ? 32 : 24))]);
-      if (besar) teks(String((maks * i) / 24), m + k * (r - 48), m + s * (r - 48), 18, "#15181b");
-    }
-    if (nilai !== null) {
-      const a = sudutJarum(nilai / maks);
-      garis("#c4262b", 6, [m - Math.cos(a) * 18, m - Math.sin(a) * 18, m + Math.cos(a) * (r - 30), m + Math.sin(a) * (r - 30)]);
-    }
-    bulat("#15181b", m, m, 10);
-    teks(judul, m, m + 40, 15, "#15181b");
-    teks(satuan, m, m + 62, 14, "#4a5056", "center", 400);
-  };
-  di(LETAK.laju, (l) => jarum(l, "KECEPATAN", LAJU_PENUH, laju, "km/jam"));
-  di(LETAK.tekanan, (l) => jarum(l, "PIPA REM", 12, 5, "bar"));
-  di(LETAK.tims, (l, t) => {
-    isi("#06131c", 0, 0, l, t);
-    isi("#0d3a52", 0, 0, l, 30);
-    teks("TIMS", 10, 16, 17, "#dff3ff", "left");
-    teks("08:15:20", l - 10, 16, 17, "#dff3ff", "right");
-    for (let i = 0; i < 8; i++) {
-      isi(i ? "#1c7f5a" : "#2aa9d8", 10 + i * 34, 44, 30, 24, 3);
-      teks(String(i + 1), 25 + i * 34, 57, 15, "#ffffff");
-      isi("#19405a", 10 + i * 34, 74, 30, 60, 2);
-      isi("#3fd08a", 13 + i * 34, 131 - (22 + ((i * 13) % 26)), 24, 22 + ((i * 13) % 26));
-    }
-    for (const [i, s] of ["Pintu tertutup", "Rem parkir aktif", "AC 24 °C"].entries()) {
-      bulat(i === 1 ? "#ffb52e" : "#3fd08a", 18, 152 + i * 21, 5);
-      teks(s, 32, 153 + i * 21, 16, "#cfe6f2", "left", 400);
-    }
-  });
-  di(LETAK.kamera, (l, t) => {
-    for (let k = 0; k < 4; k++) {
-      const [x, y] = [(k % 2) * (l / 2), Math.floor(k / 2) * (t / 2)];
-      isi(turun("#5c6b73", "#2c3438", t / 2), x + 2, y + 2, l / 2 - 4, t / 2 - 4);
-      g.fillStyle = "#77756e";
-      g.beginPath();
-      for (const [u, v] of [
-        [2, 104],
-        [2, 60],
-        [66, 36],
-        [110, 104],
-      ])
-        g.lineTo(x + u, y + v);
-      g.fill();
-      garis("#e2b01e", 4, [x + 98, y + 102, x + 64, y + 38]);
-      g.fillStyle = "#8b9298";
-      g.beginPath();
-      for (const [u, v] of [
-        [116, 104],
-        [70, 36],
-        [82, 12],
-        [143, 2],
-        [143, 104],
-      ])
-        g.lineTo(x + u, y + v);
-      g.fill();
-      garis(warna, 5, [x + 74, y + 30, x + 142, y + 62]);
-      teks(`P${k + 1}`, x + 18, y + 16, 14, "#ffffff");
-    }
-  });
+  const { kokpit } = PROFIL[tipe];
+  if (kokpit) lukisKabin(alat, kokpit.meja, { warna, stasiun, laju }, tipe === "krl");
+  else {
+    const jarum = (l: number, judul: string, maks: number, nilai: number | null, satuan: string) => {
+      isi("#0b0d0f", 0, 0, l, l);
+      const [m, r] = [l / 2, l / 2 - 8];
+      bulat("#1a1e22", m, m, r);
+      bulat("#f3f2ea", m, m, r - 6);
+      for (let i = 0; i <= 24; i++) {
+        const a = Math.PI * (0.75 + (1.5 * i) / 24);
+        const besar = i % 4 === 0;
+        const [k, s] = [Math.cos(a), Math.sin(a)];
+        garis("#15181b", besar ? 4 : 2, [m + k * (r - 14), m + s * (r - 14), m + k * (r - (besar ? 32 : 24)), m + s * (r - (besar ? 32 : 24))]);
+        if (besar) teks(String((maks * i) / 24), m + k * (r - 48), m + s * (r - 48), 18, "#15181b");
+      }
+      if (nilai !== null) {
+        const a = sudutJarum(nilai / maks);
+        garis("#c4262b", 6, [m - Math.cos(a) * 18, m - Math.sin(a) * 18, m + Math.cos(a) * (r - 30), m + Math.sin(a) * (r - 30)]);
+      }
+      bulat("#15181b", m, m, 10);
+      teks(judul, m, m - 26, 12, "#15181b", "center", 700, 60);
+      teks(satuan, m, m + 62, 14, "#4a5056", "center", 400);
+    };
+    di(LETAK.laju, (l) => jarum(l, "KECEPATAN", LAJU_PENUH, laju, "km/jam"));
+    di(LETAK.tekanan, (l) => jarum(l, "PIPA REM", 12, 5, "bar"));
+    di(LETAK.tims, (l, t) => {
+      isi("#06131c", 0, 0, l, t);
+      isi("#0d3a52", 0, 0, l, 30);
+      teks("TIMS", 10, 16, 17, "#dff3ff", "left");
+      teks("08:15:20", l - 10, 16, 17, "#dff3ff", "right");
+      for (let i = 0; i < 8; i++) {
+        isi(i ? "#1c7f5a" : "#2aa9d8", 10 + i * 34, 44, 30, 24, 3);
+        teks(String(i + 1), 25 + i * 34, 57, 15, "#ffffff");
+        isi("#19405a", 10 + i * 34, 74, 30, 60, 2);
+        isi("#3fd08a", 13 + i * 34, 131 - (22 + ((i * 13) % 26)), 24, 22 + ((i * 13) % 26));
+      }
+      for (const [i, s] of ["Pintu tertutup", "Rem parkir aktif", "AC 24 °C"].entries()) {
+        bulat(i === 1 ? "#ffb52e" : "#3fd08a", 18, 152 + i * 21, 5);
+        teks(s, 32, 153 + i * 21, 16, "#cfe6f2", "left", 400);
+      }
+    });
+    di(LETAK.kamera, (l, t) => kameraKabin(alat, warna, l, t));
+  }
 
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

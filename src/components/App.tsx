@@ -204,6 +204,7 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
   const rutePilih = RUTE.find((r) => r.id === pilihRute);
   const infoRute = (r: Rute) => {
     const iv = intervalRute(r.id);
+    if (!tripRute(r.id).length) return tx("Tidak beroperasi pada tanggal ini · {0} stasiun", { 0: stasiunRute(r.id).length });
     return tx("{0} perjalanan · {1} stasiun{2}", {
       0: tripRute(r.id).length,
       1: stasiunRute(r.id).length,

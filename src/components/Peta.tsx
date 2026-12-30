@@ -42,6 +42,7 @@ const MIRING = { pitch: 55, bearing: -20, duration: 1000 };
 const SENTUH_STASIUN_PX = 16;
 const RADIAN_PER_PX = 0.004;
 const JANGKAU_LAHAN = [900, 3000];
+const JEDA_TERLIHAT_MS = 300;
 
 export type Pilihan = { no: string; rute: string; tujuan: string };
 
@@ -217,6 +218,26 @@ export default memo(function Peta({
     const s = terdekat(map.unproject(titik));
     return map.project([s.lng, s.lat]).dist(titik) < SENTUH_STASIUN_PX ? s : undefined;
   };
+  const tundaTerlihat = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(tundaTerlihat.current), []);
+  const perbaruiTerlihat = (map: MaplibreMap) => {
+    const zoom = map.getZoom();
+    if (zoom < ZOOM_IKON_STASIUN) return;
+    terlihatWaktu.current = performance.now();
+    const tetap =
+      <T,>(baru: T[]) =>
+      (lama: T[]) =>
+        lama.length === baru.length && lama.every((s, i) => s === baru[i]) ? lama : baru;
+    if (setinggiMata(modeRef.current)) {
+      const pusat = map.getCenter();
+      const [perlu, muat] = JANGKAU_LAHAN.map((r) => PERON.filter((p) => pusat.distanceTo(new LngLat(p.lng, p.lat)) < r));
+      setPeronDekat((lama) => (perlu.every((p) => lama.includes(p)) ? lama : muat));
+      return;
+    }
+    setTerlihat(tetap(stasiunDiLayar(map)));
+    const batas = map.getBounds();
+    setPeronDekat(tetap(zoom < ZOOM_LAPANG ? [] : PERON.filter((p) => batas.contains([p.lng, p.lat]))));
+  };
   const [saya, setSaya] = useState<{ lng: number; lat: number } | null>(null);
   const [jalur, setJalur] = useState<string | null>(null);
   const dipilih = d.legenda.find((l) => l.kunci === jalur)?.rute;
@@ -230,6 +251,11 @@ export default memo(function Peta({
     return hasil;
   }, [d, kameraTampak, terlihat, sistem, jalurRute, menitLangit]);
   const [pesanLokasi, setPesanLokasi] = useState("");
+  useEffect(() => {
+    if (!pesanLokasi) return;
+    const id = setTimeout(() => setPesanLokasi(""), 6000);
+    return () => clearTimeout(id);
+  }, [pesanLokasi]);
   const menunggu = useRef(false);
   const ikut = useRef(false);
   const ikutSesudah = useRef(false);
@@ -471,24 +497,11 @@ export default memo(function Peta({
             ikut.current = ikutSesudah.current && Boolean(pilihRef.current);
           }
           cariTengah(e.target);
-          const v = e.viewState;
-          const kini = performance.now();
-          if (v.zoom >= ZOOM_IKON_STASIUN && kini - terlihatWaktu.current > 300) {
-            terlihatWaktu.current = kini;
-            const tetap =
-              <T,>(baru: T[]) =>
-              (lama: T[]) =>
-                lama.length === baru.length && lama.every((s, i) => s === baru[i]) ? lama : baru;
-            if (setinggiMata(modeRef.current)) {
-              const pusat = e.target.getCenter();
-              const [perlu, muat] = JANGKAU_LAHAN.map((r) => PERON.filter((p) => pusat.distanceTo(new LngLat(p.lng, p.lat)) < r));
-              setPeronDekat((lama) => (perlu.every((p) => lama.includes(p)) ? lama : muat));
-              return;
-            }
-            setTerlihat(tetap(stasiunDiLayar(e.target)));
-            const batas = e.target.getBounds();
-            setPeronDekat(tetap(v.zoom < ZOOM_LAPANG ? [] : PERON.filter((p) => batas.contains([p.lng, p.lat]))));
-          }
+          const map = e.target;
+          clearTimeout(tundaTerlihat.current);
+          const sisa = JEDA_TERLIHAT_MS - (performance.now() - terlihatWaktu.current);
+          if (sisa > 0) tundaTerlihat.current = setTimeout(() => perbaruiTerlihat(map), sisa);
+          else perbaruiTerlihat(map);
         }}
         onZoomEnd={(e) => {
           setZoomDekat(e.viewState.zoom >= ZOOM_IKON_STASIUN);
@@ -519,6 +532,7 @@ export default memo(function Peta({
         }}
         onLoad={(e) => {
           setSiap(true);
+          setGagal(false);
           setZoomDekat(e.target.getZoom() >= ZOOM_IKON_STASIUN);
           setKameraTampak(e.target.getZoom() >= ZOOM_CCTV);
           setTerlihat(stasiunDiLayar(e.target));

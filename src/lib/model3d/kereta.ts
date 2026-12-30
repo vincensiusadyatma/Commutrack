@@ -26,10 +26,7 @@ export function panelSisi(p: Profil, kabin: boolean): [number, number][] {
 
 const DALAM_PINTU = 0.09;
 
-const KULIT_KABIN: [Cat, Cat] = [
-  ["panel", "#6f767b"],
-  ["panel", "#b7bab8"],
-];
+const KULIT_KABIN: [string, string] = ["#6f767b", "#b7bab8"];
 
 function badan(r: Rakit, tempel: Tempel, sisi: Tempel, p: Profil, kabin: boolean, panto: boolean, pamer: boolean) {
   const hw = p.lebar / 2;
@@ -103,7 +100,7 @@ function badan(r: Rakit, tempel: Tempel, sisi: Tempel, p: Profil, kabin: boolean
       const [vx] = def(x, y, z);
       return [vx - 0.05 * Math.max(0, (x - x0) / p.zona), y * (1 - 0.05 / hw), z - 0.05 * Math.max(0, (z - p.sisiAtas) / tAtap)];
     });
-    const w = KULIT_KABIN[+(titik.reduce((t, [, , z]) => t + z, 0) / 4 > p.kaca[0])];
+    const w: Cat = ["panel", (p.kokpit?.dinding ?? KULIT_KABIN)[+(titik.reduce((t, [, , z]) => t + z, 0) / 4 > p.kaca[0])]];
     r.tri(w, A, C, B);
     r.tri(w, A, D, C);
   };
