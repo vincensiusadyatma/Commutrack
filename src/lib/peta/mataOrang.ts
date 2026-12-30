@@ -5,7 +5,8 @@ import { KELILING_BUMI, mpp } from "./konstanta";
 const LINTANG = -7;
 const ZOOM_MAKS = 24;
 const PIKSEL_ACUAN = 2560;
-const PITCH_LEPAS = 75;
+const PITCH_LEPAS = 55;
+const ZOOM_LEPAS = 16.5;
 const DERAJAT = 180 / Math.PI;
 const jepit = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
@@ -52,7 +53,7 @@ export function mataOrang(map: MaplibreMap) {
       if (sumber) sumber.calculateTileZoom = undefined;
       map.setCenterClampedToGround(true);
       map.setVerticalFieldOfView(fovAwal);
-      map.jumpTo({ elevation: 0, pitch: Math.min(PITCH_LEPAS, map.getPitch()) });
+      map.jumpTo({ elevation: 0, zoom: Math.min(ZOOM_LEPAS, map.getZoom()), pitch: Math.min(PITCH_LEPAS, map.getPitch()) });
     },
   };
 }
