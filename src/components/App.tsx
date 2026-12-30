@@ -3,7 +3,7 @@ import { tx, useBahasa } from "@/lib/bahasa";
 import TombolBahasa from "./TombolBahasa";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, ChevronUp, Map as IkonPeta, MapPin, Moon, PanelLeftClose, Route, Search, Sun, TrainFront, X } from "lucide-react";
+import { Accessibility, ArrowLeft, ChevronUp, Map as IkonPeta, MapPin, Moon, PanelLeftClose, Route, Search, Sun, TrainFront, X } from "lucide-react";
 import { jamDari, keberangkatan, keretaAktif, menitDari, menitTrip, posisi, urutan } from "@/lib/posisi";
 import type { GrupSistem, IdWilayah } from "@/lib/data";
 import { tanggalWib } from "@/lib/hari";
@@ -13,6 +13,7 @@ import { useData } from "@/lib/konteks";
 import { gantiTema, langgananTema, temaEfektif, type Tema } from "@/lib/tema";
 import type { KunciGaya } from "@/lib/gerbong";
 import type { Rute } from "@/data/rute";
+import Aksesibilitas from "./Aksesibilitas";
 import Detail, { DetailRute, IkonRute } from "./Detail";
 import DetailStasiun from "./DetailStasiun";
 import CariPerjalanan from "./panel/CariPerjalanan";
@@ -103,6 +104,7 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
   };
   const [model, setModel] = useState<KunciGaya | null>(null);
   const tipeWilayah = useMemo(() => [...new Set(RUTE.map((r) => gayaRute(r.id)))], [RUTE, gayaRute]);
+  const [aksesBuka, setAksesBuka] = useState(false);
   const tema = useSyncExternalStore(langgananTema, temaEfektif, (): Tema => "terang");
 
   useEffect(() => {
@@ -295,6 +297,19 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
               </div>
               <button
                 type="button"
+                onClick={() => {
+                  setAksesBuka((x) => !x);
+                  setPanel((x) => (x === "mini" ? "separuh" : x));
+                }}
+                aria-label={tx("Aksesibilitas")}
+                aria-expanded={aksesBuka}
+                title={tx("Aksesibilitas")}
+                className={TOMBOL_KEPALA}
+              >
+                <Accessibility className="h-[18px] w-[18px]" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
                 onClick={gantiTema}
                 aria-label={tema === "gelap" ? tx("Pakai peta terang") : tx("Pakai peta gelap")}
                 aria-pressed={tema === "gelap"}
@@ -313,6 +328,7 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
                 <PanelLeftClose className="h-[18px] w-[18px]" aria-hidden="true" />
               </button>
             </header>
+            {aksesBuka && <Aksesibilitas className="mx-3 mb-2" />}
             <Pemandangan wilayah={wilayah} className="aspect-[60/13] max-md:group-data-[lembar=separuh]/app:hidden" />
           </div>
 

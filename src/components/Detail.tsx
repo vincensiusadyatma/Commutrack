@@ -22,7 +22,7 @@ const TOMBOL_UTAMA = `${DASAR_AKSI} bg-aksen font-semibold text-stone-950 hover:
 
 export function TombolModel({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className={TOMBOL_UTAMA}>
+    <button type="button" data-3d onClick={onClick} className={TOMBOL_UTAMA}>
       <Cuboid className="h-[18px] w-[18px]" aria-hidden="true" />
       {tx("Lihat model 3D")}
     </button>

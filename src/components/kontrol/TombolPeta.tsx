@@ -69,22 +69,23 @@ export default function TombolPeta({
         <Navigation2 className="h-5 w-5 fill-current" aria-hidden="true" />
       </button>
       {adaPilihan && (
-        <div className={KOTAK}>
+        <div data-3d className={KOTAK}>
           {kamera("masinis", tx("Masinis"), tx("Pandangan dari kursi masinis"), <IkonKabin />)}
           {kamera("sinema", tx("Sinema"), tx("Kamera sinematik"), <Clapperboard className="h-5 w-5" aria-hidden="true" />)}
         </div>
       )}
       <div className={KOTAK}>
-        <button type="button" className={TOMBOL} onClick={onModel} aria-label={tx("Lihat model 3D")} title={tx("Lihat model 3D")}>
+        <button type="button" data-3d className={TOMBOL} onClick={onModel} aria-label={tx("Lihat model 3D")} title={tx("Lihat model 3D")}>
           <TrainFront className="h-5 w-5" aria-hidden="true" />
           {tx("Model")}
         </button>
-        <button type="button" className={`${TOMBOL} ${SAAT_RINGKAS}`} onClick={toggle3d} aria-pressed={tiga} aria-label={tx("Tampilan 3D")}>
+        <button type="button" data-3d className={`${TOMBOL} ${SAAT_RINGKAS}`} onClick={toggle3d} aria-pressed={tiga} aria-label={tx("Tampilan 3D")}>
           <Box className="h-5 w-5" aria-hidden="true" />
           3D
         </button>
         <button
           type="button"
+          data-3d
           className={`${TOMBOL} ${SAAT_RINGKAS}`}
           onClick={mulaiJalan}
           aria-label={tx("Jalan kaki dan naik kereta")}

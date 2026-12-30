@@ -1,5 +1,6 @@
 "use client";
 import { tx, useBahasa } from "@/lib/bahasa";
+import Aksesibilitas from "./Aksesibilitas";
 import TombolBahasa from "./TombolBahasa";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -61,6 +62,10 @@ export default function Tentang() {
           </ul>
         </section>
       ))}
+      <section className="mt-6">
+        <h2 className="mb-2 text-[17px] font-semibold text-teks">{tx("Aksesibilitas")}</h2>
+        <Aksesibilitas />
+      </section>
       {LAPOR && (
         <a
           href={tautanLapor(LAPOR)}

@@ -31,12 +31,13 @@ import type { KunciGaya } from "@/lib/gerbong";
 import { TINGGI_SEPARUH } from "@/components/panel/useLembar";
 import { X } from "lucide-react";
 import { arahCahaya, cahayaPada, faktorSenja, faktorSiang, langitPada } from "@/lib/langit";
+import { useAkses } from "@/lib/akses";
 import { cuacaPada, suasanaDari, useCuaca } from "@/lib/cuaca";
 import { ambil, taruh } from "@/lib/simpan";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href);
-const RASIO_PIKSEL = typeof window === "undefined" ? 1 : Math.min(window.devicePixelRatio, 1.5);
+const RASIO_PIKSEL = typeof window === "undefined" ? 1 : Math.min(window.devicePixelRatio, document.documentElement.hasAttribute("data-ringan") ? 1 : 1.5);
 const RADIUS_JALAN = 500;
 const MIRING = { pitch: 55, bearing: -20, duration: 1000 };
 const SENTUH_STASIUN_PX = 16;
@@ -443,6 +444,15 @@ export default memo(function Peta({
   useEffect(() => {
     if (maju3d === 1 && tigaRef.current && !modeRef.current) ref.current?.easeTo(MIRING);
   }, [maju3d]);
+
+  const [ringan] = useAkses("ringan");
+  useEffect(() => {
+    if (!ringan) return;
+    if (modeRef.current) {
+      tigaSebelum.current = false;
+      keluarMode();
+    } else if (tigaRef.current) toggle3d();
+  }, [ringan]);
 
   const lokasiku = () => {
     if (!navigator.geolocation) {

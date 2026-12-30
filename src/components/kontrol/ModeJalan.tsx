@@ -1,8 +1,10 @@
 import { tx } from "@/lib/bahasa";
+import { ambil, taruh } from "@/lib/simpan";
+import { mesinSuara } from "@/lib/suara";
 import { dekatkan, type Dunia, gantiDuduk, gantiSudut, mulaiNaik, mulaiTurun, type Pejalan, type StatusJalan, tengok } from "@/lib/peta/jalan";
 import type { Aktif, Keberangkatan, Stasiun } from "@/lib/posisi";
-import { Armchair, Clock, DoorOpen, Eye, PersonStanding, X } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { Armchair, Clock, DoorOpen, Eye, PersonStanding, Volume2, VolumeX, X } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from "react";
 
 const RADIAN_PER_PX = { mouse: 0.0042, touch: 0.0062, kunci: 0.0026 };
 const JARI_TUAS = 46;
@@ -11,6 +13,7 @@ const TIBA_SEBELUM = 1.5;
 const TUNGGU_LAMA = 3;
 const KLIK_PX = 4;
 const JEDA_ESC_MS = 500;
+const JEDA_SUARA_MS = 100;
 const BULAT =
   "pointer-events-auto grid h-11 w-11 place-items-center rounded-full bg-latar text-teks shadow-[0_4px_16px_-4px_rgb(0_0_0/0.45)] transition-colors hover:bg-kartu focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teks aria-pressed:bg-aksen aria-pressed:text-stone-950";
 
@@ -51,6 +54,29 @@ export default function ModeJalan({ jalanRef, duniaRef, gelapRef, status, kepala
   const tekan = useRef(new Set<string>());
   const seret = useRef(new Map<number, Seret>());
   const kunciLepas = useRef(-Infinity);
+  const [bisu, setBisu] = useState(() => ambil("suara-mati") === "1");
+
+  const bunyi = () => {
+    const j = jalanRef.current;
+    const w = duniaRef.current;
+    if (!j || !w) return { dalam: false, kereta: null };
+    let kereta: { jarak: number; laju: number; pintu: number } | null = null;
+    for (const { k, gerbong } of w.kereta) {
+      if (j.naik && k.no !== j.naik.no) continue;
+      const jarak = j.naik ? 0 : Math.min(...gerbong.map((g) => Math.hypot((g.lng - j.lng) * Math.cos((j.lat * Math.PI) / 180), g.lat - j.lat) * 111_320));
+      if (!kereta || jarak < kereta.jarak) kereta = { jarak, laju: k.kmj, pintu: k.pintu };
+    }
+    return { dalam: Boolean(j.naik), kereta };
+  };
+  const bunyikan = useEffectEvent((mesin: ReturnType<typeof mesinSuara>) => mesin.atur(bunyi(), bisu));
+  useEffect(() => {
+    const mesin = mesinSuara();
+    const id = setInterval(() => bunyikan(mesin), JEDA_SUARA_MS);
+    return () => {
+      clearInterval(id);
+      mesin.buang();
+    };
+  }, []);
 
   const dengan = (f: (j: Pejalan, w: Dunia) => void) => {
     if (jalanRef.current && duniaRef.current) f(jalanRef.current, duniaRef.current);
@@ -221,6 +247,18 @@ export default function ModeJalan({ jalanRef, duniaRef, gelapRef, status, kepala
       >
         <button type="button" className={BULAT} onClick={onKeluar} aria-label={tx("Keluar dari mode jalan")} title={tx("Keluar dari mode jalan")}>
           <X className={ikon} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className={BULAT}
+          onClick={() => {
+            taruh("suara-mati", bisu ? "0" : "1");
+            setBisu(!bisu);
+          }}
+          aria-label={bisu ? tx("Nyalakan suara") : tx("Matikan suara")}
+          title={bisu ? tx("Nyalakan suara") : tx("Matikan suara")}
+        >
+          {bisu ? <VolumeX className={ikon} aria-hidden="true" /> : <Volume2 className={ikon} aria-hidden="true" />}
         </button>
         <button type="button" className={BULAT} onClick={() => dengan(gantiSudut)} aria-label={tx("Ganti sudut pandang")} title={tx("Ganti sudut pandang")}>
           <Eye className={ikon} aria-hidden="true" />

@@ -33,6 +33,43 @@
   }
 }
 
+:root[data-huruf] {
+  --huruf-judul: 22px;
+  --huruf-sub: 20px;
+  --huruf-isi: 18px;
+  --huruf-kecil: 16px;
+  --huruf-mini: 14px;
+}
+:root[data-huruf] .text-\[13px\] {
+  font-size: 16px;
+}
+:root[data-huruf] :is(.text-\[14px\], .text-\[15px\]) {
+  font-size: 18px;
+}
+:root[data-huruf] .text-\[17px\] {
+  font-size: 21px;
+}
+:root[data-kontras] {
+  --latar: #000000;
+  --kartu: #141414;
+  --hover: rgb(255 255 255 / 0.2);
+  --garis: #8c8c8c;
+  --teks-redup: #ececec;
+  --aksen: #ffa733;
+  --aksen-teks: #ffb95c;
+  --papan-garis: #8c8c8c;
+  --papan-redup: #ececec;
+}
+:root[data-ringan] [data-3d] {
+  display: none;
+}
+:root[data-ringan] *,
+:root[data-ringan] *::before,
+:root[data-ringan] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
 .layar-muat {
   --latar: #ffffff;
   --garis: #e4e4e7;

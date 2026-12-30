@@ -34,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <link rel="preconnect" href="https://tiles.openfreemap.org" crossOrigin="anonymous" />
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem("tema");if(t==="gelap"||t==="terang")document.documentElement.dataset.tema=t;if(localStorage.getItem("bahasa")==="en")document.documentElement.lang="en"}catch(e){}`,
+            __html: `try{var t=localStorage.getItem("tema");if(t==="gelap"||t==="terang")document.documentElement.dataset.tema=t;if(localStorage.getItem("bahasa")==="en")document.documentElement.lang="en";for(var a of ["huruf","kontras","ringan"])if(localStorage.getItem(a)==="1")document.documentElement.setAttribute("data-"+a,"")}catch(e){}`,
           }}
         />
       </head>
