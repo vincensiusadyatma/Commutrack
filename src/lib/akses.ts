@@ -5,11 +5,15 @@ export type Akses = "huruf" | "kontras" | "ringan";
 const PERISTIWA = "akses";
 
 const langganan = (cb: () => void) => {
+  const dariTabLain = () => {
+    for (const nama of ["huruf", "kontras", "ringan"] satisfies Akses[]) document.documentElement.toggleAttribute(`data-${nama}`, ambil(nama) === "1");
+    cb();
+  };
   window.addEventListener(PERISTIWA, cb);
-  window.addEventListener("storage", cb);
+  window.addEventListener("storage", dariTabLain);
   return () => {
     window.removeEventListener(PERISTIWA, cb);
-    window.removeEventListener("storage", cb);
+    window.removeEventListener("storage", dariTabLain);
   };
 };
 

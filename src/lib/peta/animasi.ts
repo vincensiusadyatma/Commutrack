@@ -39,7 +39,7 @@ const DI_ATAS_MODEL = new Set(["stasiun-titik", "stasiun-nama"]);
 const modelPeta = new WeakMap<MaplibreMap, ReturnType<typeof lapisanKereta3d>>();
 const siap3d = new WeakSet<MaplibreMap>();
 const GESER_MIN_PX = 0.3;
-const jedaKereta = (zoom: number, lat: number) => Math.min(500, 17.5 * mpp(zoom, lat)) / Math.max(1, lajuJam());
+const jedaKereta = (zoom: number, lat: number) => Math.min(500, 30 * mpp(zoom, lat)) / Math.max(1, lajuJam());
 const gayaLalu = new WeakMap<HTMLElement, Record<string, string>>();
 const setel = (el: HTMLElement, k: string, v: string) => {
   let m = gayaLalu.get(el);
@@ -139,7 +139,7 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
   let arahSinema = 0;
   let laluJalan = 0;
   let kabarJalan = "";
-  let masukMata = false;
+  let masukMata = modeRef.current !== null;
   let noMasinis: string | undefined;
   let cekTipe = 0;
   let tungguSejak = 0;

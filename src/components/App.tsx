@@ -198,7 +198,9 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
   }, [wilayah, tripPilih, stasiunTerpilih, tanggal]);
   const bagikan = async () => {
     const judulTautan = tripPilih ? tx("Kereta {0}", { 0: tripPilih.no }) : (stasiunTerpilih?.nama ?? judul);
-    if (!(await bagikanTautan(window.location.href, judulTautan))) return;
+    const tautan = new URL(window.location.href);
+    if (besok) tautan.searchParams.set("tanggal", tanggalPilih);
+    if (!(await bagikanTautan(tautan.href, judulTautan))) return;
     setSalin(true);
     setTimeout(() => setSalin(false), 2000);
   };
@@ -392,7 +394,7 @@ export default function App({ onKembali, onSiap, wilayah }: { onKembali: () => v
                 stasiun={stasiunRute(tripPilih.rute)}
                 now={besok ? null : now}
                 besok={besok}
-                aktif={kereta.find((k) => k.no === tripPilih.no)}
+                aktif={besok ? undefined : kereta.find((k) => k.no === tripPilih.no)}
                 tarif={tarifRute(ruteDari(tripPilih.rute))}
                 stasiunku={stasiunku}
                 salin={salin}

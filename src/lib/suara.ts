@@ -85,12 +85,20 @@ export function mesinSuara() {
     }
   };
 
+  window.speechSynthesis?.getVoices();
+  let noLalu: string | undefined;
   let diklakson = "";
   let jarakLalu = Infinity;
   let pintuLalu = 0;
   let arah = 0;
   let sambungan = 0;
   let waktuLalu = ctx.currentTime;
+
+  let tundaBicara = 0;
+  const diam = () => {
+    clearTimeout(tundaBicara);
+    window.speechSynthesis?.cancel();
+  };
 
   return {
     atur({ dalam, kereta }: Bunyi, bisu: boolean) {
@@ -113,10 +121,16 @@ export function mesinSuara() {
       sambungan += (laju / 3.6) * dt;
       if (sambungan >= PANJANG_REL_M) {
         sambungan %= PANJANG_REL_M;
-        for (const tunda of [0, 0.11]) sekali(desis, "lowpass", 600, 2.2 * dekat, 0.09, tunda);
+        if (dekat > 0 && !bisu) for (const tunda of [0, 0.11]) sekali(desis, "lowpass", 600, 2.2 * dekat, 0.09, tunda);
       }
 
       const jarak = kereta?.jarak ?? Infinity;
+      if (kereta?.no !== noLalu) {
+        noLalu = kereta?.no;
+        jarakLalu = jarak;
+        pintuLalu = kereta?.pintu ?? 0;
+        arah = 0;
+      }
       if (!dalam && kereta && kereta.no !== diklakson && laju > 8 && jarak < KLAKSON_M && jarak < jarakLalu) {
         diklakson = kereta.no;
         klakson(0.09 * (1 - jarak / (2 * KLAKSON_M)));
@@ -141,17 +155,20 @@ export function mesinSuara() {
         nada(hz, i * 0.32, 0.14);
         nada(hz * 2, i * 0.32, 0.025);
       });
-      const bicara = window.speechSynthesis;
-      const suara = bicara?.getVoices().find((x) => x.lang.toLowerCase().startsWith("id"));
-      if (!suara) return;
-      const u = new SpeechSynthesisUtterance(teks);
-      Object.assign(u, { voice: suara, lang: suara.lang, rate: 0.95, volume: 0.6 });
-      bicara.cancel();
-      setTimeout(() => ctx.state !== "closed" && bicara.speak(u), 1800);
+      clearTimeout(tundaBicara);
+      tundaBicara = window.setTimeout(() => {
+        const bicara = window.speechSynthesis;
+        const suara = bicara?.getVoices().find((x) => x.lang.toLowerCase().startsWith("id"));
+        if (!suara) return;
+        const u = new SpeechSynthesisUtterance(teks);
+        Object.assign(u, { voice: suara, lang: suara.lang, rate: 0.95, volume: 0.6 });
+        bicara.cancel();
+        bicara.speak(u);
+      }, 1800);
     },
-    diam: () => window.speechSynthesis?.cancel(),
+    diam,
     buang() {
-      window.speechSynthesis?.cancel();
+      diam();
       void ctx.close();
     },
   };

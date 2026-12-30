@@ -81,7 +81,7 @@ export default function ModeJalan({ jalanRef, duniaRef, gelapRef, status, kepala
       mesin.buang();
     };
   }, []);
-  const segera = !naik && berikut && berikut.lagi <= UMUMKAN_MENIT ? berikut.trip : null;
+  const segera = !naik && berikut && berikut.lagi > 1 && berikut.lagi <= UMUMKAN_MENIT ? berikut.trip : null;
   const umumkan = useEffectEvent(() => {
     if (bisu) return mesinRef.current?.diam();
     if (!segera || !stasiun) return;
