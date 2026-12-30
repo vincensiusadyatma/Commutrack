@@ -3,7 +3,7 @@ import { jalurKereta } from "@/lib/peta/jalan";
 import type { Keberangkatan, Stasiun } from "@/lib/posisi";
 import { menitDari, urutan } from "@/lib/posisi";
 import { buatPengumum, JEDA_SINGGAH, type KeadaanKereta, type KeadaanPeron } from "@/lib/pengumuman";
-import { type BunyiKereta, type JenisBunyi, lamaBaca, mesinSuara } from "@/lib/suara";
+import { lamaBaca, mesinSuara } from "@/lib/suara";
 import { KRL } from "@/lib/gerbong";
 import { useData } from "@/lib/konteks";
 import { lajuJam, waktu } from "@/lib/jam";
@@ -12,7 +12,6 @@ import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "rea
 
 const JEDA_MS = 100;
 const SEHARI = 1440;
-const NADA_JOGJA = 1.25;
 
 type Props = {
   jalanRef: RefObject<Pejalan | null>;
@@ -29,13 +28,9 @@ export function useSuaraJalan({ jalanRef, duniaRef, naik, stasiun, berikut }: Pr
   const mesinRef = useRef<ReturnType<typeof mesinSuara> | null>(null);
   const hapusTeks = useRef(0);
 
-  const jenisBunyi = (rute: string): JenisBunyi => {
-    const gaya = d.gayaRute(rute);
-    return KRL.includes(gaya) ? "krl" : gaya === "prameks" || gaya === "yia" ? "diesel" : "lain";
-  };
   const keterangan = (w: Dunia, rute: string, tujuan: string, kode: string | undefined) => {
-    const layanan =
-      jenisBunyi(rute) === "krl" ? "Commuter Line" : d.gayaRute(rute) === "yia" ? "Kereta Bandara" : (d.RUTE.find((r) => r.id === rute)?.layanan ?? "Kereta");
+    const gaya = d.gayaRute(rute);
+    const layanan = KRL.includes(gaya) ? "Commuter Line" : gaya === "yia" ? "Kereta Bandara" : (d.RUTE.find((r) => r.id === rute)?.layanan ?? "Kereta");
     const urut = urutan({ tujuan }, d.stasiunRute(rute));
     const i = urut.findIndex((s) => s.kode === kode);
     const nama = d.SEMUA_STASIUN.find((s) => s.kode === kode)?.nama;
@@ -52,18 +47,8 @@ export function useSuaraJalan({ jalanRef, duniaRef, naik, stasiun, berikut }: Pr
       jarak: j.naik?.no === k.no ? 0 : Math.min(...gerbong.map((g) => Math.hypot((g.lng - j.lng) * kx, g.lat - j.lat) * 111_320)),
     }));
     const utama = semua.filter((x) => !j.naik || x.k.no === j.naik.no).sort((a, b) => a.jarak - b.jarak)[0];
-    const kereta: BunyiKereta | null = utama && {
-      no: utama.k.no,
-      jenis: jenisBunyi(utama.k.rute),
-      nada: d.ganda ? NADA_JOGJA : 1,
-      jarak: utama.jarak,
-      laju: utama.k.kmj,
-      pintu: utama.k.pintu,
-      berhenti: utama.k.berhenti,
-      berangkat: utama.k.berangkat,
-      sisaM: utama.k.sisaM,
-    };
-    mesin.atur({ dalam: Boolean(j.naik), kereta: kereta ?? null }, bisu);
+    const kereta = utama ? { no: utama.k.no, jarak: utama.jarak, laju: utama.k.kmj, pintu: utama.k.pintu } : null;
+    mesin.atur({ dalam: Boolean(j.naik), kereta }, bisu);
     if (lajuJam() > 1) return;
 
     let kabar = null;
