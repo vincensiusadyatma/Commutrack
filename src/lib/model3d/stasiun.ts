@@ -1,6 +1,7 @@
 import { ANISOTROPI, BAHAN, type Cat, type Cetak, type V3, HITAM, KACA, kilap, panggangAO, Rakit, susun } from "./rakit";
 import { GPU_LEMAH } from "@/lib/peta/mutu";
-import { type KunciTata, SEPUR, BELOK, type Sisi, TATA } from "@/lib/sepur";
+import { type KunciTata, SEPUR, BELOK, type Sisi, type Tata, TATA } from "@/lib/sepur";
+import { BAHAN_LAPIS, pasangLapis } from "./lapisan";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -69,7 +70,52 @@ function tulis(g: CanvasRenderingContext2D, teks: string, w: Wilayah, latar: str
   g.fillText(teks, x + lb / 2, y + tg / 2 + 2);
 }
 
-export function papanStasiun(nama: string, jenis: JenisStasiun, muka: Muka[] = MUKA[jenis], jawa = false) {
+export type PapanJawa = { gaya: "kai" | "merah"; teks?: string; mdpl?: number };
+function hurufGedung(g: CanvasRenderingContext2D, nama: string, { gaya, teks }: PapanJawa) {
+  const [x, y, lb, tg] = WILAYAH.gedung;
+  g.textBaseline = "middle";
+  g.lineJoin = "round";
+  if (gaya === "merah") {
+    const isi = teks ?? `STASIUN ${nama.toUpperCase()}`;
+    let ukuran = 72;
+    do g.font = `800 ${ukuran--}px system-ui, sans-serif`;
+    while (g.measureText(isi).width > lb - 16 && ukuran > 16);
+    g.textAlign = "center";
+    g.fillStyle = "#7d1d0e";
+    g.fillText(isi, x + lb / 2 + 2, y + tg / 2 + 4);
+    g.fillStyle = "#e2431f";
+    g.fillText(isi, x + lb / 2, y + tg / 2 + 1);
+    return;
+  }
+  let ukuran = 74;
+  const lebar = () => {
+    g.font = `italic 900 ${ukuran}px system-ui, sans-serif`;
+    const kai = g.measureText("KAI").width;
+    g.font = `700 ${ukuran}px system-ui, sans-serif`;
+    return [kai, g.measureText(nama).width];
+  };
+  while (ukuran > 16 && lebar().reduce((a, b) => a + b) > lb - 44) ukuran--;
+  const [kai, isi] = lebar();
+  const x0 = x + (lb - kai - isi - 18) / 2;
+  const yc = y + tg / 2 + 2;
+  g.textAlign = "left";
+  g.fillStyle = "#ffffff";
+  g.fillText(nama, x0 + kai + 18, yc);
+  g.font = `italic 900 ${ukuran}px system-ui, sans-serif`;
+  g.strokeStyle = "#ffffff";
+  g.lineWidth = 5;
+  g.strokeText("KAI", x0, yc);
+  g.fillStyle = "#2b3a92";
+  g.fillText("KAI", x0, yc);
+  g.strokeStyle = "#f07a1c";
+  g.lineWidth = ukuran * 0.13;
+  g.beginPath();
+  g.moveTo(x0 + kai * 0.36, yc + ukuran * 0.34);
+  g.quadraticCurveTo(x0 + kai * 0.62, yc + ukuran * 0.22, x0 + kai * 0.78, yc - ukuran * 0.1);
+  g.stroke();
+}
+
+export function papanStasiun(nama: string, jenis: JenisStasiun, muka: Muka[] = MUKA[jenis], jawa?: PapanJawa) {
   const c = document.createElement("canvas");
   c.width = 512;
   c.height = T_PAPAN;
@@ -79,10 +125,27 @@ export function papanStasiun(nama: string, jenis: JenisStasiun, muka: Muka[] = M
   else tulis(g, teks, "utama", "#1f4e9c", "#ffffff");
   tulis(g, teks, "klasik", "#ffffff", "#111111", "#1f2a63");
   for (const n of [1, 2, 3, 4] as const) tulis(g, `JALUR ${n}`, `jalur${n}`, "#f2c230", "#1b1b1b", "#1b1b1b");
-  tulis(g, `STASIUN ${teks}`, "gedung", "#f4f2ec", "#c8371f", "#f4f2ec");
+  if (jawa) {
+    hurufGedung(g, nama, jawa);
+    if (jawa.mdpl) {
+      const [x, y, lb, tg] = WILAYAH.klasik;
+      g.fillStyle = "#ffffff";
+      g.fillRect(x + 12, y + 12, lb - 24, tg - 24);
+      g.fillStyle = "#1f2a63";
+      g.textAlign = "center";
+      let ukuran = 66;
+      do g.font = `800 ${ukuran--}px system-ui, sans-serif`;
+      while (g.measureText(teks).width > lb - 50 && ukuran > 16);
+      g.fillText(teks, x + lb / 2, y + tg * 0.4);
+      g.font = "700 30px system-ui, sans-serif";
+      g.fillText(`+${jawa.mdpl} M`, x + lb / 2, y + tg * 0.77);
+    }
+  }
   const [lx, ly, ll, lt] = WILAYAH.led;
   g.fillStyle = "#07080a";
   g.fillRect(lx, ly, ll, lt);
+  g.textAlign = "center";
+  g.textBaseline = "middle";
   g.fillStyle = "#ff9d2e";
   g.font = "700 42px ui-monospace, Consolas, monospace";
   g.fillText(teks, lx + ll / 2, ly + 34, ll - 30);
@@ -107,7 +170,7 @@ export function papanStasiun(nama: string, jenis: JenisStasiun, muka: Muka[] = M
   geo.setAttribute("position", pos);
   geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   geo.setIndex(indeks);
-  const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+  const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, transparent: Boolean(jawa), alphaTest: jawa ? 0.08 : 0 });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
   mesh.matrixAutoUpdate = false;
@@ -161,15 +224,21 @@ export const bahanStasiun = (m: THREE.Material, tata: KunciTata = "satu") => {
   let x = bahan[tata].get(m);
   if (!x) {
     const { cat, baja } = BAHAN();
+    if (m === BAHAN_LAPIS) {
+      const dasar = GPU_LEMAH ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+      x = pasangLapis(poles<THREE.Material>(dasar, tata));
+      bahan[tata].set(m, x);
+      return x;
+    }
     x = poles(GPU_LEMAH && (m === cat || m === baja) ? new THREE.MeshLambertMaterial({ vertexColors: true }) : m.clone(), tata);
     if (m === cat && x instanceof THREE.MeshStandardMaterial) x.roughness = 0.72;
     bahan[tata].set(m, x);
   }
   return x;
 };
-export const jadi = (tingkat: Rakit[], tata: KunciTata = "satu", teduh = true): Cetak => {
+export const jadi = (tingkat: Rakit[], tata: KunciTata = "satu", voksel = 0.2): Cetak => {
   const cetak = susun(tingkat.map((r) => r.bagian()));
-  return (teduh ? panggangAO(cetak) : cetak).map((b) => ({ ...b, mat: bahanStasiun(b.mat, tata) }));
+  return (voksel ? panggangAO(cetak, [], voksel) : cetak).map((b) => ({ ...b, mat: bahanStasiun(b.mat, tata) }));
 };
 
 export const acakDari = (benih: number) => () => (benih = (Math.imul(benih, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -700,7 +769,7 @@ export const LANTAI = (tata: KunciTata, beratap: boolean) => {
   const pos: number[] = [];
   const uv: number[] = [];
   const indeks: number[] = [];
-  const { sisi, pulau } = TATA[tata];
+  const { sisi, pulau }: Tata = TATA[tata];
   const bidang = [
     ...sisi.map(([s, g]) => ({ s, g, sampai: 5.25, atap: PENAMPANG })),
     ...(pulau

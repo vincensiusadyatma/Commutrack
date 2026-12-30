@@ -1,31 +1,36 @@
 import { skalaZoom } from "./gerbong";
 import { mpp } from "./peta/konstanta";
 
-export type GedungJawa = "tugu" | "kolonial" | "limasan" | "kampung" | "bandara";
-export type StasiunJawa = { sepur: 2 | 4; gedung: GedungJawa; utara: boolean };
-const stasiun = (sepur: 2 | 4, gedung: GedungJawa, utara = false): StasiunJawa => ({ sepur, gedung, utara });
-export const STASIUN_JAWA: Record<string, StasiunJawa> = {
-  YK: stasiun(4, "tugu"),
-  LPN: stasiun(4, "kolonial"),
-  MGW: stasiun(2, "kampung", true),
-  BBN: stasiun(2, "kampung", true),
-  SWT: stasiun(2, "kampung", true),
-  KT: stasiun(4, "limasan", true),
-  CE: stasiun(4, "limasan", true),
-  DL: stasiun(4, "limasan", true),
-  GW: stasiun(2, "kampung", true),
-  PWS: stasiun(4, "limasan"),
-  SLO: stasiun(4, "limasan"),
-  SK: stasiun(4, "kolonial"),
-  PL: stasiun(4, "limasan"),
-  YIA: stasiun(2, "bandara"),
-  WT: stasiun(4, "limasan"),
-  WJ: stasiun(4, "kampung"),
-  JN: stasiun(4, "kampung"),
-  KTA: stasiun(4, "limasan", true),
-  KWN: stasiun(4, "limasan"),
-  KM: stasiun(4, "limasan", true),
-};
+export type KodeGedung =
+  "YK" | "LPN" | "MGW" | "BBN" | "SWT" | "KT" | "CE" | "DL" | "GW" | "PWS" | "SLO" | "SK" | "PL" | "WT" | "WJ" | "JN" | "KTA" | "KWN" | "KM";
+export type StasiunJawa = { kode: KodeGedung | "YIA"; sepur: 2 | 4; utara: boolean };
+const DUA_SEPUR = ["MGW", "BBN", "SWT", "GW", "YIA"];
+const GEDUNG_UTARA = ["MGW", "BBN", "SWT", "KT", "CE", "DL", "GW", "KTA", "KM"];
+const KODE: StasiunJawa["kode"][] = [
+  "YK",
+  "LPN",
+  "MGW",
+  "BBN",
+  "SWT",
+  "KT",
+  "CE",
+  "DL",
+  "GW",
+  "PWS",
+  "SLO",
+  "SK",
+  "PL",
+  "YIA",
+  "WT",
+  "WJ",
+  "JN",
+  "KTA",
+  "KWN",
+  "KM",
+];
+export const STASIUN_JAWA: Record<string, StasiunJawa | undefined> = Object.fromEntries(
+  KODE.map((kode): [string, StasiunJawa] => [kode, { kode, sepur: DUA_SEPUR.includes(kode) ? 2 : 4, utara: GEDUNG_UTARA.includes(kode) }]),
+);
 export const BELOK_DI: Record<string, string[]> = { yia: ["YK"], kutoarjo: ["YK", "WT"], kebumen: ["YK", "WT"] };
 
 export const SEPUR = 2.2;
@@ -93,13 +98,29 @@ export const kunciTata = (j?: StasiunJawa): KunciTata => (j ? (j.sepur === 4 ? "
 export const tataDi = (p: { jawa?: StasiunJawa }): Tata => TATA[kunciTata(p.jawa)];
 
 type Bentuk = { x: number; muka: number; portal: number; teras: number; tiang: [number, number, number][] };
-export const BENTUK: Record<Exclude<GedungJawa, "bandara">, Bentuk> = {
-  tugu: { x: 20, muka: -22.5, portal: 5, teras: 2.6, tiang: [] },
-  kolonial: { x: 24, muka: -18, portal: 4.4, teras: 3.2, tiang: [[4.6, -20.9, 0.14]] },
-  limasan: { x: 26, muka: -17, portal: 3.2, teras: 4.4, tiang: [[3.55, -20.1, 0.45]] },
-  kampung: { x: 17, muka: -13.5, portal: 2.4, teras: 5.6, tiang: [[3.5, -18.7, 0.14]] },
+const bentuk = (x: number, muka: number, portal: number, teras: number, ...tiang: [number, number, number][]): Bentuk => ({ x, muka, portal, teras, tiang });
+export const BENTUK: Record<KodeGedung, Bentuk> = {
+  YK: bentuk(20, -22.5, 5, 2.6),
+  LPN: bentuk(26, -17, 3, 3),
+  MGW: bentuk(13, -14.5, 2.2, 3, [3, -17.2, 0.14]),
+  BBN: bentuk(16, -17.5, 2.2, 3.6, [3, -20.8, 0.14]),
+  SWT: bentuk(14, -16, 2, 3),
+  KT: bentuk(20, -18, 3.4, 5, [3.85, -21.7, 0.6]),
+  CE: bentuk(19, -16.5, 2.6, 4.4, [3.05, -19.6, 0.6]),
+  DL: bentuk(24, -17, 2.6, 4.4, [3.05, -20.1, 0.6]),
+  GW: bentuk(17, -17, 2, 3),
+  PWS: bentuk(34, -18, 4, 7),
+  SLO: bentuk(28, -19, 5, 11, [5, -29, 0.55], [5, -22.6, 0.55]),
+  SK: bentuk(30, -19, 4.6, 3.4),
+  PL: bentuk(22, -19, 4, 5),
+  WT: bentuk(22, -19, 5.5, 5, [5.5, -23.8, 0.45], [2, -23.8, 0.35]),
+  WJ: bentuk(10.5, -14.5, 1.6, 2),
+  JN: bentuk(12, -15, 1.8, 2.4, [3, -17.3, 0.14]),
+  KTA: bentuk(26, -18.5, 4, 3.6),
+  KWN: bentuk(20, -18, 2, 2.4),
+  KM: bentuk(24, -17.5, 3.4, 5, [4.15, -21.9, 0.4]),
 };
-export const bentukDi = (p: { jawa?: StasiunJawa }) => (p.jawa && p.jawa.gedung !== "bandara" ? BENTUK[p.jawa.gedung] : null);
+export const bentukDi = ({ jawa }: { jawa?: StasiunJawa }) => (jawa && jawa.kode !== "YIA" ? BENTUK[jawa.kode] : null);
 
 export const antara = (z: number, t: [number, number][]) => {
   const i = Math.max(

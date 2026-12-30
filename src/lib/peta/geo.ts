@@ -27,7 +27,10 @@ export const lahanStasiun = (peron: Peron[]) => ({
     if (p.jawa) {
       const { geser, pulau } = tataDi(p);
       const b = bentukDi(p);
-      return [...(pulau ? [garis(82, -7), garis(82, 7), garis(MULAI_WESEL + PANJANG_WESEL, 0)] : [garis(82, 0)]), ...(b ? [garis(b.x, b.muka - geser)] : [])];
+      return [
+        ...(pulau ? [garis(82, -7), garis(82, 7), garis(MULAI_WESEL + PANJANG_WESEL, 0)] : [garis(82, 0)]),
+        ...(b ? [garis(b.x, b.muka - geser - 5)] : []),
+      ];
     }
     return [garis(82, 0), ...(p.modern ? [] : [p.besar ? garis(26, -17) : garis(9, -13)])];
   }),

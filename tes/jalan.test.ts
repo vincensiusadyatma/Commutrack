@@ -112,20 +112,20 @@ test("lari lebih cepat daripada jalan", () => {
 });
 
 test("pintu gedung membawa masuk dan keluar dengan layar gelap sebentar", () => {
-  const p = PERON.find((x) => x.jawa?.gedung === "limasan")!;
+  const p = PERON.find((x) => x.jawa?.kode === "KT")!;
   const j = pejalanDi(PERON, p);
-  letakkan(j, p, 0, -30, Math.PI / 2);
+  letakkan(j, p, 0, -34, Math.PI / 2);
   j.maju = 1;
   let gelap = 0;
-  jalankan(j, dunia(), 6, () => {
+  jalankan(j, dunia(), 9, () => {
     gelap = Math.max(gelap, j.gelap);
     return keLokal(p, j)[1] > -15.5;
   });
   assert.ok(gelap > 0.9);
   assert.ok(keLokal(p, j)[1] > -16.2);
-  letakkan(j, p, 12, -31, Math.PI / 2);
+  letakkan(j, p, 12, -36, Math.PI / 2);
   jalankan(j, dunia(), 6);
-  assert.ok(keLokal(p, j)[1] < -26);
+  assert.ok(keLokal(p, j)[1] < -27);
 });
 
 test("masuk kereta dengan berjalan lewat pintu yang terbuka", () => {

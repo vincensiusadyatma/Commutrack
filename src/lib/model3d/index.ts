@@ -14,7 +14,8 @@ import {
   GEDUNG,
   GEDUNG_KECIL,
 } from "./stasiun";
-import { GANTRI_JAWA, GEDUNG_JAWA, mukaJawa, PERON_JAWA } from "./stasiunJawa";
+import { GANTRI_JAWA, mukaJawa, papanJawa, PERON_JAWA, STASIUN } from "./stasiunJawa";
+import { teksturLapis } from "./lapisan";
 import {
   BAHAN_BERKAS,
   BAHAN_REL,
@@ -48,7 +49,7 @@ import { waktu } from "@/lib/jam";
 import { menitDari } from "@/lib/posisi";
 import { type JenisGerbong, type KunciGaya, PANJANG, type Pose, type Skala } from "@/lib/gerbong";
 import { mpp, ZOOM_3D } from "@/lib/peta/konstanta";
-import { type GedungJawa, KUNCI_TATA, type KunciTata, SEPUR, type StasiunJawa, tataDi } from "@/lib/sepur";
+import { BENTUK, type KodeGedung, KUNCI_TATA, type KunciTata, SEPUR, type StasiunJawa } from "@/lib/sepur";
 import { JANGKAU_POHON, mercX, mercY, ZOOM_POHON } from "@/lib/langit";
 
 export { denahGerbong } from "./denah";
@@ -75,11 +76,11 @@ const PERON_MAKS = 40;
 const SETENGAH_PERON = 84;
 const TANPA_TIANG = { 2: 92, 4: 192 };
 const JENIS_PERON_JAWA = ["dua", "empat", "bandara"] as const;
-const RUMAH_JAWA: Exclude<GedungJawa, "bandara">[] = ["tugu", "kolonial", "limasan", "kampung"];
+const KODE_GEDUNG = Object.keys(BENTUK) as KodeGedung[];
 const N_VARIAN = VARIAN_PERON + 1 + JENIS_PERON_JAWA.length;
 const varianPeron = ({ jawa, modern }: Peron, i: number) =>
   jawa
-    ? VARIAN_PERON + 1 + JENIS_PERON_JAWA.indexOf(jawa.gedung === "bandara" ? "bandara" : jawa.sepur === 4 ? "empat" : "dua")
+    ? VARIAN_PERON + 1 + JENIS_PERON_JAWA.indexOf(jawa.kode === "YIA" ? "bandara" : jawa.sepur === 4 ? "empat" : "dua")
     : modern
       ? VARIAN_PERON
       : i % VARIAN_PERON;
@@ -139,8 +140,8 @@ export function lapisanKereta3d(id: string, gelap: boolean, ganda = false) {
   Object.assign(rel, { frustumCulled: false, matrixAutoUpdate: false, visible: false });
   type Susunan = { c: Cetak; ims: THREE.InstancedMesh[] };
   const peronIm: Susunan[] = [];
-  type Bangunan = "besar" | "kecil" | "gantri" | "gantri2" | "gantri4" | (typeof RUMAH_JAWA)[number];
-  const BANGUNAN: Bangunan[] = ["besar", "kecil", "gantri", "gantri2", "gantri4", ...RUMAH_JAWA];
+  type Bangunan = "besar" | "kecil" | "gantri" | "gantri2" | "gantri4" | KodeGedung;
+  const BANGUNAN: Bangunan[] = ["besar", "kecil", "gantri", "gantri2", "gantri4", ...KODE_GEDUNG];
   const bangunanIm: Partial<Record<Bangunan, Susunan>> = {};
   const lapisIm: THREE.InstancedMesh[][] = [];
   const tiangPalang = susunan(PALANG().tiang, PALANG_MAKS * 2);
@@ -389,13 +390,13 @@ export function lapisanKereta3d(id: string, gelap: boolean, ganda = false) {
       lapisIm[lapis]?.[0].setMatrixAt(nLapis[lapis], bantu);
       nLapis[lapis]++;
       const jenis = p.modern ? "modern" : p.besar ? "besar" : "kecil";
-      const dirikan = (b: Bangunan, m = bantu) => {
+      const dirikan = (b: Bangunan) => {
         if (nBangunan[b] >= PERON_MAKS) return;
-        bangunanIm[b]?.ims[0].setMatrixAt(nBangunan[b], m);
+        bangunanIm[b]?.ims[0].setMatrixAt(nBangunan[b], bantu);
         nBangunan[b]++;
       };
       if (p.jawa) {
-        if (p.jawa.gedung !== "bandara") dirikan(p.jawa.gedung, R.copy(bantu).multiply(T.makeTranslation(0, -tataDi(p).geser, 0)));
+        if (p.jawa.kode !== "YIA") dirikan(p.jawa.kode);
       } else if (jenis !== "modern") dirikan(jenis);
       if (zoom >= ZOOM_ISI_STASIUN && jauh < JANGKAU_WARGA)
         ramai.push({ nama: p.nama, bangunan: jenis === "modern" ? null : jenis, jawa: p.jawa, m: bantu.clone() });
@@ -410,7 +411,7 @@ export function lapisanKereta3d(id: string, gelap: boolean, ganda = false) {
           continue;
         }
         papanBaru = true;
-        scene.add((papan = papanObj[i] = papanStasiun(p.nama, jenis, p.jawa && mukaJawa(p.jawa), Boolean(p.jawa))).mesh);
+        scene.add((papan = papanObj[i] = papanStasiun(p.nama, jenis, p.jawa && mukaJawa(p.jawa), p.jawa && papanJawa(p.jawa))).mesh);
       }
       papan.letak(bantu, lebar);
     }
@@ -505,7 +506,7 @@ export function lapisanKereta3d(id: string, gelap: boolean, ganda = false) {
   const bila = (perlu: (p: Peron) => boolean, rakit: () => void) => () => {
     if (peronData.some(perlu)) rakit();
   };
-  const jadikan = (c: Cetak): Susunan => ({ c, ims: susunan(c, PERON_MAKS) });
+  const jadikan = (c: Cetak, n = PERON_MAKS): Susunan => ({ c, ims: susunan(c, n) });
   const rakitLapis = (nomor: number, tata: KunciTata, beratap: boolean) => () => {
     const lantai = LANTAI(tata, beratap);
     const ims = susunan(
@@ -535,19 +536,23 @@ export function lapisanKereta3d(id: string, gelap: boolean, ganda = false) {
         () => (bangunanIm[`gantri${n}`] = jadikan(GANTRI_JAWA(n))),
       ),
     ),
-    ...RUMAH_JAWA.map((g) =>
+    ...KODE_GEDUNG.map((kode) =>
       bila(
-        (p) => p.jawa?.gedung === g,
-        () => (bangunanIm[g] = jadikan(GEDUNG_JAWA(g))),
+        (p) => p.jawa?.kode === kode,
+        () => (bangunanIm[kode] = jadikan(STASIUN(kode), 1)),
       ),
+    ),
+    bila(
+      (p) => p.jawa !== undefined,
+      () => {
+        tekstur.push(teksturLapis());
+        nTekstur++;
+      },
     ),
     ...JENIS_PERON_JAWA.flatMap((jenis, i) => {
       const k = VARIAN_PERON + 1 + i;
       const ada = (p: Peron) => Boolean(p.jawa) && varianPeron(p, 0) === k;
-      return [
-        bila(ada, () => (peronIm[k] = jadikan(PERON_JAWA(jenis)))),
-        bila(ada, rakitLapis(lapisPeron(k), jenis === "empat" ? "empat" : "dua", jenis !== "bandara")),
-      ];
+      return [bila(ada, () => (peronIm[k] = jadikan(PERON_JAWA(jenis)))), bila(ada, rakitLapis(lapisPeron(k), jenis === "empat" ? "empat" : "dua", false))];
     }),
     ...Array.from({ length: VARIAN_PERON + 1 }, (_, k) =>
       bila(

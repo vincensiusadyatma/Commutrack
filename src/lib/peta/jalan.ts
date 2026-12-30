@@ -170,7 +170,7 @@ function susunHalanganJawa(p: Peron): Halangan {
 }
 const halanganDi = (p: Peron) => {
   if (!p.jawa) return HALANGAN[p.modern ? "modern" : p.besar ? "besar" : "kecil"];
-  const kunci = `${p.jawa.sepur}${p.jawa.gedung}`;
+  const kunci = p.jawa.kode;
   let h = halanganJawa.get(kunci);
   if (!h) halanganJawa.set(kunci, (h = susunHalanganJawa(p)));
   return h;

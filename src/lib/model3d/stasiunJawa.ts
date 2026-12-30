@@ -1,38 +1,29 @@
-import { type Cat, type Cetak, HITAM, KACA, Rakit, type V3 } from "./rakit";
+import { type Cat, type Cetak, HITAM, Rakit, type V3 } from "./rakit";
+import { Bangun, type Petak } from "./lapisan";
+import * as solo from "./gedungSolo";
+import * as prameks from "./gedungPrameks";
+import { type Dua, pelana, type Titik } from "./kitJawa";
 import {
-  acakDari,
   alas,
   alasSisi,
   BAJA,
   BAJA_GELAP,
-  BAJU,
   BANGKU,
   bangku,
   cermin,
-  diDinding,
   isiPeron,
   jadi,
-  jendela,
   KACA_BENING,
   KOLOM,
-  lampuTaman,
-  LOGAM_PUTIH,
-  mobil,
-  motor,
   type Muka,
   MUKA_PAPAN,
-  peronKasar,
-  pilih,
-  pohonHalaman,
-  poligon,
+  type PapanJawa,
+  PENAMPANG,
   portal,
-  rangkaKlasik,
   rentang,
   semak,
   sinyal,
-  tarik,
   type Wilayah,
-  X_ATAP,
   X_LED,
   X_UJUNG,
 } from "./stasiun";
@@ -40,324 +31,240 @@ import {
   bagianBelok,
   BELOK,
   BENTUK,
-  type GedungJawa,
   GESER_BANGKU_PULAU,
+  type KodeGedung,
   kunciTata,
   MULAI_WESEL,
   PAGAR_SEBERANG,
   PANJANG_WESEL,
   PULAU,
   SEPUR,
+  type Sisi,
+  STASIUN_JAWA,
   type StasiunJawa,
   TATA,
+  type Tata,
+  tataDi,
   TENGAH_PULAU,
 } from "@/lib/sepur";
-import * as THREE from "three";
 
 const NAVY = "#1f3f7a";
-const TEMBOK: Cat = ["cat", "#f4f2ec"];
-const KOLOM_ABU: Cat = ["cat", "#5f6b76"];
-const LIS_ABU: Cat = ["cat", "#7d8791"];
-const BATU: Cat = ["cat", "#565b60"];
-const GENTENG: Cat = ["cat", "#9a4632"];
-const GENTENG_TUA: Cat = ["cat", "#7a3425"];
-const GELAP: Cat = ["cat", "#23272c"];
-const KAYU: Cat = ["cat", "#6a4630"];
-const LANTAI_TERAS: Cat = ["cat", "#cbc5b8"];
 const PULAU_DI = [-TENGAH_PULAU, TENGAH_PULAU];
 const X_NAMA_PULAU = 75;
-type Titik = [number, number];
+const SETENGAH_MODUL = 6;
+const TERANG = "#c9dadf";
 
-const rata = (r: Rakit, w: Cat, ...segi: V3[][]) => {
-  const pos = segi.flatMap((t) => t.slice(2).flatMap((c, i) => [...t[0], ...t[i + 1], ...c]));
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  r.geo(w, g, new THREE.Matrix4());
+type Kanopi = { tiang: string; seng: string };
+type AtapPulau = "pelana" | "kupu" | "balon";
+type AtapPeron = Kanopi & { sisi: "lengkung" | "balon" | "los" | "penuh"; pulau?: AtapPulau; busur?: boolean; ventilasi?: boolean; ujung?: string };
+const ATAP: Record<KodeGedung, AtapPeron> = {
+  YK: { sisi: "balon", pulau: "balon", tiang: "#e3decb", seng: "#8a9498" },
+  LPN: { sisi: "los", pulau: "pelana", tiang: "#4c5862", seng: "#5d6870" },
+  MGW: { sisi: "lengkung", tiang: "#8a4a35", seng: "#a3aaae" },
+  BBN: { sisi: "lengkung", tiang: "#66727f", seng: "#99a2a8" },
+  SWT: { sisi: "lengkung", tiang: "#5d6b77", seng: "#969ea4" },
+  KT: { sisi: "los", pulau: "pelana", tiang: "#2c463c", seng: "#a3a08f" },
+  CE: { sisi: "los", pulau: "pelana", tiang: "#5b6570", seng: "#8e9599" },
+  DL: { sisi: "lengkung", pulau: "pelana", tiang: "#59646f", seng: "#8d9599" },
+  GW: { sisi: "lengkung", tiang: "#6b7680", seng: "#989fa4" },
+  PWS: { sisi: "los", pulau: "pelana", tiang: "#7a4936", seng: "#b3aea4", ventilasi: true },
+  SLO: { sisi: "los", pulau: "pelana", tiang: "#3d998f", seng: "#8b9490" },
+  SK: { sisi: "los", pulau: "pelana", tiang: "#dfe2e2", seng: "#75503f" },
+  PL: { sisi: "lengkung", pulau: "pelana", tiang: "#2b5da8", seng: "#a1a9ae" },
+  WT: { sisi: "los", pulau: "kupu", tiang: "#59636d", seng: "#8d959a" },
+  WJ: { sisi: "lengkung", pulau: "kupu", tiang: "#6f8597", seng: "#9da5aa" },
+  JN: { sisi: "penuh", pulau: "kupu", tiang: "#8e9aa5", seng: "#b4bbbf", ujung: "#c9d0d4" },
+  KTA: { sisi: "los", pulau: "kupu", busur: true, tiang: "#3d6a55", seng: "#7e5444", ujung: "#c08a6c" },
+  KWN: { sisi: "penuh", pulau: "kupu", tiang: "#56606a", seng: "#6a747b" },
+  KM: { sisi: "penuh", pulau: "kupu", tiang: "#a3afb9", seng: "#aab2b6", ventilasi: true, ujung: "#b9c1c6" },
 };
 
-type Atap = { x: number; y0: number; y1: number; z0: number; z1: number };
-function limasan(kasar: Rakit, rinci: Rakit, { x, y0, y1, z0, z1 }: Atap) {
-  const yc = (y0 + y1) / 2;
-  const miring = Math.min(x, (y1 - y0) / 2);
-  const p = x - miring;
-  rata(
-    kasar,
-    GENTENG,
-    [
-      [-x, y0, z0],
-      [x, y0, z0],
-      [p, yc, z1],
-      [-p, yc, z1],
-    ],
-    [
-      [x, y1, z0],
-      [-x, y1, z0],
-      [-p, yc, z1],
-      [p, yc, z1],
-    ],
-    [
-      [-x, y1, z0],
-      [-x, y0, z0],
-      [-p, yc, z1],
-    ],
-    [
-      [x, y0, z0],
-      [x, y1, z0],
-      [p, yc, z1],
-    ],
-  );
-  kasar.kotak(["cat", "#dcd6c8"], -x + 0.04, x - 0.04, y0 + 0.04, y1 - 0.04, z0 - 0.12, z0);
-  for (const u of rentang(-x + 0.45, x - 0.45, 0.9)) {
-    const f = Math.min(1, (x - Math.abs(u)) / miring);
-    for (const y of [y0, y1]) rinci.batang(GENTENG_TUA, [u, y, z0 + 0.03], [u, y + (yc - y) * f, z0 + (z1 - z0) * f + 0.03], 0.08);
-  }
-  if (p > 0.2) rinci.kotak(GENTENG_TUA, -p, p, yc - 0.17, yc + 0.17, z1 - 0.08, z1 + 0.16);
-  for (const s of [-1, 1]) for (const y of [y0, y1]) rinci.batang(GENTENG_TUA, [s * x, y, z0 + 0.05], [s * p, yc, z1 + 0.05], 0.22);
-}
-
-const keluar =
-  (y: number, h: number) =>
-  (a: number, b: number): Titik =>
-    h > 0 ? [y + a, y + b] : [y - b, y - a];
-function jendelaKotak(r: Rakit, x: number, y: number, z: number, h: number, l: number, t: number, bingkai: Cat = KOLOM_ABU) {
-  const luar = keluar(y, h);
-  r.kotak(bingkai, x - l / 2 - 0.1, x + l / 2 + 0.1, ...luar(0, 0.06), z - 0.1, z + t + 0.1);
-  r.kotak(KACA, x - l / 2, x + l / 2, ...luar(0.05, 0.08), z, z + t);
-  r.kotak(bingkai, x - 0.03, x + 0.03, ...luar(0.07, 0.11), z, z + t);
-  r.kotak(bingkai, x - l / 2, x + l / 2, ...luar(0.07, 0.11), z + t * 0.68, z + t * 0.68 + 0.06);
-}
-function pintuKayu(r: Rakit, x: number, y: number, z: number, h: number, l: number) {
-  const luar = keluar(y, h);
-  r.kotak(KOLOM_ABU, x - l / 2 - 0.12, x + l / 2 + 0.12, ...luar(0, 0.06), z, z + 2.62);
-  r.kotak(KAYU, x - l / 2, x + l / 2, ...luar(0.05, 0.09), z, z + 2.5);
-  r.kotak(GELAP, x - 0.02, x + 0.02, ...luar(0.08, 0.1), z, z + 2.5);
-}
-
-function halaman(kasar: Rakit, rinci: Rakit, x: number, muka: number, jalanMasuk: number, benih: number) {
-  const acak = acakDari(benih);
-  const depan = muka - 13;
-  kasar.kotak(["cat", "#aeaaa0"], -x - 6, x + 6, depan, muka + 0.5, 0, 0.06);
-  for (const u of rentang(-x - 4, x + 4, 4)) rinci.kotak(["cat", "#9b968b"], u - 0.04, u + 0.04, depan, muka, 0.06, 0.07);
-  for (const y of rentang(depan + 1.5, muka - 1, 2.5)) rinci.kotak(["cat", "#9b968b"], -x - 6, x + 6, y - 0.04, y + 0.04, 0.06, 0.07);
-  for (const s of [-1, 1]) {
-    for (let k = 0; jalanMasuk + 2 + k < x + 4; k++) {
-      const u = s * (jalanMasuk + 2.5 + k);
-      rinci.kotak(["cat", k % 2 ? "#f1f1ee" : "#1c1d1f"], u - 0.5, u + 0.5, muka - 6.9, muka - 6.65, 0.06, 0.28);
-    }
-    lampuTaman(rinci, s * (jalanMasuk + 3), muka - 6.2);
-    lampuTaman(rinci, s * (x + 2), muka - 6.2);
-    pohonHalaman(rinci, s * (x + 3.6), muka - 3.5);
-    for (let k = 0; k < 4; k++) semak(rinci, s * (jalanMasuk + 5 + k * 2.1), muka - 5.6, 0.06, 1.3);
-  }
-  const bendera = -jalanMasuk - 4.4;
-  rinci.silinder(LOGAM_PUTIH, 0.06, 8, bendera, muka - 7.6, 4, "z", 0.035);
-  rinci.kotak(["cat", "#d3202b"], bendera + 0.04, bendera + 1.4, muka - 7.62, muka - 7.58, 7.4, 7.85);
-  rinci.kotak(["cat", "#f7f7f5"], bendera + 0.04, bendera + 1.4, muka - 7.62, muka - 7.58, 6.95, 7.4);
-  for (let i = 0; i < 10; i++) motor(rinci, jalanMasuk + 4.5 + i * 0.86, muka - 8.4, Math.PI / 2 + (acak() - 0.5) * 0.14, pilih(BAJU, acak));
-  ["#e8e8e6", "#7b1f1a", "#2b2f34", "#c9ced3"].forEach((w, i) => mobil(rinci, -x + 1 + i * 5.6, muka - 10.8, acak() < 0.5 ? 0 : Math.PI, w));
-}
-
-const sambungan = (r: Rakit, x: number) => r.kotak(["cat", "#c9cbcc"], -x, x, -7.05, -5.25, 0, 0.9);
-
-function rumahJawa(jenis: "limasan" | "kampung"): Cetak {
-  const besar = jenis === "limasan";
-  const { x, muka, portal: p } = BENTUK[jenis];
-  const [dinding, tinggi, benih] = besar ? [4.7, 3.7, 4242] : [3.9, 2.7, 777];
-  const [kasar, rinci] = [new Rakit(), new Rakit()];
-  halaman(kasar, rinci, x, muka, p + 1.5, benih);
-  sambungan(kasar, x);
-  kasar.kotak(LANTAI_TERAS, -x - 0.4, x + 0.4, muka - 3, -7, 0, 0.3);
-  kasar.kotak(TEMBOK, -x, x, muka, -7, 0.3, dinding, 1.2);
-  kasar.kotak(BATU, -x - 0.05, x + 0.05, muka - 0.05, -6.95, 0.3, 1.25);
-  kasar.kotak(LIS_ABU, -x - 0.07, x + 0.07, muka - 0.07, -6.93, dinding - 0.35, dinding - 0.12);
-  limasan(kasar, rinci, { x: x + 1.3, y0: muka - (besar ? 1.5 : 3), y1: -5.95, z0: dinding, z1: dinding + tinggi });
-
-  const tiangTeras = rentang(-x + 0.6, x - 0.6, (2 * x - 1.2) / (besar ? 12 : 8)).filter((u) => Math.abs(u) > p + 0.9);
-  if (besar)
-    for (const s of [-1, 1]) {
-      const [a, b] = s > 0 ? [p + 0.8, x + 0.8] : [-x - 0.8, -p - 0.8];
-      kasar.prisma(GENTENG, a, b, [
-        [muka - 3.2, 2.95],
-        [muka, 3.62],
-        [muka, 3.76],
-        [muka - 3.2, 3.09],
-      ]);
-      for (const u of rentang(a + 0.3, b - 0.3, 0.9)) rinci.batang(GENTENG_TUA, [u, muka - 3.2, 3.13], [u, muka, 3.8], 0.08);
-      kasar.kotak(LIS_ABU, a, b, muka - 3.26, muka - 3.16, 2.86, 3.12);
-    }
-  for (const u of tiangTeras) kasar.kotak(KOLOM_ABU, u - 0.17, u + 0.17, muka - 2.85, muka - 2.51, 0.3, besar ? 3 : dinding - 0.1);
-
-  if (besar) {
-    for (const s of [-1, 1]) kasar.kotak(KOLOM_ABU, ...((s > 0 ? [p, p + 0.7] : [-p - 0.7, -p]) as Titik), muka - 3.6, muka - 2.6, 0, 4.5);
-    kasar.kotak(TEMBOK, -p, p, muka - 3.56, muka - 3.2, 3, 4.5);
-    kasar.kotak(LANTAI_TERAS, -p - 1, p + 1, muka - 4.4, muka, 0, 0.3);
-    limasan(kasar, rinci, { x: p + 2, y0: muka - 5, y1: muka + 4.2, z0: 4.5, z1: 8.7 });
-    rinci.silinder(LIS_ABU, 0.12, 1.3, 0, muka - 0.4, 9.2, "z", 0.02);
-  } else {
-    kasar.kotak(LIS_ABU, -p - 1.6, p + 1.6, muka - 5.6, muka - 2.6, 3.1, 3.26);
-    kasar.kotak(TEMBOK, -2.7, 2.7, muka - 5.66, muka - 5.58, 3.26, 4.22);
-    for (const s of [-1, 1]) kasar.silinder(LIS_ABU, 0.1, 3, s * 3.5, muka - 5.2, 1.6, "z");
-    kasar.kotak(["cat", "#a5534a"], -p - 1.2, p + 1.2, muka - 5.6, muka, 0, 0.3);
-  }
-  rinci.kotak(GELAP, -p + 0.3, p - 0.3, muka - 0.1, muka - 0.04, 0.3, 2.9);
-  rinci.kotak(["nyala", "#ffe6b8"], -p + 0.6, p - 0.6, muka - 0.14, muka - 0.1, 2.5, 2.75);
-  for (const u of [-1.3, 0, 1.3]) rinci.kotak(BAJA, u - 0.05, u + 0.05, muka - 0.5, muka - 0.4, 0.3, 1.35);
-
-  const bukaan = rentang(-x + 2.6, x - 2.6, (2 * x - 5.2) / (besar ? 12 : 8)).filter((u) => Math.abs(u) > p + 1.2);
-  bukaan.forEach((u, i) => {
-    if (i % 3 === 1) pintuKayu(rinci, u, muka, 0.3, -1, 1.5);
-    else jendelaKotak(rinci, u, muka, 1.45, -1, 1.7, 1.35);
-    if (i % 3 === 0) pintuKayu(rinci, u, -7, 0.9, 1, 1.5);
-    else jendelaKotak(rinci, u, -7, 1.75, 1, 1.7, 1.25);
-    if (besar)
-      for (const h of [-1, 1])
-        for (const dx of [-0.6, 0, 0.6]) rinci.kotak(GELAP, u + dx - 0.22, u + dx + 0.22, ...keluar(h > 0 ? -7 : muka, h)(0, 0.03), 3.95, 4.15);
-  });
-  rinci.kotak(GELAP, -1.5, 1.5, -7, -6.93, 0.9, 3.1);
-  rinci.kotak(TEMBOK, -3, 3, -6.95, -6.86, 3.15, 4.12);
-  for (const s of [-1, 1])
-    for (const y of [muka + 2.4, muka + 5.2].filter((v) => v < -8)) {
-      const [a, b] = s > 0 ? [x, x + 0.08] : [-x - 0.08, -x];
-      rinci.kotak(KOLOM_ABU, a, b, y - 0.8, y + 0.8, 1.6, 3.1);
-      rinci.kotak(KACA, s > 0 ? a : a - 0.03, s > 0 ? b + 0.03 : b, y - 0.68, y + 0.68, 1.72, 2.98);
-    }
-  return jadi([kasar, rinci]);
-}
-
-const LENGKUNG_ATAP = 14;
-function gedungTugu(): Cetak {
-  const { x, muka, portal: p } = BENTUK.tugu;
-  const [kasar, rinci] = [new Rakit(), new Rakit()];
-  const [sayap, tengah] = [8.4, 7.6];
-  const wajah = muka + 0.5;
-  halaman(kasar, rinci, x, muka, p + 2, 4242);
-  sambungan(kasar, x);
-  kasar.kotak(LANTAI_TERAS, -p - 1.6, p + 1.6, muka - 2.6, muka, 0, 0.3);
-  kasar.kotak(TEMBOK, -x, x, wajah, wajah + 1.6, 0, sayap, 1.2);
-  kasar.kotak(TEMBOK, -x + 1.4, x - 1.4, wajah + 1.6, -7, 0, 6.4, 1.2);
-  kasar.geo(
-    TEMBOK,
-    tarik(
-      poligon([
-        [-tengah, 0],
-        [tengah, 0],
-        [tengah, 11.4],
-        [3.2, 12.4],
-        [-3.2, 12.4],
-        [-tengah, 11.4],
-      ]),
-      2.1,
-    ),
-    diDinding(0, muka + 2.1, 0, -1),
-  );
-  for (const s of [-1, 1]) kasar.kotak(TEMBOK, ...((s > 0 ? [tengah, tengah + 1.7] : [-tengah - 1.7, -tengah]) as Titik), muka - 0.35, wajah + 1.6, 0, 9.8);
-  kasar.kotak(["cat", "#e6e2d8"], -x - 0.12, x + 0.12, wajah - 0.12, wajah + 1.7, sayap, sayap + 0.24);
-
-  const busur = Array.from({ length: LENGKUNG_ATAP + 1 }, (_, i): Titik => {
-    const t = (i / LENGKUNG_ATAP) * Math.PI;
-    return [17.6 * Math.cos(t), 5.6 * Math.sin(t)];
-  });
-  kasar.geo(["cat", "#5d6a63"], tarik(poligon(busur), 13.6), diDinding(0, -6.9, 6.3, -1));
-  kasar.kotak(["cat", "#48544e"], -3.4, 3.4, -20.2, -7.2, 11.6, 12.9);
-  for (const y of rentang(-20.3, -7.1, 1.65))
-    for (let i = 1; i < busur.length; i++) {
-      const [[a, za], [b, zb]] = [busur[i - 1], busur[i]];
-      rinci.batang(["cat", "#46524c"], [a, y, 6.36 + za], [b, y, 6.36 + zb], 0.14);
-    }
-
-  for (let i = 0; i < 6; i++) {
-    const u = -3.75 + i * 1.5;
-    rinci.kotak(["cat", "#c9c4b6"], u - 0.52, u + 0.52, muka - 0.05, muka, 5.0, 8.3);
-    rinci.kotak(KACA, u - 0.4, u + 0.4, muka - 0.08, muka - 0.04, 5.1, 8.2);
-  }
-  for (const s of [-1, 1]) {
-    for (const k of [0, 1, 2]) {
-      const u = s * (11.6 + k * 2.5);
-      rinci.kotak(["cat", "#cdc8ba"], u - 0.75, u + 0.75, wajah - 0.05, wajah, 4.3, 7.4);
-      for (let a = 0; a < 3; a++)
-        for (let b = 0; b < 7; b++) rinci.kotak(GELAP, u - 0.55 + a * 0.4, u - 0.25 + a * 0.4, wajah - 0.07, wajah - 0.04, 4.45 + b * 0.42, 4.72 + b * 0.42);
-      jendelaKotak(rinci, u, wajah, 1.1, -1, 1.2, 2.2);
-    }
-    const sudut: V3[] = [
-      [s * tengah, muka - 0.38, 0.4],
-      [s * tengah, muka - 0.38, 11.4],
-      [s * 3.2, muka - 0.02, 12.42],
+function lembaran({ k }: Dua, seng: string, x: number, bentuk: Titik[], bawah = "#d9dcdc") {
+  for (let i = 1; i < bentuk.length; i++) {
+    const [[ya, za], [yb, zb]] = [bentuk[i - 1], bentuk[i]];
+    const segi = (x0: number, x1: number, dz: number): V3[] => [
+      [x0, ya, za + dz],
+      [x1, ya, za + dz],
+      [x1, yb, zb + dz],
+      [x0, yb, zb + dz],
     ];
-    rinci.batang(["nyala", "#ffb347"], sudut[0], [s * tengah, muka - 0.38, 9.8], 0.07);
-    rinci.batang(["nyala", "#ffb347"], [s * tengah, muka - 0.02, 11.42], sudut[2], 0.07);
-    rinci.kotak(["nyala", "#ffb347"], ...((s > 0 ? [tengah + 1.7, x] : [-x, -tengah - 1.7]) as Titik), wajah - 0.16, wajah - 0.1, sayap + 0.02, sayap + 0.1);
+    k.bidang(["seng", seng], segi(x - SETENGAH_MODUL, x + 4.7, 0.05));
+    k.bidang(["seng", TERANG], segi(x + 4.7, x + SETENGAH_MODUL, 0.05));
+    k.bidang(["seng", bawah], segi(x - SETENGAH_MODUL, x + SETENGAH_MODUL, -0.04), [0, 0, -1]);
   }
-  rinci.kotak(["nyala", "#ffb347"], -3.2, 3.2, muka - 0.06, muka, 12.38, 12.46);
-  kasar.kotak(["cat", "#e6e2d8"], -p - 0.8, p + 0.8, muka - 2.6, muka, 3.9, 4.25);
-  rinci.kotak(GELAP, -p, p, muka - 0.08, muka - 0.03, 0.3, 3.8);
-  rinci.kotak(["nyala", "#d8e04a"], -2.6, 2.6, muka - 2.66, muka - 2.6, 3.95, 4.2);
-  for (const u of [-3, -1.5, 1.5, 3]) rinci.kotak(TEMBOK, u - 0.12, u + 0.12, muka - 0.2, muka - 0.03, 0.3, 3.8);
-  rinci.silinder(["cat", "#d8d3c6"], 1.02, 0.1, 0, muka - 0.04, 10.95, "y");
-  rinci.silinder(["nyala", "#fbf6e2"], 0.86, 0.1, 0, muka - 0.08, 10.95, "y");
-  rinci.kotak(HITAM, -0.035, 0.035, muka - 0.17, muka - 0.13, 10.95, 11.62);
-  rinci.kotak(HITAM, 0, 0.46, muka - 0.17, muka - 0.13, 10.91, 10.99);
-
-  for (const u of rentang(-15, 15, 3.75)) if (Math.abs(u) > 3) pintuKayu(rinci, u, -7, 0.9, 1, 1.6);
-  rinci.kotak(GELAP, -1.8, 1.8, -7, -6.93, 0.9, 3.5);
-  rinci.kotak(TEMBOK, -3.2, 3.2, -6.95, -6.86, 3.6, 4.8);
-  return jadi([kasar, rinci]);
+  for (const [y, z] of [bentuk[0], bentuk[bentuk.length - 1]])
+    k.kotak(["cat", "#e9ebeb"], x - SETENGAH_MODUL, x + SETENGAH_MODUL, y - 0.05, y + 0.05, z - 0.16, z + 0.12);
+}
+const busurAtap = (c: number, l: number, z: number, t: number, n = 8) =>
+  Array.from({ length: n + 1 }, (_, i): Titik => [c - l * Math.cos((i / n) * Math.PI), z + t * Math.sin((i / n) * Math.PI)]);
+function kakiTiang({ k, r }: Dua, tiang: Cat, x: number, y: number, atas: number, j = 0.13) {
+  k.silinder(tiang, j, atas - 0.9, x, y, (atas + 0.9) / 2, "z", j * 0.88);
+  r.kotak(BAJA_GELAP, x - 0.25, x + 0.25, y - 0.25, y + 0.25, 0.9, 0.95);
+  r.silinder(["cat", "#e9b824"], j + 0.012, 0.18, x, y, 1.9, "z");
+  r.silinder(HITAM, j + 0.012, 0.18, x, y, 1.72, "z");
 }
 
-function gedungKolonial(): Cetak {
-  const { x, muka, portal: p } = BENTUK.kolonial;
-  const [kasar, rinci] = [new Rakit(), new Rakit()];
-  const wajah = muka + 1;
-  const badan = p + 2.4;
-  halaman(kasar, rinci, x, muka, p + 1.5, 1884);
-  sambungan(kasar, x);
-  kasar.kotak(LANTAI_TERAS, -badan, badan, muka - 3.2, muka, 0, 0.3);
-  kasar.kotak(TEMBOK, -x, x, wajah, -7, 0, 5.6, 1.2);
-  kasar.kotak(["cat", "#e3ded2"], -x - 0.25, x + 0.25, wajah - 0.25, -6.85, 5.2, 5.45);
-  kasar.kotak(TEMBOK, -badan, badan, muka, -8.5, 0, 7.4, 1.2);
-  kasar.kotak(["cat", "#e3ded2"], -badan - 0.3, badan + 0.3, muka - 0.3, -8.4, 7.1, 7.4);
-  kasar.geo(
-    TEMBOK,
-    tarik(
-      poligon([
-        [-badan - 0.3, 0],
-        [badan + 0.3, 0],
-        [0, 2.1],
-      ]),
-      9.8,
-    ),
-    diDinding(0, muka + 9.5, 7.4, -1),
-  );
-  limasan(kasar, rinci, { x: x - 0.6, y0: wajah + 0.5, y1: -7.4, z0: 5.55, z1: 7.3 });
-  for (const s of [-1, 1]) {
-    kasar.kotak(TEMBOK, ...((s > 0 ? [x - 3.4, x + 0.4] : [-x - 0.4, -x + 3.4]) as Titik), wajah - 0.4, -6.95, 0, 6.3, 1.2);
-    kasar.kotak(["cat", "#e3ded2"], ...((s > 0 ? [x - 3.6, x + 0.6] : [-x - 0.6, -x + 3.6]) as Titik), wajah - 0.6, -6.85, 6.0, 6.25);
-    kasar.silinder(BAJA_GELAP, 0.1, 3.4, s * 4.6, muka - 2.9, 2, "z");
-    for (const u of [9, 12, 15, 18]) jendela(rinci, s * u, wajah, 0.6, -1, 1.7, 3.6);
-    jendela(rinci, s * (x - 1.5), wajah - 0.4, 0.6, -1, 1.9, 3.8);
-    jendela(rinci, s * 5.4, muka, 0.6, -1, 1.5, 3.4);
-    for (const u of [5, 9, 13, 17, 21]) {
-      if (u % 8 === 5) pintuKayu(rinci, s * u, -7, 0.9, 1, 1.7);
-      else jendelaKotak(rinci, s * u, -7, 1.7, 1, 1.8, 2, ["cat", "#d9d4c8"]);
+function atapSisi(d: Dua, sisi: readonly Sisi[], { tiang, seng }: Kanopi, balon: boolean, modul: number[]) {
+  const { r } = d;
+  const w: Cat = ["cat", tiang];
+  for (const [s, g] of sisi) {
+    const Y = (v: number) => s * (v + g);
+    const bentuk: Titik[] = balon ? busurAtap(Y(3.6), 2.3, 5.05, 1.35) : PENAMPANG.map(([v, z]): Titik => [Y(v), z]);
+    for (const x of modul) {
+      lembaran(d, seng, x, bentuk);
+      kakiTiang(d, w, x, Y(3.97), 5.3);
+      for (const e of [x - SETENGAH_MODUL + 0.1, x])
+        for (let i = 1; i < bentuk.length; i++) r.batang(w, [e, bentuk[i - 1][0], bentuk[i - 1][1] - 0.12], [e, bentuk[i][0], bentuk[i][1] - 0.12], 0.08);
+      for (const v of [2.1, 5.4]) r.batang(w, [x, Y(3.97), 4.35], [x, Y(v), balon ? 5.5 : 5.42], 0.09);
+      for (const v of [2.7, 3.97, 4.6]) r.kotak(w, x - SETENGAH_MODUL, x + SETENGAH_MODUL, Y(v) - 0.035, Y(v) + 0.035, 5.24, 5.33);
     }
-    for (const u of [2.1, 6.3]) rinci.kotak(["cat", "#e9e5db"], s * u - 0.22, s * u + 0.22, muka - 0.12, muka, 0.3, 7.1);
   }
-  rinci.kotak(GELAP, -1.8, 1.8, muka - 0.06, muka - 0.02, 0.3, 3.4);
-  rinci.geo(KACA, new THREE.CircleGeometry(0.62, 20), diDinding(0, muka - 0.33, 8.2, -1));
-  kasar.kotak(LIS_ABU, -p - 0.6, p + 0.6, muka - 3.2, muka, 3.7, 3.84);
-  for (const u of [-3.6, 0, 3.6]) rinci.batang(BAJA, [u, muka - 3, 3.84], [u, muka, 5.1], 0.05);
-  rinci.kotak(GELAP, -1.6, 1.6, -7, -6.93, 0.9, 3.4);
-  rinci.kotak(TEMBOK, -3.2, 3.2, -6.95, -6.86, 3.6, 4.8);
-  return jadi([kasar, rinci]);
+}
+function atapPulau(d: Dua, c: number, { tiang, seng }: Kanopi, jenis: AtapPulau, modul: number[]) {
+  const { r } = d;
+  const w: Cat = ["cat", tiang];
+  const bentuk: Record<AtapPulau, Titik[]> = {
+    pelana: [
+      [c - 2.1, 5.2],
+      [c, 5.85],
+      [c + 2.1, 5.2],
+    ],
+    kupu: [
+      [c - 2.1, 5.75],
+      [c, 5.3],
+      [c + 2.1, 5.75],
+    ],
+    balon: busurAtap(c, 2.2, 5.05, 1.4),
+  };
+  const b = bentuk[jenis];
+  const zTepi = jenis === "kupu" ? 5.6 : 5.12;
+  for (const x of modul) {
+    lembaran(d, seng, x, b);
+    kakiTiang(d, w, x, c, 5.3);
+    for (const e of [x - SETENGAH_MODUL + 0.1, x])
+      for (let i = 1; i < b.length; i++) r.batang(w, [e, b[i - 1][0], b[i - 1][1] - 0.1], [e, b[i][0], b[i][1] - 0.1], 0.08);
+    for (const s of [-1, 1]) {
+      r.batang(w, [x, c, 4.3], [x, c + s * 1.85, zTepi], 0.09);
+      r.kotak(w, x - SETENGAH_MODUL, x + SETENGAH_MODUL, c + s * 1.4 - 0.03, c + s * 1.4 + 0.03, 5.2, 5.28);
+    }
+    r.kotak(w, x - SETENGAH_MODUL, x + SETENGAH_MODUL, c - 0.05, c + 0.05, 5.2, 5.32);
+  }
+}
+type Los = { a: number; b: number; z: number; naik: number; kolom: number[]; modul: number[] };
+function atapLos(d: Dua, { tiang, seng, busur, ventilasi, ujung }: AtapPeron, { a, b, z, naik, kolom, modul }: Los) {
+  const { k, r } = d;
+  const w: Cat = ["cat", tiang];
+  const c = (a + b) / 2;
+  const l = (b - a) / 2 + 0.7;
+  const bentuk: Titik[] = busur
+    ? busurAtap(c, l, z, naik, 12)
+    : [-1, -0.66, -0.33, 0, 0.33, 0.66, 1].map((u): Titik => [c + u * l, z + naik * (1 - Math.abs(u))]);
+  const tinggi = (y: number) => {
+    const u = Math.min(1, Math.abs(y - c) / l);
+    return z + naik * (busur ? Math.sqrt(1 - u * u) : 1 - u);
+  };
+  for (const x of modul) {
+    lembaran(d, seng, x, bentuk, "#a9acac");
+    for (const y of kolom) {
+      kakiTiang(d, w, x, y, z + 0.05, 0.16);
+      for (const e of [-1, 1]) r.batang(w, [x, y, z - 1.3], [x + e * 1.4, y, z - 0.12], 0.09);
+      for (const t of [z - 0.62, z - 0.08]) r.kotak(w, x - SETENGAH_MODUL, x + SETENGAH_MODUL, y - 0.05, y + 0.05, t - 0.05, t + 0.05);
+      for (let i = 0; i < 8; i++) {
+        const u = x - SETENGAH_MODUL + i * 1.5;
+        r.batang(w, [u, y, i % 2 ? z - 0.62 : z - 0.08], [u + 1.5, y, i % 2 ? z - 0.08 : z - 0.62], 0.05);
+      }
+    }
+    r.kotak(w, x - 0.07, x + 0.07, c - l, c + l, z - 0.05, z + 0.08);
+    const n = 2 * Math.max(3, Math.round(l / 1.6));
+    for (let i = 0; i < n; i++) {
+      const [y0, y1] = [c - l + (2 * l * i) / n, c - l + (2 * l * (i + 1)) / n];
+      r.batang(w, [x, y0, tinggi(y0) - 0.14], [x, y1, tinggi(y1) - 0.14], 0.13);
+      if (i) r.batang(w, [x, y0, z], [x, y0, tinggi(y0) - 0.14], 0.06);
+      const [p, q] = i < n / 2 ? [y0, y1] : [y1, y0];
+      r.batang(w, [x, p, z], [x, q, tinggi(q) - 0.14], 0.06);
+    }
+    for (const u of [0.3, 0.62, 0.9])
+      for (const s of [-1, 1])
+        r.kotak(w, x - SETENGAH_MODUL, x + SETENGAH_MODUL, c + s * u * l - 0.04, c + s * u * l + 0.04, tinggi(c + u * l) - 0.13, tinggi(c + u * l) - 0.03);
+    for (const y of [c - l * 0.5, c + l * 0.5]) r.kotak(["nyala", "#f6fbff"], x - 0.5, x + 0.5, y - 0.09, y + 0.09, z - 0.16, z - 0.08);
+  }
+  const [x0, x1] = [modul[0] - SETENGAH_MODUL, modul[modul.length - 1] + SETENGAH_MODUL];
+  for (const y of [a + 0.7, a + 2.55]) {
+    r.kotak(w, x0, x1, y - 0.04, y + 0.04, 5.32, 5.42);
+    for (const x of modul) r.batang(w, [x, y, 5.4], [x, y, z], 0.05);
+  }
+  for (const y of kolom.slice(1)) {
+    r.kotak(w, x0, x1, y - 0.05, y + 0.05, 5.24, 5.34);
+    for (const x of [-X_LED, X_LED]) r.kotak(w, x - 0.05, x + 0.05, y - 0.8, y + 0.8, 5.34, 5.44);
+  }
+  if (ventilasi) {
+    k.balok(["seng", seng], x0 + 3, x1 - 3, c - 1.1, c + 1.1, z + naik - 0.5, z + naik + 0.55, 12);
+    pelana(d, ["seng", seng], { x0: x0 + 2.4, x1: x1 - 2.4, y0: c - 1.7, y1: c + 1.7, z0: z + naik + 0.5, z1: z + naik + 1.15, sumbu: "x" }, { lis: tiang });
+  }
+  if (!ujung) return;
+  for (const [x, h] of [
+    [x0 + 0.1, -1],
+    [x1 - 0.1, 1],
+  ])
+    for (let i = 1; i < bentuk.length; i++) {
+      const [[ya, za], [yb, zb]] = [bentuk[i - 1], bentuk[i]];
+      const dinding: V3[] = [
+        [x, ya, z - 0.7],
+        [x, yb, z - 0.7],
+        [x, yb, zb],
+        [x, ya, za],
+      ];
+      k.bidang(["seng", ujung], dinding, [h, 0, 0]);
+      k.bidang(["seng", ujung], dinding, [-h, 0, 0]);
+    }
 }
 
-const gedung = new Map<string, Cetak>();
-export const GEDUNG_JAWA = (jenis: Exclude<GedungJawa, "bandara">) => {
-  let c = gedung.get(jenis);
-  if (!c) {
-    c = jenis === "tugu" ? gedungTugu() : jenis === "kolonial" ? gedungKolonial() : rumahJawa(jenis);
-    gedung.set(jenis, c);
-  }
+const GEDUNG: Record<KodeGedung, () => Dua> = {
+  YK: solo.yogyakarta,
+  LPN: solo.lempuyangan,
+  MGW: solo.maguwo,
+  BBN: solo.brambanan,
+  SWT: solo.srowot,
+  KT: solo.klaten,
+  CE: solo.ceper,
+  DL: solo.delanggu,
+  GW: solo.gawok,
+  PWS: solo.purwosari,
+  SLO: solo.soloBalapan,
+  SK: solo.soloJebres,
+  PL: solo.palur,
+  WT: prameks.wates,
+  WJ: prameks.wojo,
+  JN: prameks.jenar,
+  KTA: prameks.kutoarjo,
+  KWN: prameks.kutowinangun,
+  KM: prameks.kebumen,
+};
+const stasiun = new Map<KodeGedung, Cetak>();
+export const STASIUN = (kode: KodeGedung) => {
+  let c = stasiun.get(kode);
+  if (c) return c;
+  const jawa = STASIUN_JAWA[kode]!;
+  const { sisi, geser }: Tata = tataDi({ jawa });
+  const o = ATAP[kode];
+  const d = GEDUNG[kode]();
+  for (const x of [d.k, d.r]) x.geserY(-geser);
+  const penuh = o.sisi === "penuh";
+  const tengah = KOLOM.filter((x) => Math.abs(x) < 48);
+  const pinggir = KOLOM.filter((x) => Math.abs(x) > 48);
+  if (o.sisi === "los" || penuh)
+    atapLos(d, o, {
+      a: -14.5,
+      b: penuh ? 7.9 : -3.95,
+      z: 6.75,
+      naik: penuh ? 3.4 : 2.3,
+      kolom: penuh ? [-13.17, ...PULAU_DI] : [-13.17, -TENGAH_PULAU],
+      modul: penuh ? tengah : KOLOM,
+    });
+  if (o.sisi !== "los") atapSisi(d, sisi, o, o.sisi === "balon", penuh ? pinggir : KOLOM);
+  if (o.pulau) for (const c of o.sisi === "los" ? [TENGAH_PULAU] : PULAU_DI) atapPulau(d, c, o, o.pulau, penuh ? pinggir : KOLOM);
+  c = jadi([d.k, d.r], kunciTata(jawa), 0.28);
+  stasiun.set(kode, c);
   return c;
 };
 
@@ -373,45 +280,6 @@ function penyeberangan(r: Rakit, sepur: 2 | 4) {
       for (const x of [a + 0.06, b - 0.06]) r.kotak(["cat", "#e9b824"], x - 0.06, x + 0.06, tepi[i], tepi[i + 1], 0.055, 0.06);
     }
   }
-}
-
-function pulauKasar(r: Rakit) {
-  alas(
-    r,
-    [-1, 1].map((s) => {
-      const y = cermin(s);
-      return { bawah: y(PULAU[0] + 0.23, PULAU[1] - 0.23), atas: y(...PULAU) };
-    }),
-  );
-  for (const c of PULAU_DI) {
-    for (const [a, za, b, zb] of [
-      [-2, 5.15, 0, 5.67],
-      [0, 5.67, 2, 5.15],
-    ])
-      r.prisma(["cat", "#dfe3e6"], -X_ATAP, X_ATAP, [
-        [c + a, za],
-        [c + b, zb],
-        [c + b, zb + 0.09],
-        [c + a, za + 0.09],
-      ]);
-    for (const s of [-1, 1]) r.kotak(["cat", NAVY], -X_ATAP - 0.06, X_ATAP + 0.06, ...cermin(s)(1.98 + s * c, 2.06 + s * c), 5.06, 5.34);
-    for (const x of KOLOM) r.silinder(BAJA, 0.13, 4.7, x, c, 3.25, "z", 0.11);
-  }
-}
-
-function pulauRinci(r: Rakit) {
-  for (const c of PULAU_DI) {
-    for (const x of KOLOM) {
-      r.kotak(BAJA_GELAP, x - 0.24, x + 0.24, c - 0.24, c + 0.24, 0.9, 0.95);
-      r.silinder(["cat", NAVY], 0.148, 0.55, x, c, 1.75, "z");
-      for (const s of [-1, 1]) r.batang(BAJA, [x, c, 4.25], [x, c + s * 1.75, 5.14], 0.09);
-    }
-    for (const x of rentang(-54, 54, 6)) for (const s of [-1, 1]) r.batang(["baja", "#a7adb3"], [x, c, 5.58], [x, c + s * 1.95, 5.07], 0.08);
-    for (const v of [-1.9, -0.95, 0.95, 1.9])
-      r.kotak(["baja", "#a7adb3"], -X_ATAP + 0.2, X_ATAP - 0.2, c + v - 0.035, c + v + 0.035, 5.6 - 0.26 * Math.abs(v), 5.68 - 0.26 * Math.abs(v));
-  }
-  r.kotak(["cat", "#bcb7ab"], -84, 84, PAGAR_SEBERANG + 0.06, PAGAR_SEBERANG + 0.18, 0, 1.75);
-  for (const x of rentang(-84, 84, 2.4)) r.kotak(["cat", "#9d988c"], x - 0.09, x + 0.09, PAGAR_SEBERANG, PAGAR_SEBERANG + 0.24, 0, 1.95);
 }
 
 function pulauIsi(r: Rakit) {
@@ -466,6 +334,35 @@ function bandaraRinci() {
   return r;
 }
 
+const BELANG: Petak = ["belang", "#ffffff"];
+function peronDasar(jenis: "dua" | "empat") {
+  const k = new Bangun();
+  const r = new Bangun();
+  const { sisi, pulau, peron }: Tata = TATA[jenis];
+  alas(k, alasSisi(sisi));
+  if (pulau)
+    alas(
+      k,
+      [-1, 1].map((s) => {
+        const y = cermin(s);
+        return { bawah: y(PULAU[0] + 0.23, PULAU[1] - 0.23), atas: y(...PULAU) };
+      }),
+    );
+  for (const [a, b] of peron)
+    for (const [y, masuk, bertepi] of [
+      [a, 1, jenis === "empat" ? a > -14 : a > 0],
+      [b, -1, jenis === "empat" || b < 0],
+    ] as const)
+      if (bertepi)
+        r.balok(BELANG, -X_UJUNG, X_UJUNG, Math.min(y - masuk * 0.012, y + masuk * 0.24), Math.max(y - masuk * 0.012, y + masuk * 0.24), 0.6, 0.914, 40);
+  if (pulau) {
+    r.balok(["polos", "#c9c4b6"], -84, 84, PAGAR_SEBERANG + 0.06, PAGAR_SEBERANG + 0.18, 0, 1.75, 12);
+    for (const x of rentang(-84, 84, 2.4)) r.kotak(["cat", "#a9a497"], x - 0.09, x + 0.09, PAGAR_SEBERANG, PAGAR_SEBERANG + 0.24, 0, 1.95);
+  }
+  penyeberangan(r, jenis === "empat" ? 4 : 2);
+  return { k, r };
+}
+
 const peron = new Map<string, Cetak>();
 export const PERON_JAWA = (jenis: "dua" | "empat" | "bandara") => {
   let c = peron.get(jenis);
@@ -475,17 +372,10 @@ export const PERON_JAWA = (jenis: "dua" | "empat" | "bandara") => {
     penyeberangan(rinci, 2);
     c = jadi([bandaraKasar(), rinci, isiPeron(11, NAVY, () => 5.48, TATA.dua.sisi)], "dua");
   } else {
-    const { sisi } = TATA[jenis];
-    const kasar = peronKasar(NAVY, sisi);
-    const rinci = rangkaKlasik(NAVY, sisi);
-    const isi = isiPeron(jenis === "dua" ? 5 : 7, NAVY, () => 5.42, sisi);
-    if (jenis === "empat") {
-      pulauKasar(kasar);
-      pulauRinci(rinci);
-      pulauIsi(isi);
-    }
-    penyeberangan(rinci, jenis === "empat" ? 4 : 2);
-    c = jadi([kasar, rinci, isi], jenis);
+    const { k, r } = peronDasar(jenis);
+    const isi = isiPeron(jenis === "dua" ? 5 : 7, NAVY, () => 5.36, TATA[jenis].sisi);
+    if (jenis === "empat") pulauIsi(isi);
+    c = jadi([k, r, isi], jenis);
   }
   peron.set(jenis, c);
   return c;
@@ -518,31 +408,54 @@ export const GANTRI_JAWA = (sepur: 2 | 4) => {
             r.batang(["cat", "#2f3338"], a, b, 0.03);
           }
   }
-  c = jadi([r], "satu", false);
+  c = jadi([r], "satu", 0);
   gantri.set(sepur, c);
   return c;
 };
 
-const NAMA_GEDUNG: Record<Exclude<GedungJawa, "bandara">, Muka[]> = {
-  tugu: [
-    [0, BENTUK.tugu.muka - 0.1, 9.3, 4.4, 0.74, -1, "gedung"],
-    [0, -6.83, 4.2, 3, 0.54, 1, "gedung"],
-  ],
-  kolonial: [
-    [0, BENTUK.kolonial.muka - 0.1, 6.1, 3.4, 0.6, -1, "gedung"],
-    [0, -6.83, 4.2, 3, 0.54, 1, "gedung"],
-  ],
-  limasan: [
-    [0, BENTUK.limasan.muka - 3.6, 3.76, 3, 0.54, -1, "gedung"],
-    [0, -6.83, 3.63, 2.8, 0.46, 1, "gedung"],
-  ],
-  kampung: [
-    [0, BENTUK.kampung.muka - 5.7, 3.74, 2.6, 0.46, -1, "gedung"],
-    [0, -6.83, 3.63, 2.6, 0.44, 1, "gedung"],
-  ],
+type Papan = PapanJawa & { huruf: [x: number, y: number, z: number, l: number, t: number][]; dalam?: [z: number, l?: number]; lain?: Muka[] };
+const depan = (kode: KodeGedung, maju: number) => BENTUK[kode].muka - maju;
+const portalNama = (kode: KodeGedung): Muka[] => [[0, BENTUK[kode].muka - BENTUK[kode].teras + 0.79, 3.9, 2.1, 0.4, -1, "utama"]];
+const PAPAN: Record<KodeGedung, Papan> = {
+  YK: { gaya: "merah", teks: "JOGJAKARTA.", huruf: [[0, depan("YK", 0.12), 9.06, 3.6, 0.62]], dalam: [3.98], mdpl: 113 },
+  LPN: { gaya: "merah", huruf: [[0, depan("LPN", 3.06), 4.72, 3.6, 0.52]] },
+  MGW: { gaya: "kai", huruf: [[0, depan("MGW", 4.04), 3.86, 2.6, 0.5]], dalam: [3.46], mdpl: 118 },
+  BBN: { gaya: "kai", huruf: [[0, depan("BBN", 1.8), 4.95, 4.2, 0.78]], dalam: [3.56] },
+  SWT: { gaya: "kai", huruf: [[0, depan("SWT", 3.32), 4.4, 3.8, 0.7]], dalam: [3.46] },
+  KT: { gaya: "kai", huruf: [[-11.5, depan("KT", 3.35), 3.6, 3.4, 0.62]], lain: portalNama("KT"), mdpl: 151 },
+  CE: { gaya: "kai", huruf: [[-10.5, depan("CE", 3.35), 3.7, 3.4, 0.62]], lain: portalNama("CE") },
+  DL: { gaya: "kai", huruf: [[0, depan("DL", 5.2), 5.25, 3.4, 0.62]], lain: portalNama("DL"), mdpl: 133 },
+  GW: {
+    gaya: "kai",
+    huruf: [[0, depan("GW", 2.5), 3.86, 3, 0.56]],
+    dalam: [3.53],
+    lain: [[-BENTUK.GW.x - 0.42, -12.4, 4.6, 3, 0.56, -1, "utama", true]],
+  },
+  PWS: { gaya: "kai", huruf: [[0, depan("PWS", 7.65), 4.8, 4.2, 0.78]] },
+  SLO: { gaya: "kai", huruf: [[0, depan("SLO", 11.5), 5.05, 4.4, 0.8]] },
+  SK: { gaya: "merah", huruf: [[0, depan("SK", 3.5), 4.98, 3.8, 0.52]], dalam: [3.98] },
+  PL: {
+    gaya: "kai",
+    huruf: [
+      [-1.5, depan("PL", 0.12), 6.6, 2.8, 0.52],
+      [12.5, depan("PL", 5.65), 4.95, 2.6, 0.48],
+    ],
+    mdpl: 96,
+  },
+  WT: { gaya: "merah", huruf: [[0, depan("WT", 6.08), 4.72, 4.2, 0.56]], mdpl: 18 },
+  WJ: { gaya: "merah", huruf: [[0, depan("WJ", 1.62), 4.62, 2.9, 0.5]], dalam: [3.5, 2.3], mdpl: 14 },
+  JN: { gaya: "merah", huruf: [[0, depan("JN", 2.85), 3.68, 2.7, 0.48]], dalam: [3.5] },
+  KTA: { gaya: "kai", huruf: [[0, depan("KTA", 0.52), 5.95, 3.7, 0.68]], mdpl: 16 },
+  KWN: { gaya: "kai", huruf: [[0, depan("KWN", 1.52), 4.85, 3.6, 0.66]], dalam: [3.53] },
+  KM: { gaya: "merah", huruf: [[0, depan("KM", 4.64), 3.55, 3.4, 0.48]], mdpl: 21 },
 };
+export const papanJawa = (j: StasiunJawa): PapanJawa => (j.kode === "YIA" ? { gaya: "kai" } : PAPAN[j.kode]);
+function namaGedung(kode: KodeGedung): Muka[] {
+  const { huruf, dalam: [z, l] = [3.63], lain = [] } = PAPAN[kode];
+  return [...huruf.map(([x, y, za, la, t]): Muka => [x, y, za, la, t, -1, "gedung"]), [0, -6.84, z, l ?? 2.9, 0.44, 1, "utama"], ...lain];
+}
 export function mukaJawa(j: StasiunJawa): Muka[] {
-  const { sisi, geser } = TATA[kunciTata(j)];
+  const { sisi, geser }: Tata = TATA[kunciTata(j)];
   const jalur = (n: number) => `jalur${n}` as Wilayah;
   const tepi = sisi.flatMap(([s, g]) =>
     MUKA_PAPAN.map(([x, y, z, l, t, h, w, lintang]): Muka => [s * x, s * (y + g), z, l, t, s * h, w === "jalur1" ? jalur(s < 0 ? 1 : 2) : w, lintang]),
@@ -556,6 +469,6 @@ export function mukaJawa(j: StasiunJawa): Muka[] {
       ...[-X_LED, X_LED].map((x): Muka => [x + h * 0.07, c, 4.35, 1.05, 0.213, h, "led", true]),
     ]),
   ]);
-  const nama = j.gedung === "bandara" ? [] : NAMA_GEDUNG[j.gedung].map(([x, y, ...sisa]): Muka => [x, y - geser, ...sisa]);
+  const nama = j.kode === "YIA" ? [] : namaGedung(j.kode).map(([x, y, ...sisa]): Muka => [x, y - geser, ...sisa]);
   return [...tepi, ...tengah, ...nama];
 }
