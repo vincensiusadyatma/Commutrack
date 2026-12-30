@@ -1,8 +1,9 @@
-export type Bunyi = { dalam: boolean; kereta: { jarak: number; laju: number; pintu: number } | null };
+export type Bunyi = { dalam: boolean; kereta: { no: string; jarak: number; laju: number; pintu: number } | null };
 
 const VOLUME = 0.35;
 const JANGKAU_M = 90;
 const PANJANG_REL_M = 25;
+const KLAKSON_M = 180;
 
 export function mesinSuara() {
   const ctx = new AudioContext();
@@ -66,6 +67,26 @@ export function mesinSuara() {
     o.stop(t + 0.75);
   };
 
+  const klakson = (kuat: number) => {
+    const g = ctx.createGain();
+    const t = ctx.currentTime;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(kuat, t + 0.12);
+    g.gain.setValueAtTime(kuat, t + 1);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
+    g.connect(saring("lowpass", 1100)).connect(utama);
+    for (const hz of [311, 370]) {
+      const o = ctx.createOscillator();
+      o.type = "sawtooth";
+      o.frequency.value = hz;
+      o.connect(g);
+      o.start(t);
+      o.stop(t + 1.55);
+    }
+  };
+
+  let diklakson = "";
+  let jarakLalu = Infinity;
   let pintuLalu = 0;
   let arah = 0;
   let sambungan = 0;
@@ -95,6 +116,13 @@ export function mesinSuara() {
         for (const tunda of [0, 0.11]) sekali(desis, "lowpass", 600, 2.2 * dekat, 0.09, tunda);
       }
 
+      const jarak = kereta?.jarak ?? Infinity;
+      if (!dalam && kereta && kereta.no !== diklakson && laju > 8 && jarak < KLAKSON_M && jarak < jarakLalu) {
+        diklakson = kereta.no;
+        klakson(0.09 * (1 - jarak / (2 * KLAKSON_M)));
+      }
+      jarakLalu = jarak;
+
       const pintu = kereta?.pintu ?? 0;
       const gerak = Math.sign(pintu - pintuLalu);
       pintuLalu = pintu;
@@ -108,6 +136,23 @@ export function mesinSuara() {
       sekali(putih, "highpass", 2500, 0.12 * dekat, 0.6, tunda);
       sekali(desis, "lowpass", 300, 1.6 * dekat, 0.18, tunda + 0.6);
     },
-    buang: () => void ctx.close(),
+    umumkan(teks: string) {
+      [392, 523, 659, 587].forEach((hz, i) => {
+        nada(hz, i * 0.32, 0.14);
+        nada(hz * 2, i * 0.32, 0.025);
+      });
+      const bicara = window.speechSynthesis;
+      const suara = bicara?.getVoices().find((x) => x.lang.toLowerCase().startsWith("id"));
+      if (!suara) return;
+      const u = new SpeechSynthesisUtterance(teks);
+      Object.assign(u, { voice: suara, lang: suara.lang, rate: 0.95, volume: 0.6 });
+      bicara.cancel();
+      setTimeout(() => ctx.state !== "closed" && bicara.speak(u), 1800);
+    },
+    diam: () => window.speechSynthesis?.cancel(),
+    buang() {
+      window.speechSynthesis?.cancel();
+      void ctx.close();
+    },
   };
 }
