@@ -1,11 +1,12 @@
 import type { JenisGerbong, KunciGaya } from "@/lib/gerbong";
+import { bentukDi, GESER_BANGKU_PULAU, SEPUR, type StasiunJawa, tataDi } from "@/lib/sepur";
 import { denahGerbong } from "./denah";
 import { kursiMasinis } from "./kabin";
 import { acakDari, type Sosok, sosokAcak, sosokPetugas } from "./orang";
 import { PROFIL } from "./profil";
 import { buatTingkah, type Kebiasaan, type Tingkah } from "./tingkah";
 
-export type Langkah = { laju: number; arah: 1 | -1; jeda: number; y: number; bolak?: number };
+export type Langkah = { laju: number; arah: 1 | -1; jeda: number; y: number; geser?: number; bolak?: number };
 export type Penumpang = {
   x: number;
   y: number;
@@ -127,36 +128,60 @@ export function penumpangGerbong(no: string, urut: number, g: KunciGaya, jenis: 
 }
 
 const BANGKU = [-48, -36, -24, -12, 0, 12, 24, 36, 48];
-export function penumpangPeron(nama: string, bangunan: "besar" | "kecil" | null): Penumpang[] {
+const halaman = (bangunan: "besar" | "kecil" | null, jawa?: StasiunJawa): [number, number, number, number] | null => {
+  const b = bentukDi({ jawa });
+  if (b) return [8, b.portal + 4, b.muka - tataDi({ jawa }).geser - b.teras - 2.6, 1.8];
+  if (jawa || !bangunan) return null;
+  return bangunan === "besar" ? [10, 10, -24.5, 2.4] : [6, 6, -17, 1.6];
+};
+export function penumpangPeron(nama: string, bangunan: "besar" | "kecil" | null, jawa?: StasiunJawa): Penumpang[] {
   const a = acakDari(benihTeks(nama));
   const hasil: Penumpang[] = [];
   const tambah = (x: number, y: number, z: number, hadap: number, kebiasaan: Kebiasaan, langkah?: Langkah) => {
     const sosok = sosokAcak(Math.floor(a() * 1e6));
     hasil.push({ x, y, z, hadap, sosok, tingkah: buatTingkah(kebiasaan, sosok.wanita, a), langkah });
   };
-  for (const s of [-1, 1]) {
+  const { sisi, pulau } = tataDi({ jawa });
+  const berdiri = (x: number, y: number, keRel: number) => {
+    if (a() < 0.26) {
+      const putar = a() * 2 * Math.PI;
+      for (const k of [0, 1]) {
+        const t = putar + k * Math.PI;
+        tambah(x + Math.cos(t) * 0.42, y + Math.sin(t) * 0.3, 0.9, t + Math.PI, "obrol");
+      }
+    } else tambah(x, y, 0.9, keRel + (a() - 0.5) * (a() < 0.3 ? 5 : 0.9), undi(a, BERDIRI));
+  };
+  for (const [s, g] of [...sisi].sort(([p], [q]) => p - q)) {
     const keRel = (-s * Math.PI) / 2;
-    for (const x of BANGKU) for (const dx of [-0.6, 0.05, 0.65]) if (a() < 0.38) tambah(x + dx, s * 4.62, 0.9, keRel, undi(a, DUDUK));
-    tambah(15.5, s * 4.52, 0.9, keRel, "obrol");
+    for (const x of BANGKU) for (const dx of [-0.6, 0.05, 0.65]) if (a() < 0.38) tambah(x + dx, s * (4.62 + g), 0.9, keRel, undi(a, DUDUK));
+    tambah(15.5, s * (4.52 + g), 0.9, keRel, "obrol");
     for (let i = 0; i < 15; i++) {
       const x = -55 + a() * 110;
-      const y = s * (2.72 + a() * 0.5);
-      if (a() < 0.26) {
-        const putar = a() * 2 * Math.PI;
-        for (const k of [0, 1]) {
-          const t = putar + k * Math.PI;
-          tambah(x + Math.cos(t) * 0.42, y + Math.sin(t) * 0.3, 0.9, t + Math.PI, "obrol");
-        }
-      } else tambah(x, y, 0.9, keRel + (a() - 0.5) * (a() < 0.3 ? 5 : 0.9), undi(a, BERDIRI));
+      berdiri(x, s * (2.72 + g + a() * 0.5), keRel);
     }
     for (let i = 0; i < 4; i++) {
       const arah = (i % 2 ? -s : s) as 1 | -1;
-      const y = s * (i % 2 ? 3.95 : 3.42);
-      tambah(-60 + 34 * i + 14 * a(), y, 0.9, arah > 0 ? 0 : Math.PI, "jalan", { laju: i % 2 ? 1.12 : 1.28, arah, jeda: 0, y });
+      const y = s * ((i % 2 ? 3.95 : 3.42) + g);
+      tambah(-60 + 34 * i + 14 * a(), y, 0.9, arah > 0 ? 0 : Math.PI, "jalan", { laju: i % 2 ? 1.12 : 1.28, arah, jeda: 0, y, geser: g });
     }
   }
-  if (bangunan) {
-    const [n, x0, y0, l] = bangunan === "besar" ? [10, 10, -24.5, 2.4] : [6, 6, -17, 1.6];
+  if (pulau)
+    for (const s of [-1, 1]) {
+      const keRel = (-s * Math.PI) / 2;
+      for (const x of BANGKU) for (const dx of [-0.6, 0.05, 0.65]) if (a() < 0.3) tambah(x + dx, s * (4.62 + GESER_BANGKU_PULAU), 0.9, keRel, undi(a, DUDUK));
+      for (let i = 0; i < 11; i++) {
+        const x = -55 + a() * 110;
+        berdiri(x, s * (2.5 + SEPUR + a() * 0.35), keRel);
+      }
+      for (let i = 0; i < 2; i++) {
+        const arah = (i % 2 ? -s : s) as 1 | -1;
+        const y = s * (6.3 + 0.32 * i);
+        tambah(-40 + 44 * i + 14 * a(), y, 0.9, arah > 0 ? 0 : Math.PI, "jalan", { laju: 1.15 + 0.1 * i, arah, jeda: 0, y });
+      }
+    }
+  const depan = halaman(bangunan, jawa);
+  if (depan) {
+    const [n, x0, y0, l] = depan;
     for (let i = 0; i < n; i++) tambah((a() * 2 - 1) * x0, y0 + a() * l, 0.06, a() * 2 * Math.PI, undi(a, BERDIRI));
     for (let i = 0; i < 3; i++) {
       const arah = i % 2 ? 1 : -1;

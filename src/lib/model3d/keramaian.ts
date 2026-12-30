@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Pose } from "@/lib/gerbong";
+import type { StasiunJawa } from "@/lib/sepur";
 import type { AsetOrang } from "./asetOrang";
 import { acakDari, buatOrang, SOSOK_PEMAIN } from "./orang";
 import { type Penumpang, penumpangGerbong, penumpangPeron, ramaiPada } from "./penumpang";
@@ -19,7 +20,7 @@ export type Pemain = {
   kursi: number;
   kereta: { no: string; urut: number; kursi: number | null } | null;
 };
-export type PeronRamai = { nama: string; bangunan: "besar" | "kecil" | null; m: THREE.Matrix4 };
+export type PeronRamai = { nama: string; bangunan: "besar" | "kecil" | null; jawa?: StasiunJawa; m: THREE.Matrix4 };
 export type GerbongRamai = { m: THREE.Matrix4; pose: Pose };
 type Keadaan = {
   kini: number;
@@ -47,9 +48,9 @@ const halus = (x: number) => {
   return t * t * (3 - 2 * t);
 };
 const KOLOM = { tiap: 12, ujung: 57, y: 3.97, jauh: 2.8, sisi: 3.45 };
-const jalurBebas = (x: number, y: number) => {
+const jalurBebas = (x: number, y: number, geser = 0) => {
   const keKolom = Math.abs((((x % KOLOM.tiap) + KOLOM.tiap) % KOLOM.tiap) - KOLOM.tiap / 2);
-  return Math.abs(x) < KOLOM.ujung && keKolom < KOLOM.jauh && Math.abs(Math.abs(y) - KOLOM.y) < 0.4 ? Math.sign(y) * KOLOM.sisi : y;
+  return Math.abs(x) < KOLOM.ujung && keKolom < KOLOM.jauh && Math.abs(Math.abs(y) - geser - KOLOM.y) < 0.4 ? Math.sign(y) * (KOLOM.sisi + geser) : y;
 };
 const FASE_AWAL = 0.25;
 const KURSI_ACUAN = 0.44;
@@ -72,9 +73,9 @@ export function buatKeramaian(scene: THREE.Scene, aset: AsetOrang) {
   const pejalan = new THREE.Vector3();
   const sorotan = { x: 0, y: 0, jauh: 0 };
 
-  const wargaDi = (p: Pick<PeronRamai, "nama" | "bangunan">) => {
+  const wargaDi = (p: Pick<PeronRamai, "nama" | "bangunan" | "jawa">) => {
     let w = warga.get(p.nama);
-    if (!w) warga.set(p.nama, (w = penumpangPeron(p.nama, p.bangunan)));
+    if (!w) warga.set(p.nama, (w = penumpangPeron(p.nama, p.bangunan, p.jawa)));
     return w;
   };
   const penumpangDi = ({ no = "", urut, gaya, jenis }: Pose) => {
@@ -100,7 +101,7 @@ export function buatKeramaian(scene: THREE.Scene, aset: AsetOrang) {
     const [depan, samping] = [(px - o.x) * c + (py - o.y) * s, (py - o.y) * c - (px - o.x) * s];
     const dihalangi = depan > -0.2 && depan < 1.1 && Math.abs(samping) < 0.55;
     l.jeda = Math.max(0, l.jeda - dt);
-    const sisa = beda(Math.atan2(jepit(jalurBebas(o.x, l.y) - o.y, -0.7, 0.7), l.arah), o.hadap);
+    const sisa = beda(Math.atan2(jepit(jalurBebas(o.x, l.y, l.geser) - o.y, -0.7, 0.7), l.arah), o.hadap);
     const tuju = dihalangi || l.jeda ? 0 : l.laju * (Math.abs(sisa) > 0.7 ? 0.55 : 1);
     r.laju += (tuju - r.laju) * Math.min(1, dt * 3.2);
     if (r.laju < 0.03) r.laju = 0;
@@ -202,7 +203,7 @@ export function buatKeramaian(scene: THREE.Scene, aset: AsetOrang) {
           const tingkat = orang.tingkat(letak(p.m, o), mata, pandang, fokus);
           if (tingkat < 0) continue;
           hidupkan(o.tingkah, dt, klip, o.x, o.y, o.hadap, perhatian(o, Boolean(melaju), adaPejalan));
-          const teduh = Math.abs(o.x) < 57 && Math.abs(o.y) < 5.8;
+          const teduh = Math.abs(o.x) < 57 && o.z > 0.5;
           orang.tambah(m, o.sosok, o.tingkah, tingkat, 1, teduh ? 0.68 : 1, malam * (teduh ? 0.6 : 0.12));
         }
       }

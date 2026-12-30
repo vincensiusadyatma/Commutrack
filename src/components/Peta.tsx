@@ -552,6 +552,7 @@ export default memo(function Peta({
         <LapisanPeta
           pal={pal}
           tiga={tiga}
+          ganda={d.ganda}
           berjalan={diMata}
           lahan={lahan}
           suasana={suasana}

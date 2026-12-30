@@ -1,9 +1,10 @@
 import { ANISOTROPI, BAHAN, type Cat, type Cetak, type V3, HITAM, KACA, kilap, panggangAO, Rakit, susun } from "./rakit";
 import { GPU_LEMAH } from "@/lib/peta/mutu";
+import { type KunciTata, SEPUR, BELOK, type Sisi, TATA } from "@/lib/sepur";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-const T_PAPAN = 448;
+const T_PAPAN = 624;
 const WILAYAH = {
   utama: [0, 0, 512, 96],
   klasik: [0, 96, 512, 136],
@@ -11,12 +12,15 @@ const WILAYAH = {
   jalur2: [256, 232, 256, 80],
   led: [0, 312, 512, 104],
   gelap: [0, 420, 64, 24],
+  jalur3: [0, 448, 256, 80],
+  jalur4: [256, 448, 256, 80],
+  gedung: [0, 528, 512, 96],
 } as const;
-type Wilayah = keyof typeof WILAYAH;
-type Muka = [number, number, number, number, number, number, Wilayah, boolean?];
-const X_LED = 20;
-const X_KLASIK = 77;
-const MUKA_PAPAN: Muka[] = [
+export type Wilayah = keyof typeof WILAYAH;
+export type Muka = [number, number, number, number, number, number, Wilayah, boolean?];
+export const X_LED = 20;
+export const X_KLASIK = 77;
+export const MUKA_PAPAN: Muka[] = [
   ...[-40, 40].flatMap((x): Muka[] => [
     [x, 4.58, 3.25, 1.8, 0.34, -1, "utama"],
     [x, 4.62, 3.25, 1.8, 0.34, 1, "utama"],
@@ -65,17 +69,17 @@ function tulis(g: CanvasRenderingContext2D, teks: string, w: Wilayah, latar: str
   g.fillText(teks, x + lb / 2, y + tg / 2 + 2);
 }
 
-export function papanStasiun(nama: string, jenis: JenisStasiun) {
-  const muka = MUKA[jenis];
+export function papanStasiun(nama: string, jenis: JenisStasiun, muka: Muka[] = MUKA[jenis], jawa = false) {
   const c = document.createElement("canvas");
   c.width = 512;
   c.height = T_PAPAN;
   const g = c.getContext("2d")!;
   const teks = nama.toUpperCase();
-  tulis(g, teks, "utama", "#1f4e9c", "#ffffff");
+  if (jawa) tulis(g, teks, "utama", "#fbfbf9", "#1f2a63");
+  else tulis(g, teks, "utama", "#1f4e9c", "#ffffff");
   tulis(g, teks, "klasik", "#ffffff", "#111111", "#1f2a63");
-  tulis(g, "JALUR 1", "jalur1", "#f2c230", "#1b1b1b", "#1b1b1b");
-  tulis(g, "JALUR 2", "jalur2", "#f2c230", "#1b1b1b", "#1b1b1b");
+  for (const n of [1, 2, 3, 4] as const) tulis(g, `JALUR ${n}`, `jalur${n}`, "#f2c230", "#1b1b1b", "#1b1b1b");
+  tulis(g, `STASIUN ${teks}`, "gedung", "#f4f2ec", "#c8371f", "#f4f2ec");
   const [lx, ly, ll, lt] = WILAYAH.led;
   g.fillStyle = "#07080a";
   g.fillRect(lx, ly, ll, lt);
@@ -131,45 +135,65 @@ export function papanStasiun(nama: string, jenis: JenisStasiun) {
   };
 }
 
-const X_ATAP = 57;
-const FUNGSI = `
-float peron(vec3 p) {
-  float y = abs(p.y);
-  return step(abs(p.x), ${X_ATAP}.0) * smoothstep(1.3, 2.3, y) * (1.0 - smoothstep(5.3, 6.3, y));
-}
+export const X_ATAP = 57;
+const PETAK_PERON: Record<KunciTata, string> = {
+  satu: "petak(abs(p.y))",
+  dua: `petak(abs(p.y) - ${SEPUR})`,
+  empat: `max(petak(-p.y - ${SEPUR + BELOK}), petak(abs(p.y) - ${SEPUR}))`,
+};
+const fungsi = (tata: KunciTata) => `
+float petak(float y) { return smoothstep(1.3, 2.3, y) * (1.0 - smoothstep(5.3, 6.3, y)); }
+float peron(vec3 p) { return step(abs(p.x), ${X_ATAP}.0) * ${PETAK_PERON[tata]}; }
 vec3 lampuPeron(vec3 p, vec3 n) {
   float bawah = step(p.z, 5.2) * (0.3 + 0.45 * saturate(n.z));
   float plafon = step(5.1, p.z) * saturate(-n.z) * mix(0.5, 0.26, step(5.75, p.z));
   return vec3(1.0, 0.8, 0.55) * (malam * peron(p) * (0.75 + 0.25 * cos(p.x * 1.0472)) * (bawah + plafon));
 }
 `;
-const poles = <T extends THREE.Material>(m: T) => {
-  m.onBeforeCompile = (sh) => kilap(sh, "1.0 - 0.38 * peron(vObj) * step(vObj.z, 5.3)", "lampuPeron(vObj, normalDunia)", FUNGSI);
-  m.customProgramCacheKey = () => "stasiun";
+const poles = <T extends THREE.Material>(m: T, tata: KunciTata) => {
+  m.onBeforeCompile = (sh) => kilap(sh, "1.0 - 0.38 * peron(vObj) * step(vObj.z, 5.3)", "lampuPeron(vObj, normalDunia)", fungsi(tata));
+  m.customProgramCacheKey = () => `stasiun-${tata}`;
   return m;
 };
-const bahan = new Map<THREE.Material, THREE.Material>();
-export const bahanStasiun = (m: THREE.Material) => {
+const bahan: Record<KunciTata, Map<THREE.Material, THREE.Material>> = { satu: new Map(), dua: new Map(), empat: new Map() };
+export const bahanStasiun = (m: THREE.Material, tata: KunciTata = "satu") => {
   if (m === BAHAN().nyala) return m;
-  let x = bahan.get(m);
+  let x = bahan[tata].get(m);
   if (!x) {
     const { cat, baja } = BAHAN();
-    x = poles(GPU_LEMAH && (m === cat || m === baja) ? new THREE.MeshLambertMaterial({ vertexColors: true }) : m.clone());
+    x = poles(GPU_LEMAH && (m === cat || m === baja) ? new THREE.MeshLambertMaterial({ vertexColors: true }) : m.clone(), tata);
     if (m === cat && x instanceof THREE.MeshStandardMaterial) x.roughness = 0.72;
-    bahan.set(m, x);
+    bahan[tata].set(m, x);
   }
   return x;
 };
-const jadi = (tingkat: Rakit[]): Cetak => panggangAO(susun(tingkat.map((r) => r.bagian()))).map((b) => ({ ...b, mat: bahanStasiun(b.mat) }));
+export const jadi = (tingkat: Rakit[], tata: KunciTata = "satu", teduh = true): Cetak => {
+  const cetak = susun(tingkat.map((r) => r.bagian()));
+  return (teduh ? panggangAO(cetak) : cetak).map((b) => ({ ...b, mat: bahanStasiun(b.mat, tata) }));
+};
 
-const acakDari = (benih: number) => () => (benih = (Math.imul(benih, 1664525) + 1013904223) >>> 0) / 4294967296;
-const pilih = <T>(xs: readonly T[], a: () => number) => xs[Math.floor(a() * xs.length)];
-const BAJU = ["#c0392b", "#2e86de", "#f5f6fa", "#27ae60", "#f39c12", "#8e44ad", "#2c3e50", "#e84393", "#16a085", "#d35400", "#7f8c8d", "#1e3799", "#f1c40f"];
-const BAJA: Cat = ["baja", "#8b929a"];
-const BAJA_GELAP: Cat = ["baja", "#4c535b"];
+export const acakDari = (benih: number) => () => (benih = (Math.imul(benih, 1664525) + 1013904223) >>> 0) / 4294967296;
+export const pilih = <T>(xs: readonly T[], a: () => number) => xs[Math.floor(a() * xs.length)];
+export const BAJU = [
+  "#c0392b",
+  "#2e86de",
+  "#f5f6fa",
+  "#27ae60",
+  "#f39c12",
+  "#8e44ad",
+  "#2c3e50",
+  "#e84393",
+  "#16a085",
+  "#d35400",
+  "#7f8c8d",
+  "#1e3799",
+  "#f1c40f",
+];
+export const BAJA: Cat = ["baja", "#8b929a"];
+export const BAJA_GELAP: Cat = ["baja", "#4c535b"];
 const geser = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z);
 
-const semak = (r: Rakit, x: number, y: number, z: number, besar: number) => {
+export const semak = (r: Rakit, x: number, y: number, z: number, besar: number) => {
   for (const [dx, dy, dz, j] of [
     [0, 0, 0.3, 0.34],
     [0.2, 0.12, 0.12, 0.26],
@@ -180,29 +204,29 @@ const semak = (r: Rakit, x: number, y: number, z: number, besar: number) => {
 
 export const VARIAN_PERON = 3;
 const AKSEN = ["#1f5fa8", "#c8452f", "#2c8a57"];
-const X_UJUNG = 80;
-const PENAMPANG: [number, number][] = [
+export const X_UJUNG = 80;
+export const PENAMPANG: [number, number][] = [
   [1.4, 5.74],
   [2.6, 5.5],
   [3.97, 5.36],
   [5.0, 5.5],
   [5.8, 5.68],
 ];
-const rentang = (dari: number, sampai: number, tiap: number) =>
+export const rentang = (dari: number, sampai: number, tiap: number) =>
   Array.from({ length: Math.floor((sampai - dari) / tiap + 1e-6) + 1 }, (_, i) => dari + i * tiap);
-const KOLOM = rentang(-54, 54, 12);
-const BANGKU = rentang(-48, 48, 12);
-const cermin =
-  (s: number) =>
+export const KOLOM = rentang(-54, 54, 12);
+export const BANGKU = rentang(-48, 48, 12);
+export const cermin =
+  (s: number, g = 0) =>
   (a: number, b: number): [number, number] =>
-    s > 0 ? [a, b] : [-b, -a];
+    s > 0 ? [a + g, b + g] : [-b - g, -a - g];
 
-function alas(r: Rakit) {
-  for (const s of [-1, 1]) {
-    const y = cermin(s);
-    r.kotak(["cat", "#8a8d91"], -X_UJUNG, X_UJUNG, ...y(1.98, 5.25), 0, 0.72);
-    r.kotak(["cat", "#c9cbcc"], -X_UJUNG, X_UJUNG, ...y(1.75, 5.25), 0.72, 0.9);
-    const [ya, yb] = y(1.98, 5.25);
+type Alas = { bawah: [number, number]; atas: [number, number] };
+export function alas(r: Rakit, daftar: Alas[]) {
+  for (const { bawah, atas } of daftar) {
+    r.kotak(["cat", "#8a8d91"], -X_UJUNG, X_UJUNG, ...bawah, 0, 0.72);
+    r.kotak(["cat", "#c9cbcc"], -X_UJUNG, X_UJUNG, ...atas, 0.72, 0.9);
+    const [ya, yb] = bawah;
     for (const e of [-1, 1]) {
       const segi = (a: V3, b: V3, c: V3) => (e > 0 ? r.tri(["cat", "#b4b7b9"], a, b, c) : r.tri(["cat", "#b4b7b9"], a, c, b));
       const [x0, x1] = [e * X_UJUNG, e * (X_UJUNG + 4.5)];
@@ -213,26 +237,31 @@ function alas(r: Rakit) {
     }
   }
 }
+export const alasSisi = (sisi: readonly Sisi[]): Alas[] =>
+  sisi.map(([s, g]) => {
+    const y = cermin(s, g);
+    return { bawah: y(1.98, 5.25), atas: y(1.75, 5.25) };
+  });
 
-function peronKasar(aksen: string) {
+export function peronKasar(aksen: string, sisi: readonly Sisi[]) {
   const r = new Rakit();
-  alas(r);
-  for (const s of [-1, 1]) {
-    const y = cermin(s);
+  alas(r, alasSisi(sisi));
+  for (const [s, g] of sisi) {
+    const y = cermin(s, g);
     for (let i = 1; i < PENAMPANG.length; i++) {
       const [[y0, z0], [y1, z1]] = [PENAMPANG[i - 1], PENAMPANG[i]];
       const p: [number, number][] = [
-        [y0, z0 - 0.09],
-        [y1, z1 - 0.09],
-        [y1, z1],
-        [y0, z0],
+        [y0 + g, z0 - 0.09],
+        [y1 + g, z1 - 0.09],
+        [y1 + g, z1],
+        [y0 + g, z0],
       ];
       r.prisma(["cat", "#dfe3e6"], -X_ATAP, X_ATAP, s > 0 ? p : [1, 0, 3, 2].map((k): [number, number] => [-p[k][0], p[k][1]]));
     }
     r.kotak(["cat", aksen], -X_ATAP - 0.06, X_ATAP + 0.06, ...y(1.33, 1.42), 5.52, 5.82);
     r.kotak(["cat", aksen], -X_ATAP - 0.06, X_ATAP + 0.06, ...y(5.78, 5.87), 5.46, 5.76);
-    for (const x of KOLOM) r.silinder(BAJA, 0.12, 4.4, x, s * 3.97, 3.1, "z", 0.1);
-    for (const x of [-2.2, 0, 2.2]) r.batang(BAJA_GELAP, [x, s * 5.81, 5.6], [x, s * 5.81, 6.0], 0.07);
+    for (const x of KOLOM) r.silinder(BAJA, 0.12, 4.4, x, s * (3.97 + g), 3.1, "z", 0.1);
+    for (const x of [-2.2, 0, 2.2]) r.batang(BAJA_GELAP, [x, s * (5.81 + g), 5.6], [x, s * (5.81 + g), 6.0], 0.07);
     for (const x of rentang(-48, 48, 12))
       r.prisma(
         ["baja", "#aab1b8"],
@@ -240,23 +269,23 @@ function peronKasar(aksen: string) {
         x + 6.8,
         s > 0
           ? [
-              [2.7, 5.46],
-              [3.5, 5.38],
-              [3.4, 5.78],
-              [2.9, 5.82],
+              [2.7 + g, 5.46],
+              [3.5 + g, 5.38],
+              [3.4 + g, 5.78],
+              [2.9 + g, 5.82],
             ]
           : [
-              [-3.5, 5.38],
-              [-2.7, 5.46],
-              [-2.9, 5.82],
-              [-3.4, 5.78],
+              [-3.5 - g, 5.38],
+              [-2.7 - g, 5.46],
+              [-2.9 - g, 5.82],
+              [-3.4 - g, 5.78],
             ],
       );
   }
   return r;
 }
 
-function bangku(r: Rakit, x: number, y: ReturnType<typeof cermin>, warna: string) {
+export function bangku(r: Rakit, x: number, y: ReturnType<typeof cermin>, warna: string) {
   for (const dx of [-0.95, 0.95]) {
     r.kotak(BAJA_GELAP, x + dx - 0.03, x + dx + 0.03, ...y(4.45, 4.9), 0.9, 1.3);
     r.kotak(BAJA_GELAP, x + dx - 0.03, x + dx + 0.03, ...y(4.86, 4.91), 1.3, 1.82);
@@ -275,8 +304,8 @@ function mesinJual(r: Rakit, x: number, y: ReturnType<typeof cermin>, warna: str
   r.kotak(HITAM, x - 0.4, x + 0.14, ...y(4.33, 4.35), 1.02, 1.24);
 }
 
-function kios(r: Rakit, x: number, s: number, warna: string, a: () => number) {
-  const y = cermin(s);
+function kios(r: Rakit, x: number, [s, g]: Sisi, warna: string, a: () => number) {
+  const y = cermin(s, g);
   r.kotak(["cat", "#f1ede3"], x - 1.3, x + 1.3, ...y(4.1, 5.05), 0.9, 1.85);
   r.kotak(["cat", warna], x - 1.32, x + 1.32, ...y(4.08, 4.12), 1.05, 1.6);
   r.kotak(["cat", "#5b4634"], x - 1.36, x + 1.36, ...y(4.0, 5.05), 1.85, 1.92);
@@ -285,32 +314,32 @@ function kios(r: Rakit, x: number, s: number, warna: string, a: () => number) {
   r.kotak(["nyala", "#fff3d2"], x - 1.1, x + 1.1, ...y(4.94, 4.98), 2.55, 2.95);
   for (let i = 0; i < 9; i++) r.kotak(["cat", pilih(BAJU, a)], x - 1.05 + i * 0.24, x - 0.89 + i * 0.24, ...y(4.72, 4.92), 1.92, 2.1 + a() * 0.25);
   const tenda: [number, number][] = [
-    [3.55, 2.83],
-    [5.05, 3.1],
-    [5.05, 3.15],
-    [3.55, 2.88],
+    [3.55 + g, 2.83],
+    [5.05 + g, 3.1],
+    [5.05 + g, 3.15],
+    [3.55 + g, 2.88],
   ];
   const miring = s > 0 ? tenda : tenda.map(([v, z]): [number, number] => [-v, z]).reverse();
   for (let i = 0; i < 8; i++) r.prisma(["cat", i % 2 ? "#f6f4ee" : warna], x - 1.4 + i * 0.35, x - 1.05 + i * 0.35, miring);
 }
 
-function rangkaKlasik(aksen: string) {
+export function rangkaKlasik(aksen: string, sisi: readonly Sisi[]) {
   const r = new Rakit();
-  for (const s of [-1, 1]) {
-    const y = cermin(s);
+  for (const [s, g] of sisi) {
+    const y = cermin(s, g);
     for (const x of KOLOM) {
       r.kotak(BAJA_GELAP, x - 0.24, x + 0.24, ...y(3.73, 4.21), 0.9, 0.95);
-      r.silinder(["cat", aksen], 0.138, 0.55, x, s * 3.97, 1.75, "z");
+      r.silinder(["cat", aksen], 0.138, 0.55, x, s * (3.97 + g), 1.75, "z");
       for (const [py, pz] of [
         [2.1, 5.5],
         [5.4, 5.48],
       ])
-        r.batang(BAJA, [x, s * 3.97, 4.45], [x, s * py, pz], 0.09);
+        r.batang(BAJA, [x, s * (3.97 + g), 4.45], [x, s * (py + g), pz], 0.09);
     }
     for (const x of rentang(-54, 54, 6)) {
       for (let i = 1; i < PENAMPANG.length; i++) {
         const [[y0, z0], [y1, z1]] = [PENAMPANG[i - 1], PENAMPANG[i]];
-        r.batang(["baja", "#a7adb3"], [x, s * y0, z0 - 0.15], [x, s * y1, z1 - 0.15], 0.08);
+        r.batang(["baja", "#a7adb3"], [x, s * (y0 + g), z0 - 0.15], [x, s * (y1 + g), z1 - 0.15], 0.08);
       }
       r.kotak(["cat", "#e9ecee"], x - 0.72, x + 0.72, ...y(2.61, 2.79), 5.22, 5.3);
     }
@@ -318,18 +347,18 @@ function rangkaKlasik(aksen: string) {
     for (const x of [-42, 6]) r.kotak(["cat", "#c62828"], x + 0.13, x + 0.42, ...y(3.85, 4.09), 1.5, 2.15);
     for (const x of [-30, 30]) {
       r.kotak(["cat", "#eef0f2"], x - 0.05, x + 0.05, ...y(3.5, 3.9), 4.66, 4.74);
-      r.silinder(HITAM, 0.075, 0.1, x, s * 3.5, 4.61, "z");
+      r.silinder(HITAM, 0.075, 0.1, x, s * (3.5 + g), 4.61, "z");
     }
-    for (const x of [-54, 54]) r.batang(["cat", "#9aa1a8"], [x + 0.18, s * 3.97, 0.95], [x + 0.18, s * 3.97, 5.3], 0.08);
+    for (const x of [-54, 54]) r.batang(["cat", "#9aa1a8"], [x + 0.18, s * (3.97 + g), 0.95], [x + 0.18, s * (3.97 + g), 5.3], 0.08);
   }
   return r;
 }
 
-function isiPeron(benih: number, aksen: string, atap: (y: number) => number) {
+export function isiPeron(benih: number, aksen: string, atap: (y: number) => number, sisi: readonly Sisi[]) {
   const r = new Rakit();
   const acak = acakDari(benih * 7919 + 17);
-  for (const s of [-1, 1]) {
-    const y = cermin(s);
+  for (const [s, g] of sisi) {
+    const y = cermin(s, g);
     for (const x of rentang(-78, 78, 6)) r.kotak(["cat", "#686b70"], x - 0.04, x + 0.04, ...y(1.95, 1.99), 0, 0.72);
     for (const x of [-41.4, -38.6, 38.6, 41.4, -0.6, 0.6]) r.kotak(BAJA, x - 0.02, x + 0.02, ...y(4.585, 4.615), 3.3, atap(4.6));
     for (const x of [-X_KLASIK, X_KLASIK]) for (const dx of [-1.5, 1.5]) r.kotak(BAJA, x + dx - 0.06, x + dx + 0.06, ...y(4.91, 4.96), 0.9, 3.42);
@@ -337,8 +366,8 @@ function isiPeron(benih: number, aksen: string, atap: (y: number) => number) {
       r.kotak(HITAM, x - 0.065, x + 0.065, ...y(2.0, 4.2), 4.1, 4.6);
       for (const v of [2.4, 3.8]) r.kotak(BAJA, x - 0.02, x + 0.02, ...y(v - 0.02, v + 0.02), 4.6, atap(v));
     }
-    r.silinder(HITAM, 0.36, 0.14, 0, s * 3.1, 4.5, "x");
-    r.silinder(["nyala", "#fbf8ea"], 0.31, 0.15, 0, s * 3.1, 4.5, "x");
+    r.silinder(HITAM, 0.36, 0.14, 0, s * (3.1 + g), 4.5, "x");
+    r.silinder(["nyala", "#fbf8ea"], 0.31, 0.15, 0, s * (3.1 + g), 4.5, "x");
     r.kotak(HITAM, -0.082, 0.082, ...y(3.085, 3.115), 4.5, 4.75);
     r.kotak(HITAM, -0.082, 0.082, ...y(3.1, 3.28), 4.485, 4.515);
     r.kotak(BAJA, -0.02, 0.02, ...y(3.08, 3.12), 4.85, atap(3.1));
@@ -346,8 +375,8 @@ function isiPeron(benih: number, aksen: string, atap: (y: number) => number) {
     for (const x of BANGKU) bangku(r, x, y, aksen);
     for (const x of [-21, 27])
       ["#2e8b57", "#e0a526", "#b9382c"].forEach((w, k) => {
-        r.silinder(["cat", w], 0.17, 0.62, x + k * 0.42, s * 4.82, 1.21, "z");
-        r.silinder(HITAM, 0.18, 0.05, x + k * 0.42, s * 4.82, 1.545, "z");
+        r.silinder(["cat", w], 0.17, 0.62, x + k * 0.42, s * (4.82 + g), 1.21, "z");
+        r.silinder(HITAM, 0.18, 0.05, x + k * 0.42, s * (4.82 + g), 1.545, "z");
       });
     mesinJual(r, 32, y, "#c62828", acak);
     mesinJual(r, 33.1, y, "#1565c0", acak);
@@ -358,7 +387,7 @@ function isiPeron(benih: number, aksen: string, atap: (y: number) => number) {
       r.kotak(["cat", w], -28.3, -26.7, ...y(4.885, 4.9), z, z + 0.05);
       for (let i = 0; i < 5; i++) r.kotak(HITAM, -28.2 + i * 0.34, -28.12 + i * 0.34, ...y(4.875, 4.9), z - 0.015, z + 0.065);
     });
-    kios(r, 15.2, s, pilih(["#c8452f", "#2c8a57", "#1f5fa8", "#d98a1f"], acak), acak);
+    kios(r, 15.2, [s, g], pilih(["#c8452f", "#2c8a57", "#1f5fa8", "#d98a1f"], acak), acak);
     for (const x of [-16.1, -15.2, -14.3]) {
       r.kotak(["cat", "#e8ebee"], x - 0.36, x + 0.36, ...y(4.5, 5.05), 0.9, 2.5);
       r.kotak(["nyala", "#bfe3ff"], x - 0.26, x + 0.26, ...y(4.475, 4.5), 1.75, 2.2);
@@ -372,8 +401,8 @@ function isiPeron(benih: number, aksen: string, atap: (y: number) => number) {
       for (const z of [2.35, 2.1, 1.85]) r.kotak(HITAM, x + 0.2, x + 0.72, ...y(4.865, 4.88), z, z + 0.08);
     }
     for (const x of [-9, 9, -51.5, 51.5]) {
-      r.silinder(["cat", "#ddd7ca"], 0.22, 0.45, x, s * 4.8, 1.125, "z", 0.3);
-      semak(r, x, s * 4.8, 1.36, 1);
+      r.silinder(["cat", "#ddd7ca"], 0.22, 0.45, x, s * (4.8 + g), 1.125, "z", 0.3);
+      semak(r, x, s * (4.8 + g), 1.36, 1);
     }
     for (const e of [-1, 1]) {
       const [a, b] = e > 0 ? [6, 79] : [-79, -6];
@@ -386,11 +415,11 @@ function isiPeron(benih: number, aksen: string, atap: (y: number) => number) {
 
 const kubah = (t: number): [number, number] => [6.1 * Math.cos(t), 2.6 + 6 * Math.sin(t)];
 const SUDUT_KUBAH = Array.from({ length: 9 }, (_, i) => 0.17 + (i / 8) * 1.12);
-const KACA_BENING: Cat = ["bening", "#cfe4ef"];
+export const KACA_BENING: Cat = ["bening", "#cfe4ef"];
 const zKubah = (y: number) => 2.6 + 6 * Math.sqrt(1 - (y / 6.1) ** 2);
 function modernKasar(aksen: string) {
   const r = new Rakit();
-  alas(r);
+  alas(r, alasSisi(TATA.satu.sisi));
   for (const s of [-1, 1]) {
     const y = cermin(s);
     for (let i = 1; i < SUDUT_KUBAH.length; i++) {
@@ -455,66 +484,91 @@ const peronCetak: Cetak[] = [];
 export const peronBagian = (varian: number) =>
   (peronCetak[varian] ??=
     varian === VARIAN_PERON
-      ? jadi([modernKasar("#1f4e9c"), modernRinci("#1f4e9c"), isiPeron(varian, "#1f4e9c", zKubah)])
-      : jadi([peronKasar(AKSEN[varian]), rangkaKlasik(AKSEN[varian]), isiPeron(varian, AKSEN[varian], () => 5.42)]));
+      ? jadi([modernKasar("#1f4e9c"), modernRinci("#1f4e9c"), isiPeron(varian, "#1f4e9c", zKubah, TATA.satu.sisi)])
+      : jadi([
+          peronKasar(AKSEN[varian], TATA.satu.sisi),
+          rangkaKlasik(AKSEN[varian], TATA.satu.sisi),
+          isiPeron(varian, AKSEN[varian], () => 5.42, TATA.satu.sisi),
+        ]));
 
+const BAJA_TIANG: Cat = ["baja", "#858d95"];
+export function portal(r: Rakit, x: number, y: number, sepur: number[]) {
+  const W = BAJA_TIANG;
+  for (const t of [-y, y]) {
+    r.kotak(["cat", "#a5a39c"], x - 0.45, x + 0.45, t - 0.45, t + 0.45, 0, 0.5);
+    for (const [dx, dy] of [
+      [-0.2, -0.2],
+      [0.2, -0.2],
+      [-0.2, 0.2],
+      [0.2, 0.2],
+    ])
+      r.batang(W, [x + dx, t + dy, 0.5], [x + dx, t + dy, 8.1], 0.075);
+    for (let k = 0; k < 10; k++) {
+      const z = 0.5 + k * 0.76;
+      for (const d of [-0.2, 0.2]) {
+        r.batang(W, [x - 0.2, t + d, k % 2 ? z : z + 0.76], [x + 0.2, t + d, k % 2 ? z + 0.76 : z], 0.04);
+        r.batang(W, [x + d, t - 0.2, k % 2 ? z + 0.76 : z], [x + d, t + 0.2, k % 2 ? z : z + 0.76], 0.04);
+      }
+    }
+  }
+  const ujung = y + 0.2;
+  const n = Math.round((2 * ujung) / 0.85);
+  const l = (2 * ujung) / n;
+  for (const dx of [-0.2, 0.2]) {
+    for (const z of [7.4, 8.1]) r.batang(W, [x + dx, -ujung, z], [x + dx, ujung, z], 0.08);
+    for (let k = 0; k < n; k++) r.batang(W, [x + dx, -ujung + k * l, k % 2 ? 8.1 : 7.4], [x + dx, -ujung + (k + 1) * l, k % 2 ? 7.4 : 8.1], 0.045);
+  }
+  for (const t of sepur) {
+    r.batang(W, [x, t + 0.9, 7.4], [x, t + 0.9, 5.4], 0.07);
+    for (const z of [6.2, 5.4]) {
+      r.batang(W, [x, t + 0.9, z], [x, t + 0.3, z], 0.05);
+      r.silinder(["cat", "#7b4a2e"], 0.09, 0.3, x, t + 0.2, z);
+    }
+  }
+}
+export function sinyal(r: Rakit, x: number, y: number, e: number, belang = false) {
+  r.kotak(["cat", "#b9b6ae"], x - 0.3, x + 0.3, y - 0.3, y + 0.3, 0, 0.35);
+  if (belang) for (let k = 0; k < 8; k++) r.silinder(k % 2 ? HITAM : ["cat", "#e9b824"], 0.08, 0.42, x, y, 0.56 + k * 0.42, "z");
+  else r.silinder(BAJA_GELAP, 0.07, 4.4, x, y, 2.4, "z");
+  r.kotak(HITAM, x - 0.1, x + 0.1, y - 0.24, y + 0.24, 3.7, 5.0);
+  ["#35d06f", "#5a4a14", "#5b1512"].forEach((w, k) => {
+    r.silinder([k ? "cat" : "nyala", w], 0.12, 0.03, x + e * 0.115, y, 4.72 - k * 0.38, "x");
+    r.kotak(HITAM, x + (e > 0 ? 0.1 : -0.34), x + (e > 0 ? 0.34 : -0.1), y - 0.15, y + 0.15, 4.85 - k * 0.38, 4.88 - k * 0.38);
+  });
+}
 let gantri: Cetak | null = null;
 export const GANTRI = () => {
   if (gantri) return gantri;
   const r = new Rakit();
-  const W: Cat = ["baja", "#858d95"];
   for (const e of [-1, 1]) {
-    const x = e * (X_UJUNG + 7);
-    for (const s of [-1, 1]) {
-      const y = s * 6.6;
-      r.kotak(["cat", "#a5a39c"], x - 0.45, x + 0.45, y - 0.45, y + 0.45, 0, 0.5);
-      for (const [dx, dy] of [
-        [-0.2, -0.2],
-        [0.2, -0.2],
-        [-0.2, 0.2],
-        [0.2, 0.2],
-      ])
-        r.batang(W, [x + dx, y + dy, 0.5], [x + dx, y + dy, 8.1], 0.075);
-      for (let k = 0; k < 10; k++) {
-        const z = 0.5 + k * 0.76;
-        for (const d of [-0.2, 0.2]) {
-          r.batang(W, [x - 0.2, y + d, k % 2 ? z : z + 0.76], [x + 0.2, y + d, k % 2 ? z + 0.76 : z], 0.04);
-          r.batang(W, [x + d, y - 0.2, k % 2 ? z + 0.76 : z], [x + d, y + 0.2, k % 2 ? z : z + 0.76], 0.04);
-        }
-      }
-    }
-    for (const dx of [-0.2, 0.2]) {
-      for (const z of [7.4, 8.1]) r.batang(W, [x + dx, -6.8, z], [x + dx, 6.8, z], 0.08);
-      for (let k = 0; k < 16; k++) r.batang(W, [x + dx, -6.8 + k * 0.85, k % 2 ? 8.1 : 7.4], [x + dx, -5.95 + k * 0.85, k % 2 ? 7.4 : 8.1], 0.045);
-    }
-    r.batang(W, [x, 0.9, 7.4], [x, 0.9, 5.4], 0.07);
-    for (const z of [6.2, 5.4]) {
-      r.batang(W, [x, 0.9, z], [x, 0.3, z], 0.05);
-      r.silinder(["cat", "#7b4a2e"], 0.09, 0.3, x, 0.2, z);
-    }
-    const [xs, ys] = [e * (X_UJUNG + 5.4), e * 3.6];
-    r.kotak(["cat", "#b9b6ae"], xs - 0.3, xs + 0.3, ys - 0.3, ys + 0.3, 0, 0.35);
-    r.silinder(BAJA_GELAP, 0.07, 4.4, xs, ys, 2.4, "z");
-    r.kotak(HITAM, xs - 0.1, xs + 0.1, ys - 0.24, ys + 0.24, 3.7, 5.0);
-    ["#35d06f", "#5a4a14", "#5b1512"].forEach((w, k) => {
-      r.silinder([k ? "cat" : "nyala", w], 0.12, 0.03, xs + e * 0.115, ys, 4.72 - k * 0.38, "x");
-      r.kotak(HITAM, xs + (e > 0 ? 0.1 : -0.34), xs + (e > 0 ? 0.34 : -0.1), ys - 0.15, ys + 0.15, 4.85 - k * 0.38, 4.88 - k * 0.38);
-    });
+    portal(r, e * (X_UJUNG + 7), 6.6, [0]);
+    sinyal(r, e * (X_UJUNG + 5.4), e * 3.6, e);
   }
   return (gantri = jadi([r]));
 };
 
 export const LAMPU_PERON = new THREE.MeshBasicMaterial({ color: "#9aa0a6", toneMapped: false });
-let berkasPeron: THREE.BufferGeometry | null = null;
-export const BERKAS_PERON = () =>
-  (berkasPeron ??= mergeGeometries(
-    [-1, 1].flatMap((s) =>
-      rentang(-54, 54, 6).map((x) => new THREE.CylinderGeometry(1.75, 0.24, 4.2, 12, 1, true).rotateX(-Math.PI / 2).translate(x, s * 2.7, 3.08)),
-    ),
-  ));
-let lampuPeronGeo: THREE.BufferGeometry | null = null;
-export const LAMPU_PERON_GEO = () =>
-  (lampuPeronGeo ??= mergeGeometries([-1, 1].flatMap((s) => rentang(-54, 54, 6).map((x) => new THREE.BoxGeometry(1.3, 0.1, 0.05).translate(x, s * 2.7, 5.2)))));
+const LETAK_LAMPU: Record<KunciTata, number[]> = { satu: [-2.7, 2.7], dua: [-2.7 - SEPUR, 2.7 + SEPUR], empat: [-2.7 - SEPUR - BELOK, -5.7, 5.7] };
+const perLampu = (tata: KunciTata, bentuk: (x: number, y: number) => THREE.BufferGeometry) =>
+  mergeGeometries(LETAK_LAMPU[tata].flatMap((y) => rentang(-54, 54, 6).map((x) => bentuk(x, y))));
+const berkasPeron = new Map<KunciTata, THREE.BufferGeometry>();
+export const BERKAS_PERON = (tata: KunciTata) => {
+  let g = berkasPeron.get(tata);
+  if (!g) {
+    g = perLampu(tata, (x, y) => new THREE.CylinderGeometry(1.75, 0.24, 4.2, 12, 1, true).rotateX(-Math.PI / 2).translate(x, y, 3.08));
+    berkasPeron.set(tata, g);
+  }
+  return g;
+};
+const lampuPeronGeo = new Map<KunciTata, THREE.BufferGeometry>();
+export const LAMPU_PERON_GEO = (tata: KunciTata) => {
+  let g = lampuPeronGeo.get(tata);
+  if (!g) {
+    g = perLampu(tata, (x, y) => new THREE.BoxGeometry(1.3, 0.1, 0.05).translate(x, y, 5.2));
+    lampuPeronGeo.set(tata, g);
+  }
+  return g;
+};
 
 const MODUL = 12;
 const L_LANTAI = 1024;
@@ -631,16 +685,33 @@ function lukisLantai() {
   return tex;
 }
 
-let bahanLantai: THREE.MeshStandardMaterial | null = null;
-const lantai = new Map<boolean, { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial }>();
-export const LANTAI = (beratap: boolean) => {
-  const ada = lantai.get(beratap);
+let teksturLantai: THREE.Texture | null = null;
+const bahanLantai = new Map<KunciTata, THREE.MeshStandardMaterial>();
+const LANTAI_PULAU = 3.5;
+const ATAP_PULAU: [number, number][] = [
+  [1.5, 5.24],
+  [LANTAI_PULAU, 5.76],
+];
+const lantai = new Map<string, { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial }>();
+export const LANTAI = (tata: KunciTata, beratap: boolean) => {
+  const kunci = `${tata}|${beratap}`;
+  const ada = lantai.get(kunci);
   if (ada) return ada;
   const pos: number[] = [];
   const uv: number[] = [];
   const indeks: number[] = [];
-  const petak = (x0: number, x1: number, a: [number, number], b: [number, number], baris: number, yBaris: number) => {
-    for (const s of [1, -1]) {
+  const { sisi, pulau } = TATA[tata];
+  const bidang = [
+    ...sisi.map(([s, g]) => ({ s, g, sampai: 5.25, atap: PENAMPANG })),
+    ...(pulau
+      ? [-1, 1].flatMap((s) => [
+          { s, g: SEPUR, sampai: LANTAI_PULAU, atap: ATAP_PULAU },
+          { s: -s, g: -SEPUR - BELOK, sampai: LANTAI_PULAU, atap: ATAP_PULAU },
+        ])
+      : []),
+  ];
+  for (const { s, g, sampai, atap } of bidang) {
+    const petak = (x0: number, x1: number, a: [number, number], b: [number, number], baris: number, yBaris: number) => {
       const n = pos.length / 3;
       for (const [x, [y, z]] of [
         [x0, a],
@@ -648,43 +719,48 @@ export const LANTAI = (beratap: boolean) => {
         [x1, b],
         [x0, b],
       ] as [number, [number, number]][]) {
-        pos.push(s * x, s * y, z + 0.008);
+        pos.push(s * x, s * (y + g), z + 0.008);
         uv.push(-x / MODUL, 1 - (baris + (y - yBaris) * PX) / L_LANTAI);
       }
       indeks.push(n, n + 1, n + 2, n, n + 2, n + 3);
-    }
-  };
-  for (const [x0, x1, baris] of [
-    [-X_UJUNG, -X_ATAP, BARIS_TERBUKA],
-    [-X_ATAP, X_ATAP, BARIS_TEDUH],
-    [X_ATAP, X_UJUNG, BARIS_TERBUKA],
-  ])
-    petak(x0, x1, [1.75, 0.9], [5.25, 0.9], baris, Y_LANTAI);
-  if (beratap) for (let i = 1; i < PENAMPANG.length; i++) petak(-X_ATAP, X_ATAP, PENAMPANG[i - 1], PENAMPANG[i], BARIS_ATAP, Y_ATAP);
+    };
+    for (const [x0, x1, baris] of [
+      [-X_UJUNG, -X_ATAP, BARIS_TERBUKA],
+      [-X_ATAP, X_ATAP, BARIS_TEDUH],
+      [X_ATAP, X_UJUNG, BARIS_TERBUKA],
+    ])
+      petak(x0, x1, [1.75, 0.9], [sampai, 0.9], baris, Y_LANTAI);
+    if (beratap) for (let i = 1; i < atap.length; i++) petak(-X_ATAP, X_ATAP, atap[i - 1], atap[i], BARIS_ATAP, Y_ATAP);
+  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(indeks);
   geo.computeVertexNormals();
-  bahanLantai ??= poles(
-    new THREE.MeshStandardMaterial({
-      map: lukisLantai(),
-      roughness: 0.46,
-      metalness: 0.04,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    }),
-  );
-  const baru = { geo, mat: bahanLantai };
-  lantai.set(beratap, baru);
+  let mat = bahanLantai.get(tata);
+  if (!mat) {
+    mat = poles(
+      new THREE.MeshStandardMaterial({
+        map: (teksturLantai ??= lukisLantai()),
+        roughness: 0.46,
+        metalness: 0.04,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+      tata,
+    );
+    bahanLantai.set(tata, mat);
+  }
+  const baru = { geo, mat };
+  lantai.set(kunci, baru);
   return baru;
 };
 
 const PUTIH: Cat = ["cat", "#fbf6ea"];
 const DINDING: Cat = ["cat", "#efe5d1"];
-const LOGAM_PUTIH: Cat = ["baja", "#e6e9ec"];
-const diDinding = (x: number, y: number, z: number, h: number) =>
+export const LOGAM_PUTIH: Cat = ["baja", "#e6e9ec"];
+export const diDinding = (x: number, y: number, z: number, h: number) =>
   geser(x, y, z)
     .multiply(new THREE.Matrix4().makeRotationZ(h > 0 ? Math.PI : 0))
     .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
@@ -694,10 +770,10 @@ const lengkung = (l: number, t: number) =>
     .lineTo(l / 2, 0)
     .lineTo(l / 2, t - l / 2)
     .absarc(0, t - l / 2, l / 2, 0, Math.PI, false);
-const tarik = (bentuk: THREE.Shape, dalam: number) => new THREE.ExtrudeGeometry(bentuk, { depth: dalam, bevelEnabled: false, curveSegments: 8 });
-const poligon = (p: [number, number][]) => new THREE.Shape(p.map(([x, y]) => new THREE.Vector2(x, y)));
+export const tarik = (bentuk: THREE.Shape, dalam: number) => new THREE.ExtrudeGeometry(bentuk, { depth: dalam, bevelEnabled: false, curveSegments: 8 });
+export const poligon = (p: [number, number][]) => new THREE.Shape(p.map(([x, y]) => new THREE.Vector2(x, y)));
 
-function jendela(r: Rakit, x: number, y: number, z: number, h: number, l: number, t: number) {
+export function jendela(r: Rakit, x: number, y: number, z: number, h: number, l: number, t: number) {
   r.geo(PUTIH, tarik(lengkung(l + 0.36, t + 0.18), 0.07), diDinding(x, y, z, h));
   r.geo(KACA, new THREE.ShapeGeometry(lengkung(l, t), 8), diDinding(x, y + h * 0.085, z, h));
   const [a, b] = h > 0 ? [y + 0.07, y + 0.11] : [y - 0.11, y - 0.07];
@@ -715,7 +791,7 @@ function jendelaSamping(r: Rakit, x: number, h: number, y: number, z: number, l:
   r.kotak(["cat", "#cfc6b3"], ...luar(0, 0.22), y - l / 2 - 0.25, y + l / 2 + 0.25, z - 0.3, z - 0.16);
 }
 
-function mobil(r: Rakit, x: number, y: number, putar: number, warna: string) {
+export function mobil(r: Rakit, x: number, y: number, putar: number, warna: string) {
   const M = geser(x, y, 0.06).multiply(new THREE.Matrix4().makeRotationZ(putar));
   const pasang = (w: Cat, g: THREE.BufferGeometry, m: THREE.Matrix4) => r.geo(w, g, M.clone().multiply(m));
   pasang(
@@ -754,7 +830,7 @@ function mobil(r: Rakit, x: number, y: number, putar: number, warna: string) {
   }
 }
 
-function motor(r: Rakit, x: number, y: number, putar: number, warna: string) {
+export function motor(r: Rakit, x: number, y: number, putar: number, warna: string) {
   const M = geser(x, y, 0.06).multiply(new THREE.Matrix4().makeRotationZ(putar));
   const pasang = (w: Cat, g: THREE.BufferGeometry, m: THREE.Matrix4) => r.geo(w, g, M.clone().multiply(m));
   for (const dx of [-0.62, 0.62]) pasang(["cat", "#17181a"], new THREE.CylinderGeometry(0.29, 0.29, 0.1, 12), geser(dx, 0, 0.29));
@@ -778,11 +854,11 @@ function motor(r: Rakit, x: number, y: number, putar: number, warna: string) {
   pasang(["cat", "#2a2c30"], new THREE.BoxGeometry(0.05, 0.62, 0.05), geser(0.46, 0, 1.05));
 }
 
-function lampuTaman(r: Rakit, x: number, y: number) {
+export function lampuTaman(r: Rakit, x: number, y: number) {
   r.silinder(BAJA_GELAP, 0.09, 4.3, x, y, 2.2, "z", 0.05);
   r.geo(["nyala", "#ffedc4"], new THREE.IcosahedronGeometry(0.24, 1), geser(x, y, 4.5));
 }
-function pohonHalaman(r: Rakit, x: number, y: number) {
+export function pohonHalaman(r: Rakit, x: number, y: number) {
   r.kotak(["cat", "#a59d8d"], x - 0.8, x + 0.8, y - 0.8, y + 0.8, 0, 0.35);
   r.silinder(["cat", "#6b4f37"], 0.16, 2.6, x, y, 1.3, "z", 0.11);
   semak(r, x, y, 2.5, 4);

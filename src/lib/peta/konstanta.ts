@@ -1,5 +1,3 @@
-import type { ExpressionSpecification } from "maplibre-gl";
-
 export const LEBAR_KORIDOR_KM = 4;
 export const ZOOM_LABEL_DETAIL = 12;
 export const ZOOM_IKON_STASIUN = 14;
@@ -7,7 +5,6 @@ export const ZOOM_CCTV = 14;
 export const KOSONG = { type: "FeatureCollection" as const, features: [] };
 
 export const GESER: Record<string, number> = { yia: -3.5, kebumen: 3.5 };
-export const GESER_ZOOM: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 14, ["get", "geser"], 16, 0];
 
 export const ZOOM_3D = 15;
 export const KELILING_BUMI = 40_075_016.686;

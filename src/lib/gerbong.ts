@@ -1,6 +1,6 @@
 export type KunciGaya = "krl" | "kfw" | "jr205" | "tm7000" | "cli125" | "prameks" | "yia" | "mrt" | "jbdb" | "lrtj";
 export const KRL: KunciGaya[] = ["krl", "kfw", "jr205", "tm7000", "cli125"];
-type Kereta3d = { gaya: KunciGaya; pintu: number; laju: number; jejak: [number, number][]; no?: string };
+type Kereta3d = { gaya: KunciGaya; pintu: number; laju: number; jejak: [number, number][]; no?: string; geser?: (titik: [number, number]) => number };
 type Xy = [number, number];
 export type Skala = { panjang: number; lebar: number };
 
@@ -99,16 +99,20 @@ export function gerbong3d(kereta: Kereta3d[], skala: Skala = { panjang: 1, lebar
     for (let i = 0; i < n; i++) {
       const F = titikJejak(p, i * (P + C));
       const B = titikJejak(p, i * (P + C) + P);
-      const dx = F[0] - B[0];
-      const dy = F[1] - B[1];
       const M = titikJejak(p, i * (P + C) + P / 2);
-      const [lng, lat] = balik(M);
+      const l = Math.hypot(F[0] - B[0], F[1] - B[1]) || 1;
+      const kanan = [(F[1] - B[1]) / l, (B[0] - F[0]) / l];
+      const [[fx, fy], [bx, by], tengah] = [F, B, M].map((t): Xy => {
+        const g = k.geser?.(balik(t)) ?? 0;
+        return [t[0] + kanan[0] * g, t[1] + kanan[1] * g];
+      });
+      const [lng, lat] = balik(tengah);
       let belok = Math.atan2(F[1] - M[1], F[0] - M[0]) - Math.atan2(M[1] - B[1], M[0] - B[0]);
       if (belok > Math.PI) belok -= 2 * Math.PI;
       if (belok < -Math.PI) belok += 2 * Math.PI;
       const miring = Math.max(-0.07, Math.min(0.07, -2.5 * belok));
       const jenis: JenisGerbong = i === 0 ? "depan" : i === n - 1 ? "belakang" : berpantograf(k.gaya, i) ? "panto" : "tengah";
-      pose.push({ gaya: k.gaya, jenis, lng, lat, arah: Math.atan2(dy, dx), pintu: k.pintu, miring, laju: k.laju, urut: i, no: k.no });
+      pose.push({ gaya: k.gaya, jenis, lng, lat, arah: Math.atan2(fy - by, fx - bx), pintu: k.pintu, miring, laju: k.laju, urut: i, no: k.no });
     }
   }
   return pose;

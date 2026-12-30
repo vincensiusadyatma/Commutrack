@@ -6,6 +6,7 @@ import { hariLayanan, type Hari } from "./hari";
 import { waktu } from "./jam";
 import type { Langkah, Pindah } from "./perjalanan";
 import { frekuensiJam, intervalMenit, type Garis, type Jadwal, type Stasiun, type Trip } from "./posisi";
+import { BELOK_DI } from "./sepur";
 import { tarifMrt, tarifJarak, tulisTarif, type Harga } from "./tarif";
 
 export type GrupSistem = "semua" | "krl" | "mrt" | "lrt";
@@ -16,6 +17,7 @@ export type Sumber = {
   atribusi: string;
   legenda: "ke" | "layanan";
   tarifDariJarak: boolean;
+  ganda?: boolean;
   stasiun: Record<string, Stasiun[]>;
   trip: Trip[];
   rel: Record<string, Garis[]>;
@@ -52,6 +54,16 @@ function buatDasar(s: Sumber) {
   const RUTE = s.rute;
   const stasiunRute = (rute: string): Stasiun[] => STASIUN[rute] ?? [];
   const relRute = (rute: string): Garis[] | undefined => REL[rute];
+  const ganda = Boolean(s.ganda);
+  const belok = new Map(
+    RUTE.map((r) => [
+      r.id,
+      stasiunRute(r.id).flatMap((x, i): Garis => {
+        const titik = REL[r.id]?.[i]?.[0] ?? REL[r.id]?.[i - 1]?.at(-1);
+        return ganda && titik && BELOK_DI[r.id]?.includes(x.kode) ? [titik] : [];
+      }),
+    ]),
+  );
 
   const SEMUA_STASIUN: Stasiun[] = [
     ...new Map(
@@ -185,6 +197,8 @@ function buatDasar(s: Sumber) {
     cctvDekat,
     stasiunRute,
     relRute,
+    ganda,
+    belokRute: (rute: string): Garis => belok.get(rute) ?? [],
     nomorRuas: (g: Garis) => nomorRuas.get(g),
     warnaRute,
     gayaRute,
@@ -249,6 +263,7 @@ const MUAT = {
       atribusi: "Jadwal: Tribun Jogja, Harian Jogja, detikJateng, 168Railway",
       legenda: "ke",
       tarifDariJarak: false,
+      ganda: true,
       stasiun: j.default.stasiun as Record<string, Stasiun[]>,
       trip: j.default.trip as Trip[],
       rel: r.default as unknown as Record<string, Garis[]>,

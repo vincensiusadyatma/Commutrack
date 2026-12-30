@@ -5,6 +5,7 @@ import { BAHAN_BERKAS, BAYANGAN, KUAT_BERKAS, SOROT } from "./properti";
 import * as THREE from "three";
 import { arahCahaya, faktorSenja, faktorSiang, redup } from "@/lib/langit";
 import { GPU_LEMAH } from "@/lib/peta/mutu";
+import { KUNCI_TATA } from "@/lib/sepur";
 
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
   /if \( frustumTest \) \{\s+vec2 texelSize[\s\S]*?\) \* 0\.2;/,
@@ -172,7 +173,7 @@ export function buatCahaya(scene: THREE.Scene, gelap: boolean) {
       .lerp(TEPI_SENJA, 0.75 * senja)
       .multiplyScalar(tema * (0.4 + 0.15 * f + 0.5 * senja));
     const { kaca, ruang, kabin } = BAHAN();
-    for (const k of [kaca, bahanStasiun(kaca)] as THREE.MeshStandardMaterial[]) {
+    for (const k of [kaca, ...KUNCI_TATA.map((t) => bahanStasiun(kaca, t))] as THREE.MeshStandardMaterial[]) {
       k.emissive.copy(KACA_SIANG).lerp(KACA_MALAM, malam);
       k.emissiveIntensity = 1 - 0.45 * malam;
     }

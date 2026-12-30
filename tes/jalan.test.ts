@@ -75,30 +75,33 @@ test("koordinat lokal dan dunia saling membalik", () => {
 });
 
 test("tinggi lantai mengikuti peron, landaian, dan ruang tunggu", () => {
-  const p = { ...PERON[0], besar: true, modern: false };
+  const p = { ...PERON[0], besar: true, modern: false, jawa: undefined };
   assert.equal(lantai(p, 0, 4), 0.9);
   assert.equal(lantai(p, 90, 4), 0);
   assert.ok(lantai(p, 82, 4) > 0.3 && lantai(p, 82, 4) < 0.6);
   assert.equal(lantai(p, 0, -10), 0.6);
   assert.equal(lantai({ ...p, modern: true }, 0, -10), 0);
+  const jawa = PERON.find((x) => x.jawa?.sepur === 4)!;
+  for (const y of [-12, -5.7, 5.7]) assert.equal(lantai(jawa, 0, y), 0.9);
+  for (const y of [-9.2, 0, 9.2]) assert.equal(lantai(jawa, 0, y), 0);
 });
 
 test("pejalan berhenti di tepi peron dan di pagar", () => {
-  const p = PERON[0];
+  const p = PERON.find((x) => x.jawa?.sepur === 2)!;
   const j = pejalanDi(PERON, p);
-  letakkan(j, p, 18, -2.6, Math.PI / 2);
+  letakkan(j, p, 18, -4.8, Math.PI / 2);
   j.maju = 1;
   jalankan(j, dunia(), 3);
-  assert.ok(Math.abs(keLokal(p, j)[1] + 1.95) < 0.01);
-  letakkan(j, p, 20, 2.6, Math.PI / 2);
+  assert.ok(Math.abs(keLokal(p, j)[1] + 4.15) < 0.01);
+  letakkan(j, p, 20, 4.8, Math.PI / 2);
   jalankan(j, dunia(), 4);
-  assert.ok(Math.abs(keLokal(p, j)[1] - 4.86) < 0.01);
+  assert.ok(Math.abs(keLokal(p, j)[1] - 7.06) < 0.01);
 });
 
 test("lari lebih cepat daripada jalan", () => {
   const tempuh = (lari: boolean) => {
     const j = pejalanDi(PERON, PERON[0]);
-    letakkan(j, PERON[0], -30, 2.6);
+    letakkan(j, PERON[0], -30, 4.8);
     Object.assign(j, { maju: 1, lari });
     jalankan(j, dunia(), 5);
     return keLokal(PERON[0], j)[0] + 30;
@@ -109,20 +112,20 @@ test("lari lebih cepat daripada jalan", () => {
 });
 
 test("pintu gedung membawa masuk dan keluar dengan layar gelap sebentar", () => {
-  const p = PERON.find((x) => !x.modern && x.besar)!;
+  const p = PERON.find((x) => x.jawa?.gedung === "limasan")!;
   const j = pejalanDi(PERON, p);
-  letakkan(j, p, 0, -23, Math.PI / 2);
+  letakkan(j, p, 0, -30, Math.PI / 2);
   j.maju = 1;
   let gelap = 0;
   jalankan(j, dunia(), 6, () => {
     gelap = Math.max(gelap, j.gelap);
-    return keLokal(p, j)[1] > -6;
+    return keLokal(p, j)[1] > -15.5;
   });
   assert.ok(gelap > 0.9);
-  assert.ok(keLokal(p, j)[1] > -7);
-  letakkan(j, p, 12, -24, Math.PI / 2);
+  assert.ok(keLokal(p, j)[1] > -16.2);
+  letakkan(j, p, 12, -31, Math.PI / 2);
   jalankan(j, dunia(), 6);
-  assert.ok(keLokal(p, j)[1] < -19.5);
+  assert.ok(keLokal(p, j)[1] < -26);
 });
 
 test("masuk kereta dengan berjalan lewat pintu yang terbuka", () => {
@@ -244,7 +247,7 @@ test("ikut kereta ke stasiun berikutnya, lalu turun ke peron", () => {
   jalankan(j, tiba, 1);
   const [x, y] = keLokal(peronDi(2), j);
   assert.equal(j.naik, null);
-  assert.ok(Math.abs(x) < 80 && Math.abs(y) > 1.9 && Math.abs(y) < 5.1, `${x}, ${y}`);
+  assert.ok(Math.abs(x) < 80 && lantai(peronDi(2), x, y) === 0.9, `${x}, ${y}`);
 });
 
 test("kereta yang selesai bertugas menurunkan penumpangnya", () => {

@@ -795,6 +795,7 @@
       "no": "YIA-X 01",
       "rute": "yia",
       "tujuan": "Bandara YIA",
+      "telat": 0.2,
       "jam": [
         "06:00",
         "06:35"

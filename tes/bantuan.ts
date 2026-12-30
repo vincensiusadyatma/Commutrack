@@ -9,7 +9,7 @@ const jabodetabek = baca("jadwal-jabodetabek");
 const jateng = baca("jadwal");
 
 export const susunJabodetabek = penyusunHari({ ...umum, ...jabodetabek, tarifDariJarak: true, rel: baca("rel-jabodetabek") } as Sumber);
-export const susunJateng = penyusunHari({ ...umum, ...jateng, rute: RUTE, tarifDariJarak: false, rel: baca("rel") } as Sumber);
+export const susunJateng = penyusunHari({ ...umum, ...jateng, rute: RUTE, tarifDariJarak: false, ganda: true, rel: baca("rel") } as Sumber);
 
 export const wib = (teks: string) => new Date(`${teks}:00+07:00`);
 export const menit = (jam: string) => {

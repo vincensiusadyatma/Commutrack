@@ -1,4 +1,4 @@
-import { ZOOM_LABEL_DETAIL, KOSONG, GESER_ZOOM, mpp, PALET } from "@/lib/peta/konstanta";
+import { ZOOM_LABEL_DETAIL, KOSONG, mpp, PALET } from "@/lib/peta/konstanta";
 import type { ExpressionSpecification, FilterSpecification, GeoJSONSourceSpecification } from "maplibre-gl";
 import { memo } from "react";
 import { Layer, Source } from "react-map-gl/maplibre";
@@ -7,6 +7,7 @@ import type { arahCahaya } from "@/lib/langit";
 import type { lahanStasiun } from "@/lib/peta/geo";
 import { bayangGedung, GEDUNG_DEKAT, geserBayangan, gradasi, type Suasana, TINGGI_GEDUNG } from "@/lib/peta/gaya";
 import { GPU_LEMAH } from "@/lib/peta/mutu";
+import { BELOK, LINTANG, pxSepur, SEPUR } from "@/lib/sepur";
 
 const meterPx = (m: number, min = 0) =>
   [
@@ -16,6 +17,25 @@ const meterPx = (m: number, min = 0) =>
     ...[15, 16, 17, 18, 20, 22].flatMap((z) => [z, Math.sign(m) * Math.max(min, (Math.abs(m) * skalaZoom(z).lebar) / mpp(z, -7.5))]),
   ] as ExpressionSpecification;
 const LEBAR_SEPUR = 1.067;
+const LEBAR_KERIKIL = { tunggal: 3.4, ganda: 4.6 };
+const tiapZoom = (dari: number, isi: (z: number) => ExpressionSpecification | number) =>
+  [
+    "interpolate",
+    ["exponential", 2],
+    ["zoom"],
+    ...Array.from({ length: 2 * (22 - dari) + 1 }, (_, i) => dari + i / 2).flatMap((z) => [z, isi(z)]),
+  ] as ExpressionSpecification;
+const geserRel = (tiga: boolean, samping = 0) =>
+  tiapZoom(15, (z) => {
+    const { utama, belok } = pxSepur(z, tiga);
+    const px = 1 / mpp(z, LINTANG);
+    return ["+", samping * skalaZoom(z).lebar * px, ["*", ["get", "utama"], ["+", utama - SEPUR * px, ["*", ["get", "bagian"], belok - BELOK * px]]]];
+  });
+const susunGeserRute = (tiga: boolean) =>
+  tiapZoom(11, (z) => ["+", ["*", ["get", "geser"], Math.min(1, Math.max(0, (16 - z) / 2))], ["*", ["get", "sisi"], pxSepur(z, tiga).utama]]);
+const GESER_RUTE = { datar: susunGeserRute(false), miring: susunGeserRute(true) };
+const GESER_REL = { datar: geserRel(false), miring: geserRel(true) };
+const GESER_BATANG = [-1, 1].map((sisi) => ({ datar: geserRel(false, (sisi * LEBAR_SEPUR) / 2), miring: geserRel(true, (sisi * LEBAR_SEPUR) / 2) }));
 const TEBAL_ATAP = 0.7;
 const JARAK_LAHAN_M = 14;
 const OPAS_PILIHAN: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 15.5, 1, 16.5, 0.45];
@@ -23,6 +43,7 @@ const OPAS_PILIHAN: ExpressionSpecification = ["interpolate", ["linear"], ["zoom
 type Props = {
   pal: (typeof PALET)["terang" | "gelap"];
   tiga: boolean;
+  ganda: boolean;
   berjalan: boolean;
   lahan: ReturnType<typeof lahanStasiun> | null;
   suasana: Suasana;
@@ -39,6 +60,7 @@ type Props = {
 export default memo(function LapisanPeta({
   pal,
   tiga,
+  ganda,
   berjalan,
   lahan,
   suasana,
@@ -51,6 +73,8 @@ export default memo(function LapisanPeta({
   lebarFrek,
   jalur,
 }: Props) {
+  const sudut = tiga ? "miring" : "datar";
+  const geserRute = GESER_RUTE[sudut];
   const saring: FilterSpecification = jalur ? ["==", ["get", "kunci"], jalur] : ["has", "kunci"];
   const warna = (jenis: "gedung" | "atap", i: 0 | 1 | 2) => gradasi(PALET.terang[jenis][i], PALET.gelap[jenis][i], suasana);
   const diLuarStasiun: ExpressionSpecification = lahan ? [">", ["distance", lahan], JARAK_LAHAN_M] : ["all"];
@@ -131,7 +155,7 @@ export default memo(function LapisanPeta({
           id="rute-tepi"
           type="line"
           filter={saring}
-          paint={{ "line-color": pal.rutePinggir, "line-width": rutePilih ? 7 : ["+", lebarFrek, 2.5], "line-offset": GESER_ZOOM }}
+          paint={{ "line-color": pal.rutePinggir, "line-width": rutePilih ? 7 : ["+", lebarFrek, 2.5], "line-offset": geserRute }}
         />
         <Layer
           id="rute-garis"
@@ -139,7 +163,7 @@ export default memo(function LapisanPeta({
           filter={saring}
           paint={{
             "line-color": ["get", "warna"],
-            "line-offset": GESER_ZOOM,
+            "line-offset": geserRute,
             "line-width": rutePilih ? ["case", dipilih, 6, 4] : lebarFrek,
             "line-opacity": rutePilih ? ["case", dipilih, 0, 0.35] : 0.85,
           }}
@@ -151,7 +175,12 @@ export default memo(function LapisanPeta({
           type="line"
           minzoom={15.5}
           layout={{ "line-join": "round" }}
-          paint={{ "line-color": pal.kerikil, "line-width": meterPx(3.4), "line-opacity": ["interpolate", ["linear"], ["zoom"], 15.5, 0, 16.2, 1] }}
+          paint={{
+            "line-color": pal.kerikil,
+            "line-width": meterPx(ganda ? LEBAR_KERIKIL.ganda : LEBAR_KERIKIL.tunggal),
+            "line-offset": GESER_REL[sudut],
+            "line-opacity": ["interpolate", ["linear"], ["zoom"], 15.5, 0, 16.2, 1],
+          }}
         />
         <Layer
           id="rel-bantalan"
@@ -160,11 +189,12 @@ export default memo(function LapisanPeta({
           paint={{
             "line-color": pal.bantalan,
             "line-width": meterPx(2.4),
+            "line-offset": GESER_REL[sudut],
             "line-dasharray": [0.09, 0.16],
             "line-opacity": ["interpolate", ["linear"], ["zoom"], 17, 0, 17.5, 1],
           }}
         />
-        {[-1, 1].map((sisi) => (
+        {[-1, 1].map((sisi, i) => (
           <Layer
             key={sisi}
             id={`rel-batang-${sisi}`}
@@ -174,7 +204,7 @@ export default memo(function LapisanPeta({
             paint={{
               "line-color": pal.rel,
               "line-width": meterPx(0.12, 1),
-              "line-offset": meterPx((sisi * LEBAR_SEPUR) / 2),
+              "line-offset": GESER_BATANG[i][sudut],
               "line-opacity": ["interpolate", ["linear"], ["zoom"], 15.5, 0, 16.2, 1],
             }}
           />
@@ -186,21 +216,21 @@ export default memo(function LapisanPeta({
           type="line"
           filter={["==", ["get", "jenis"], "lewat"]}
           layout={{ "line-cap": "round", "line-join": "round" }}
-          paint={{ "line-color": pal.ruteLewat, "line-width": 4, "line-dasharray": [1, 1.6], "line-offset": GESER_ZOOM, "line-opacity": OPAS_PILIHAN }}
+          paint={{ "line-color": pal.ruteLewat, "line-width": 4, "line-dasharray": [1, 1.6], "line-offset": geserRute, "line-opacity": OPAS_PILIHAN }}
         />
         <Layer
           id="pilihan-depan-tepi"
           type="line"
           filter={["==", ["get", "jenis"], "depan"]}
           layout={{ "line-cap": "round", "line-join": "round" }}
-          paint={{ "line-color": pal.rutePinggir, "line-width": 11, "line-offset": GESER_ZOOM, "line-opacity": OPAS_PILIHAN }}
+          paint={{ "line-color": pal.rutePinggir, "line-width": 11, "line-offset": geserRute, "line-opacity": OPAS_PILIHAN }}
         />
         <Layer
           id="pilihan-depan"
           type="line"
           filter={["==", ["get", "jenis"], "depan"]}
           layout={{ "line-cap": "round", "line-join": "round" }}
-          paint={{ "line-color": ["get", "warna"], "line-width": 7, "line-offset": GESER_ZOOM, "line-opacity": OPAS_PILIHAN }}
+          paint={{ "line-color": ["get", "warna"], "line-width": 7, "line-offset": geserRute, "line-opacity": OPAS_PILIHAN }}
         />
       </Source>
       <Source id="stasiun" type="geojson" data={titikStasiun}>

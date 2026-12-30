@@ -93,7 +93,7 @@ export function* cariPerlintasan(map: MaplibreMap, rel: [number, number][][], pe
         const arahJalan = Math.atan2(ry, rx * kx);
         if (Math.abs(Math.sin(arahJalan - arahRel)) < 0.35) continue;
         if (hasil.some((h) => meter(h.lng - lng, h.lat - lat) < 30)) continue;
-        if (peron.some((h) => meter(h.lng - lng, h.lat - lat) < 100)) continue;
+        if (peron.some((h) => meter(h.lng - lng, h.lat - lat) < (h.jawa?.sepur === 4 ? 150 : 100))) continue;
         if (layang.some((g) => g.some((x, j) => j > 0 && keSeg(lng, lat, g[j - 1], x) < 15))) continue;
         hasil.push({ lng, lat, jalan: arahJalan, rel: arahRel });
         baru = true;

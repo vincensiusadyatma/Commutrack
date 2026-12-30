@@ -220,7 +220,7 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
     if (!model) muat3d();
     if (!model && modul3d && map.getLayer("rute-garis")) {
       if (map.getLayer(ID_MODEL)) map.removeLayer(ID_MODEL);
-      model = modul3d.lapisanKereta3d(ID_MODEL, gelapRef.current);
+      model = modul3d.lapisanKereta3d(ID_MODEL, gelapRef.current, d.ganda);
       modelPeta.set(map, model);
       const contoh = [...new Set(d.RUTE.map((x) => d.gayaRute(x.id)))].map((gaya) => ({
         gaya,
@@ -254,7 +254,7 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
     if (model && peronUntuk !== model) {
       model.aturPeron(geoWilayah(d).PERON);
       model.aturKawat(geoWilayah(d).KAWAT);
-      model.aturRel(geoWilayah(d).SEMUA_REL);
+      model.aturRel(geoWilayah(d).REL_NYATA);
       model.aturPalang(palang);
       model.aturPohon([...pohon.values()]);
       peronUntuk = model;
@@ -401,7 +401,7 @@ export function mulaiAnimasi(d: Data, r: RefPeta) {
     }
     if (!kanvas) {
       peta = map;
-      kanvas = kanvasKereta(map, d);
+      kanvas = kanvasKereta(map, d, () => tigaRef.current);
       map.on("render", gambar2d);
     }
     const tiga = tigaRef.current;

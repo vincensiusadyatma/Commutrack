@@ -3,14 +3,25 @@ import type { Data } from "@/lib/data";
 import { gerbong3d, JARAK_GERBONG, jejakKepala, PANJANG, panjangRangkaian, setengahKereta, skalaZoom, type Skala } from "@/lib/gerbong";
 import { mercX, mercY } from "@/lib/langit";
 import { jejak, kedepan, type Aktif } from "@/lib/posisi";
+import { antara, bagianBelok, BELOK, type GeserSepur, pxSepur, SEPUR } from "@/lib/sepur";
 import { mpp } from "./konstanta";
 import { GPU_LEMAH } from "./mutu";
 
-export const poseKereta = (kereta: Aktif[], skala: Skala, d: Data, panjang: number, jumlah?: number) =>
+const diSepur = (d: Data, rute: string, { utama, belok }: GeserSepur) => {
+  if (!d.ganda) return undefined;
+  const stasiun = d.belokRute(rute);
+  return ([lng, lat]: [number, number]) => {
+    const kx = Math.cos((lat * Math.PI) / 180);
+    return utama + belok * Math.max(0, ...stasiun.map(([x, y]) => bagianBelok(Math.hypot((lng - x) * kx, lat - y) * 111_320)));
+  };
+};
+const sepurNyata = ({ lebar }: Skala): GeserSepur => ({ utama: SEPUR * lebar, belok: BELOK * lebar });
+
+export const poseKereta = (kereta: Aktif[], skala: Skala, d: Data, panjang: number, jumlah?: number, geser = sepurNyata(skala)) =>
   kereta.map((k) => {
     const [gaya, stasiun, rel] = [d.gayaRute(k.rute), d.stasiunRute(k.rute), d.relRute(k.rute)];
     const badan = jejakKepala(jejak(k, stasiun, rel, panjang), kedepan(k, stasiun, rel), setengahKereta(gaya, skala, jumlah));
-    return { k, gerbong: gerbong3d([{ gaya, pintu: k.pintu, laju: k.kmj, no: k.no, jejak: badan }], skala, jumlah) };
+    return { k, gerbong: gerbong3d([{ gaya, pintu: k.pintu, laju: k.kmj, no: k.no, jejak: badan, geser: diSepur(d, k.rute, geser) }], skala, jumlah) };
   });
 
 export const badanKereta = (kereta: Aktif[], skala: Skala, d: Data) =>
@@ -31,14 +42,6 @@ const LEBAR_PX: [number, number][] = [
   [16, 14],
   [18, 16],
 ];
-const antara = (z: number, t: [number, number][]) => {
-  const i = Math.max(
-    1,
-    t.findIndex(([a]) => a >= z),
-  );
-  const [[a, x], [b, y]] = z >= t[t.length - 1][0] ? [t[t.length - 2], t[t.length - 1]] : [t[i - 1], t[i]];
-  return x + (y - x) * Math.min(1, Math.max(0, (z - a) / (b - a)));
-};
 const KELILING = 40_075_016.686;
 const TEPI: [string, number][] = [
   ["rgba(0,0,0,0.4)", 6.5],
@@ -81,7 +84,7 @@ function proyeksi(map: MaplibreMap) {
   };
 }
 
-export function kanvasKereta(map: MaplibreMap, d: Data) {
+export function kanvasKereta(map: MaplibreMap, d: Data, tiga: () => boolean) {
   const wadah = map.getCanvasContainer();
   wadah.querySelectorAll(".kereta-2d").forEach((x) => x.remove());
   const kanvas = document.createElement("canvas");
@@ -102,10 +105,12 @@ export function kanvasKereta(map: MaplibreMap, d: Data) {
     const skala = jauh ? panjang / (gerbongJauh(zoom) * JARAK_GERBONG) : skalaZoom(zoom).panjang;
     const setengahLebar = Math.max(LEBAR_KERETA_M, antara(zoom, LEBAR_PX) * m) / 2;
     const setengahPanjang = (PANJANG * skala) / 2;
+    const px = pxSepur(zoom, tiga());
+    const geser = { utama: px.utama * m, belok: px.belok * m };
     const b = map.getBounds();
     const tepi = panjang / 111_320;
     const dekat = kereta.filter((k) => k.lng > b.getWest() - tepi && k.lng < b.getEast() + tepi && k.lat > b.getSouth() - tepi && k.lat < b.getNorth() + tepi);
-    rangkaian = poseKereta(dekat, { panjang: skala, lebar: 1 }, d, panjang + 60, jauh ? gerbongJauh(zoom) : undefined).map(({ k, gerbong }) => {
+    rangkaian = poseKereta(dekat, { panjang: skala, lebar: 1 }, d, panjang + 60, jauh ? gerbongJauh(zoom) : undefined, geser).map(({ k, gerbong }) => {
       const sudut = new Float64Array(gerbong.length * 8);
       gerbong.forEach((x, i) => {
         const perMeter = 1 / (KELILING * Math.cos((x.lat * Math.PI) / 180));

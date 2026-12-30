@@ -2,6 +2,7 @@ import type { Pilihan } from "@/components/Peta";
 import { JARAK_GERBONG, type Pose } from "@/lib/gerbong";
 import type { Denah, Pemain, Peron } from "@/lib/model3d";
 import type { Aktif } from "@/lib/posisi";
+import { bentukDi, PAGAR_SEBERANG, tataDi, TENGAH_PULAU } from "@/lib/sepur";
 
 type Titik = { lng: number; lat: number };
 type Rangka = Titik & { arah: number };
@@ -51,8 +52,8 @@ const JARI_DALAM = 0.19;
 const TINGGI_PERON = 0.9;
 const UJUNG_PERON = 80;
 const LANDAI = 4.5;
-const BIBIR_PERON = 1.75;
-const TEPI_PERON = 1.95;
+const JARAK_TEPI = 0.2;
+const AWAL_PERON = 2.45;
 const JANGKAU_STASIUN = 150;
 const JANGKAU_PINTU = 16;
 const JANGKAU_AMBANG = 3;
@@ -124,6 +125,11 @@ const GEDUNG: Record<"besar" | "kecil", Balok[]> = {
     [-2.9, 2.9, -13.4, -12, 6],
   ],
 };
+const PERABOT_PULAU: Balok[] = [
+  ...[-48, -36, -24, -12, 0, 12, 24, 36, 48].map((x): Balok => [x - 1.17, x + 1.17, TENGAH_PULAU - 0.27, TENGAH_PULAU + 0.25, 1.8]),
+  ...[-21, 27].map((x): Balok => [x - 0.18, x + 1.02, TENGAH_PULAU - 0.18, TENGAH_PULAU + 0.18, 1.6]),
+  ...[-75, 75].map((x): Balok => [x - 1.6, x + 1.6, TENGAH_PULAU - 0.05, TENGAH_PULAU + 0.05, 3.4]),
+];
 const duaSisi = (b: Balok[]) => [...b, ...b.map(([a, c, y0, y1, t]): Balok => [a, c, -y1, -y0, t])];
 const susunHalangan = (jenis: "modern" | "besar" | "kecil"): Halangan => ({
   balok: [...duaSisi(jenis === "besar" ? [...PERABOT, TANGGA] : PERABOT), ...(jenis === "modern" ? [] : GEDUNG[jenis])],
@@ -136,12 +142,62 @@ const susunHalangan = (jenis: "modern" | "besar" | "kecil"): Halangan => ({
   ]),
 });
 const HALANGAN = { modern: susunHalangan("modern"), besar: susunHalangan("besar"), kecil: susunHalangan("kecil") };
-const halanganDi = (p: Peron) => HALANGAN[p.modern ? "modern" : p.besar ? "besar" : "kecil"];
-const pintuGedung = (p: Peron): [number, number] | null => (p.modern ? null : p.besar ? [-20.3, -7] : [-13.4, -7.1]);
+const halanganJawa = new Map<string, Halangan>();
+function susunHalanganJawa(p: Peron): Halangan {
+  const { sisi, pulau, geser } = tataDi(p);
+  const b = bentukDi(p);
+  const kolom = Array.from({ length: 10 }, (_, i) => -54 + 12 * i);
+  return {
+    balok: [
+      ...sisi.flatMap(([s, g]) => PERABOT.map(([x0, x1, y0, y1, t]): Balok => (s > 0 ? [x0, x1, y0 + g, y1 + g, t] : [x0, x1, -y1 - g, -y0 - g, t]))),
+      ...(pulau ? [...duaSisi(PERABOT_PULAU), [-84, 84, PAGAR_SEBERANG, PAGAR_SEBERANG + 0.24, 1.95] as Balok] : []),
+      ...(b ? [[-b.x, b.x, b.muka - geser, -7 - geser, 7] as Balok] : []),
+    ],
+    bulat: [
+      ...sisi.flatMap(([s, g]) => [
+        ...[-51.5, -9, 9, 51.5].map((x): [number, number, number] => [x, s * (4.8 + g), 0.32]),
+        ...kolom.map((x): [number, number, number] => [x, s * (3.97 + g), 0.17]),
+      ]),
+      ...(pulau
+        ? [-TENGAH_PULAU, TENGAH_PULAU].flatMap((y) => [
+            ...kolom.map((x): [number, number, number] => [x, y, 0.17]),
+            ...[-68, -62, 62, 68].map((x): [number, number, number] => [x, y, 0.32]),
+          ])
+        : []),
+      ...(b ? b.tiang.flatMap(([x, y, r]) => [-x, x].map((u): [number, number, number] => [u, y - geser, r])) : []),
+    ],
+  };
+}
+const halanganDi = (p: Peron) => {
+  if (!p.jawa) return HALANGAN[p.modern ? "modern" : p.besar ? "besar" : "kecil"];
+  const kunci = `${p.jawa.sepur}${p.jawa.gedung}`;
+  let h = halanganJawa.get(kunci);
+  if (!h) halanganJawa.set(kunci, (h = susunHalanganJawa(p)));
+  return h;
+};
+const pintuGedung = (p: Peron): [number, number] | null => {
+  const b = bentukDi(p);
+  if (b) return [b.muka - tataDi(p).geser, -7 - tataDi(p).geser];
+  return p.modern || p.jawa ? null : p.besar ? [-20.3, -7] : [-13.4, -7.1];
+};
+const diPeron = (p: Peron, y: number, lebih = 0) => tataDi(p).peron.some(([a, b]) => y >= a - lebih && y <= b + lebih);
+const diCelah = (p: Peron, y: number) => tataDi(p).celah.some(([a, b]) => y > a + JARAK_TEPI && y < b - JARAK_TEPI);
+const adaPeron = (peron: Peron[], g: Pose, sisi: number) => {
+  const p = terdekat(peron, g);
+  return diPeron(p, keLokal(p, titikDari(keDunia(g, 0, sisi * 2.6)))[1]);
+};
+const sisiPeron = (peron: Peron[], g: Pose, sisi: number) => (!adaPeron(peron, g, sisi) && adaPeron(peron, g, -sisi) ? -sisi : sisi);
 
 export function lantai(p: Peron, x: number, y: number) {
-  const [ax, ay] = [Math.abs(x), Math.abs(y)];
-  if (ay >= BIBIR_PERON && ay <= 5.25) return TINGGI_PERON * jepit((UJUNG_PERON + LANDAI - ax) / LANDAI, 0, 1);
+  const ax = Math.abs(x);
+  if (diPeron(p, y)) return TINGGI_PERON * jepit((UJUNG_PERON + LANDAI - ax) / LANDAI, 0, 1);
+  if (p.jawa) {
+    const b = bentukDi(p);
+    const v = y + tataDi(p).geser;
+    if (!b || v > -5) return 0;
+    if (ax <= b.x && v >= -7.05) return TINGGI_PERON;
+    return ax <= b.portal + 1 && v >= b.muka - b.teras ? 0.3 : 0;
+  }
   if (p.modern || y > -5) return 0;
   if (!p.besar) return ax <= 10.2 && y >= -12.9 ? TINGGI_PERON : ax <= 3.4 ? TINGGI_PERON * jepit((y + 15.2) / 2.3, 0, 1) : 0;
   if (ax <= 20 && y >= -7) return TINGGI_PERON;
@@ -179,8 +235,11 @@ const tolakBulat = (o: Xy, x: number, y: number, r: number) => {
 
 export function pejalanDi(peron: Peron[], stasiun: Titik, berikut?: Titik): Pejalan {
   const p = terdekat(peron, stasiun);
-  const [lng, lat] = keDunia(p, 0, -2.45);
-  const arah = p.arah + (berikut && keLokal(p, berikut)[0] < 0 ? 0 : Math.PI);
+  const mundur = Boolean(berikut && keLokal(p, berikut)[0] < 0);
+  const { jawa } = p;
+  const geser = jawa ? tataDi({ jawa: { ...jawa, sepur: 2 } }).geser : 0;
+  const [lng, lat] = keDunia(p, 0, (jawa && mundur ? 1 : -1) * (AWAL_PERON + geser));
+  const arah = p.arah + (mundur ? 0 : Math.PI);
   return {
     lng,
     lat,
@@ -288,7 +347,7 @@ export function mulaiTurun(j: Pejalan, w: Dunia) {
   if (!naik || !g) return;
   const d = w.denah(g);
   const c = pintuTerdekat(d, j.x);
-  const s = Math.abs(j.y) > 0.25 ? tanda(j.y) : tanda(Math.sin(j.pandang));
+  const s = sisiPeron(w.peron, g, Math.abs(j.y) > 0.25 ? tanda(j.y) : tanda(Math.sin(j.pandang)));
   if (j.duduk) j.duduk.bangun = true;
   const lorong = s * (d.tiang.length ? LEWAT_TIANG : 0);
   const lewat: [number, number][] =
@@ -421,7 +480,7 @@ function diLuar(j: Pejalan, dt: number, w: Dunia) {
       if (bx !== gx || by !== gy) [q.x, q.y] = keLokal(r, titikDari(keDunia(g, bx, by)));
     }
     if (naik || !stasiun) return;
-    if (!ambang && Math.abs(q.x) < UJUNG_PERON && Math.abs(q.y) < TEPI_PERON) q.y = tanda(q.y) * TEPI_PERON;
+    if (!ambang && Math.abs(q.x) < UJUNG_PERON) for (const [a, b] of tataDi(stasiun).celah) if (q.y > a && q.y < b) q.y = q.y - a < b - q.y ? a : b;
     if (!portal && lewatPintu(j, stasiun, q, j.hadap - r.arah)) return;
     for (const b of balok) tolakBalok(q, b, JARI);
     for (const [x, y, jari] of bulat) tolakBulat(q, x, y, jari + JARI);
@@ -447,13 +506,13 @@ function diLuar(j: Pejalan, dt: number, w: Dunia) {
     j.hadap -= g.arah;
     j.pandang -= g.arah;
   } else [j.lng, j.lat] = keDunia(r, o.x, o.y);
-  const diAmbang = ambang && Math.abs(o.y) < BIBIR_PERON;
+  const diAmbang = ambang && stasiun && diCelah(stasiun, o.y);
   const dasar = naik ? w.denah(naik.g).zl : !stasiun ? 0 : diAmbang ? ambang : lantai(stasiun, o.x, o.y);
   j.z += (dasar - z) * susut(12, dt);
   if (j.gelap <= portal) tersusul(j, r.arah, o.x - x0, o.y - y0, j.z - z, dt);
 }
 
-function tahanDalam(o: Xy, d: Denah, buka: boolean, orang: Xy[]) {
+function tahanDalam(o: Xy, d: Denah, buka: (sisi: number) => boolean, orang: Xy[]) {
   const r = d.lintang ? 0.15 : JARI_DALAM;
   for (const b of d.padat) tolakBalok(o, b, r);
   for (const [x, y] of d.tiang) tolakBulat(o, x, y, r + 0.08);
@@ -464,7 +523,7 @@ function tahanDalam(o: Xy, d: Denah, buka: boolean, orang: Xy[]) {
   if (Math.abs(o.y) > samping) {
     if (Math.abs(o.x - c) < celah + 0.12) {
       o.x = jepit(o.x, c - celah, c + celah);
-      if (!buka) o.y = jepit(o.y, r + 0.09 - d.hw, d.hw - 0.09 - r);
+      if (!buka(tanda(o.y))) o.y = jepit(o.y, r + 0.09 - d.hw, d.hw - 0.09 - r);
     } else o.y = jepit(o.y, -samping, samping);
   }
   const lorong = d.lorong - r * 0.8;
@@ -520,7 +579,9 @@ function diDalam(j: Pejalan, dt: number, w: Dunia, { k, gerbong }: KeretaDekat) 
     }
     kemudi(j, dt, haluan);
     const orang = haluan ? [] : w.penumpang(g).filter((o) => o.kursi === undefined);
-    pindahkan(j, dt, j, j.hadap, (o) => tahanDalam(o, d, terbuka(k), orang));
+    const kereta = g;
+    const buka = (sisi: number) => terbuka(k) && sisiPeron(w.peron, kereta, sisi) === sisi;
+    pindahkan(j, dt, j, j.hadap, (o) => tahanDalam(o, d, buka, orang));
   }
   j.z += (d.zl - j.z) * susut(12, dt);
   tersusul(j, g.arah, j.x - x0, j.y - y0, j.z - z0, dt);
@@ -559,7 +620,7 @@ export function majukan(j: Pejalan, dt: number, w: Dunia): StatusJalan {
   j.gelap = Math.max(0, j.gelap - dt * 2.6);
   const kereta = j.naik && milik(w.kereta, j.naik.no);
   if (j.naik && !kereta && j.gerbong) {
-    j.y = tanda(j.y) * (w.denah(j.gerbong).hw + 0.9);
+    j.y = sisiPeron(w.peron, j.gerbong, tanda(j.y)) * (w.denah(j.gerbong).hw + 0.9);
     keluar(j, j.gerbong);
     j.z = TINGGI_PERON;
     j.gelap = 1;
@@ -596,7 +657,7 @@ function lenganLuar(j: Pejalan, w: Dunia, arah: number, [datar, , naik]: Arah, j
   const p = terdekat(w.peron, j);
   const stasiun = jarakKe(p, j) < JANGKAU_STASIUN ? p : null;
   const [x0, y0] = stasiun ? keLokal(stasiun, j) : [0, 0];
-  const beratap = stasiun && Math.abs(x0) < 57 && Math.abs(y0) < 6;
+  const beratap = stasiun && Math.abs(x0) < 57 && diPeron(stasiun, y0, 0.75);
   const { balok, bulat } = stasiun ? halanganDi(stasiun) : { balok: [], bulat: [] };
   const tinggi = balok.filter((b) => b[4] > 2.2);
   const gerbong = w.kereta.flatMap((x) => x.gerbong).filter((g) => jarakKe(g, j) < 20);

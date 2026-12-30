@@ -6,32 +6,77 @@ import { kunciLegenda, type Data } from "@/lib/data";
 import type { Rute } from "@/data/rute";
 import { KRL } from "@/lib/gerbong";
 import { jejak, kedepan, type Aktif, type Garis } from "@/lib/posisi";
+import { bagianBelok, BELOK, bentukDi, MULAI_WESEL, PANJANG_WESEL, SEPUR, STASIUN_JAWA, tataDi } from "@/lib/sepur";
 
 export const ruteDipilih = (k: Aktif, d: Data) => {
   const s = d.stasiunRute(k.rute);
   const rel = d.relRute(k.rute);
   const geser = (GESER[k.rute] ?? 0) * (k.tujuan === s[0].nama ? -1 : 1);
-  const f = (jenis: string, coordinates: [number, number][]) => ({
+  const f = (jenis: string, coordinates: [number, number][], arah: 1 | -1) => ({
     type: "Feature" as const,
-    properties: { jenis, warna: d.warnaRute(k.rute), geser },
+    properties: { jenis, warna: d.warnaRute(k.rute), geser: arah * geser, sisi: d.ganda ? arah : 0 },
     geometry: { type: "LineString" as const, coordinates },
   });
-  return { type: "FeatureCollection" as const, features: [f("lewat", jejak(k, s, rel, Infinity)), f("depan", kedepan(k, s, rel))] };
+  return { type: "FeatureCollection" as const, features: [f("lewat", jejak(k, s, rel, Infinity), -1), f("depan", kedepan(k, s, rel), 1)] };
 };
 
 export const lahanStasiun = (peron: Peron[]) => ({
   type: "MultiLineString" as const,
   coordinates: peron.flatMap((p) => {
     const garis = (setengah: number, y: number) => [keDunia(p, -setengah, y), keDunia(p, setengah, y)];
+    if (p.jawa) {
+      const { geser, pulau } = tataDi(p);
+      const b = bentukDi(p);
+      return [...(pulau ? [garis(82, -7), garis(82, 7), garis(MULAI_WESEL + PANJANG_WESEL, 0)] : [garis(82, 0)]), ...(b ? [garis(b.x, b.muka - geser)] : [])];
+    }
     return [garis(82, 0), ...(p.modern ? [] : [p.besar ? garis(26, -17) : garis(9, -13)])];
   }),
 });
 
 const PANJANG_PASKAN = 80;
 const SAMBUNG_REL_M = 100;
+const SAMBUNG_GANDA_M = 200;
+const LANGKAH_WESEL = 5;
+const JANGKAU_WESEL = MULAI_WESEL + PANJANG_WESEL;
 const jarakM = (a: [number, number], b: [number, number]) => Math.hypot((a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180), a[1] - b[1]) * 111_320;
 const MIRING_MAKS = 0.5;
 const GESER_MAKS = 12;
+type Rel = { garis: Garis; utama: number; bagian: number };
+
+function sejajar(g: Garis, geser: (i: number) => number): Garis {
+  return g.map(([lng, lat], i) => {
+    const [a, b] = [g[Math.max(0, i - 1)], g[Math.min(g.length - 1, i + 1)]];
+    const kx = Math.cos((lat * Math.PI) / 180);
+    const [dx, dy] = [(b[0] - a[0]) * kx, b[1] - a[1]];
+    const k = geser(i) / 111_320 / (Math.hypot(dx, dy) || 1);
+    return [lng + (dy * k) / kx, lat - dx * k];
+  });
+}
+
+function dariStasiun(g: Garis, pusat: [number, number]): Garis[] {
+  let i = 0;
+  g.forEach((x, k) => {
+    if (jarakM(x, pusat) < jarakM(g[i], pusat)) i = k;
+  });
+  if (jarakM(g[i], pusat) > 15) return [];
+  return [g.slice(i), g.slice(0, i + 1).reverse()].flatMap((arah) => {
+    const hasil: Garis = [arah[0]];
+    let sisa = LANGKAH_WESEL;
+    let tempuh = 0;
+    for (let k = 1; k < arah.length && tempuh < JANGKAU_WESEL; k++) {
+      const [a, b] = [arah[k - 1], arah[k]];
+      const l = jarakM(a, b);
+      let t = sisa;
+      for (; t <= l && tempuh < JANGKAU_WESEL; t += LANGKAH_WESEL) {
+        hasil.push([a[0] + ((b[0] - a[0]) * t) / l, a[1] + ((b[1] - a[1]) * t) / l]);
+        tempuh += LANGKAH_WESEL;
+      }
+      sisa = t - l;
+    }
+    return hasil.length > 2 ? [hasil] : [];
+  });
+}
+
 type Rantai = { rute: Rute; semua: string[]; garis: Garis };
 export function rantai(d: Data, daftar: Rute[], kelompok: (r: Rute) => string, pisah = false): Rantai[] {
   const lewat = new Map<string, string[]>();
@@ -67,11 +112,13 @@ function bangunGeo(d: Data) {
   const jalurWarna = rantai(d, semuaRute, (r) => `${kunciLegenda(r)}|${GESER[r.id] ?? 0}`, true);
   const GARIS_RUTE = {
     type: "FeatureCollection" as const,
-    features: jalurWarna.map(({ rute, semua, garis }, grup) => ({
-      type: "Feature" as const,
-      properties: { grup, kunci: kunciLegenda(rute), rute: `|${semua.join("|")}|`, warna: rute.warna, geser: GESER[rute.id] ?? 0 },
-      geometry: { type: "LineString" as const, coordinates: garis },
-    })),
+    features: jalurWarna.flatMap(({ rute, semua, garis }, grup) =>
+      (d.ganda ? [-1, 1] : [0]).map((sisi) => ({
+        type: "Feature" as const,
+        properties: { grup, kunci: kunciLegenda(rute), rute: `|${semua.join("|")}|`, warna: rute.warna, geser: GESER[rute.id] ?? 0, sisi },
+        geometry: { type: "LineString" as const, coordinates: garis },
+      })),
+    ),
   };
   const RUTE_GRUP = jalurWarna.map((x) => x.semua);
   const relUnik = (gaya?: string[]) => rantai(d, gaya ? semuaRute.filter((r) => gaya.includes(d.gayaRute(r.id))) : semuaRute, () => "").map((x) => x.garis);
@@ -80,7 +127,7 @@ function bangunGeo(d: Data) {
   const lanjut = (g: Garis, ujung: [number, number]): [number, number] | null => {
     const sebelum = g.find((x) => jarakM(x, ujung) > 20);
     if (!sebelum) return null;
-    const k = SAMBUNG_REL_M / jarakM(sebelum, ujung);
+    const k = (d.ganda ? SAMBUNG_GANDA_M : SAMBUNG_REL_M) / jarakM(sebelum, ujung);
     return [ujung[0] + (ujung[0] - sebelum[0]) * k, ujung[1] + (ujung[1] - sebelum[1]) * k];
   };
   const panjangkan = (daftar: Garis[]) =>
@@ -93,7 +140,6 @@ function bangunGeo(d: Data) {
   const SEMUA_REL = panjangkan(semuaRel);
   const KAWAT = panjangkan(relUnik([...KRL, "mrt"]));
   const REL_DATAR = panjangkan(relUnik([...KRL, "prameks", "yia"]));
-  const GARIS_REL = { type: "Feature" as const, properties: {}, geometry: { type: "MultiLineString" as const, coordinates: SEMUA_REL } };
 
   const titikKoridor = (g: Garis) => {
     const hasil = [g[0]];
@@ -177,20 +223,53 @@ function bangunGeo(d: Data) {
       const a = g[0];
       const kx = Math.cos((a[1] * Math.PI) / 180);
       const b = g.find((x) => Math.hypot((x[0] - a[0]) * kx, x[1] - a[1]) * 111_320 > 60) ?? g[g.length - 1];
+      const arah = Math.atan2(b[1] - a[1], (b[0] - a[0]) * kx);
+      const jawa = d.ganda ? STASIUN_JAWA[s.kode] : undefined;
       const besar = (ruteDiStasiun[s.kode]?.size ?? 0) > 1 || ujung.has(s.kode);
       const gaya = d.gayaRute(r.id);
       peronDi[s.kode] = {
         lng: a[0],
         lat: a[1],
-        arah: Math.atan2(b[1] - a[1], (b[0] - a[0]) * kx),
+        arah: jawa && Math.cos(arah) > 0 === jawa.utara ? arah + Math.PI : arah,
         nama: s.nama,
         besar,
         modern: ["mrt", "jbdb", "lrtj"].includes(gaya),
-        listrik: KRL.includes(gaya),
+        listrik: KRL.includes(gaya) || (jawa !== undefined && d.RUTE.some((x) => KRL.includes(d.gayaRute(x.id)) && ruteDiStasiun[s.kode]?.has(x.id))),
+        jawa,
       };
     });
   }
   const PERON = Object.entries(peronDi).map(([kode, p]) => paskan(p, relDi[kode] ?? []));
+
+  const sepur: Rel[] = SEMUA_REL.flatMap((g) =>
+    d.ganda ? [-1, 1].map((utama) => ({ garis: sejajar(g, () => utama * SEPUR), utama, bagian: 0 })) : [{ garis: g, utama: 0, bagian: 0 }],
+  );
+  const REL_NYATA = sepur.map((x) => x.garis);
+  const weselAda = new Set<string>();
+  for (const p of PERON) {
+    if (p.jawa?.sepur !== 4) continue;
+    for (const g of SEMUA_REL.flatMap((x) => dariStasiun(x, [p.lng, p.lat]))) {
+      const kunci = p.nama + g[g.length - 1].map((x) => Math.round(x * 1e4));
+      if (weselAda.has(kunci)) continue;
+      weselAda.add(kunci);
+      const bagian = g.map((_, i) => bagianBelok(i * LANGKAH_WESEL));
+      const lurus = Math.max(1, bagian.filter((x) => x === 1).length - 1);
+      for (const utama of [-1, 1]) {
+        const garis = sejajar(g, (i) => utama * (SEPUR + BELOK * bagian[i]));
+        REL_NYATA.push(garis);
+        sepur.push({ garis: garis.slice(0, lurus + 1), utama, bagian: 1 });
+        for (let i = lurus + 1; i < garis.length; i++) sepur.push({ garis: [garis[i - 1], garis[i]], utama, bagian: (bagian[i - 1] + bagian[i]) / 2 });
+      }
+    }
+  }
+  const GARIS_REL = {
+    type: "FeatureCollection" as const,
+    features: sepur.map(({ garis, utama, bagian }) => ({
+      type: "Feature" as const,
+      properties: { utama, bagian },
+      geometry: { type: "LineString" as const, coordinates: garis },
+    })),
+  };
 
   const WARNA_STASIUN: Record<string, string[]> = {};
   for (const [kode, rute] of Object.entries(ruteDiStasiun)) WARNA_STASIUN[kode] = [...new Set([...rute].map(d.warnaRute))];
@@ -216,7 +295,7 @@ function bangunGeo(d: Data) {
       .join(""),
   }));
 
-  return { GARIS_RUTE, RUTE_GRUP, GARIS_REL, KORIDOR, TITIK_STASIUN, BATAS, PERON, WARNA_STASIUN, KAWAT, REL_DATAR, SEMUA_REL, keMini, JALUR_MINI };
+  return { GARIS_RUTE, RUTE_GRUP, GARIS_REL, KORIDOR, TITIK_STASIUN, BATAS, PERON, WARNA_STASIUN, KAWAT, REL_DATAR, SEMUA_REL, REL_NYATA, keMini, JALUR_MINI };
 }
 
 const geoCache = new WeakMap<Data["JALUR"], ReturnType<typeof bangunGeo>>();
