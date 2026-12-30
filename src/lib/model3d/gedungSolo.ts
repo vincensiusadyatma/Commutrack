@@ -30,6 +30,7 @@ import {
   sisiPeron,
   TERAS,
   type Titik,
+  tempelan,
   tua,
 } from "./kitJawa";
 import * as THREE from "three";
@@ -56,7 +57,7 @@ export function yogyakarta(): Dua {
   k.tempel(PUTIH, tarik(muka2, 2.1), diDinding(0, muka + 2.1, 0, -1));
   for (const z of [sayap - 1.55, sayap - 0.4]) r.kotak(["cat", "#ddd8cc"], -x - 0.06, x + 0.06, wajah - 0.08, wajah, z, z + 0.1);
   for (const u of rentang(-x + 0.5, x - 0.5, 0.42))
-    if (Math.abs(u) > tengah + 1.9) r.kotak(["cat", "#d9d4c7"], u - 0.1, u + 0.1, wajah - 0.05, wajah, sayap - 1.2, sayap - 0.55);
+    if (Math.abs(u) > tengah + 1.9) tempelan(r, ["cat", "#d9d4c7"], u - 0.1, u + 0.1, wajah - 0.05, sayap - 1.2, sayap - 0.55);
   k.kotak(["cat", "#e9e5dc"], -x - 0.14, x + 0.14, wajah - 0.14, wajah + 1.7, sayap, sayap + 0.26);
 
   const busur = rentang(0, 18, 1).map((i): Titik => [17.4 * Math.cos((i / 18) * Math.PI), 5.6 * Math.sin((i / 18) * Math.PI)]);
@@ -75,19 +76,18 @@ export function yogyakarta(): Dua {
     r.kotak(KACA, u - 0.4, u + 0.4, muka - 0.09, muka - 0.05, 5.05, 8.25);
     for (const z of [5.9, 6.7, 7.5]) r.kotak(["cat", "#4b4438"], u - 0.4, u + 0.4, muka - 0.11, muka - 0.08, z, z + 0.05);
   }
-  const neon = (a: V3, b: V3) => r.batang(JINGGA, a, b, 0.06);
+  const neon = (a: V3, b: V3) => r.kisi(JINGGA, a, b, 0.07);
   for (const s of [-1, 1]) {
     k.balok(PUTIH, ...sisi(s, tengah, tengah + 1.7), muka - 0.35, wajah + 1.6, 0, 9.9);
     for (let b = 0; b < 9; b++)
-      for (const a of [0, 1, 2])
-        r.kotak(["cat", "#8b8574"], ...sisi(s, 5.75 + a * 0.36, 5.98 + a * 0.36), muka - 0.05, muka - 0.01, 5 + b * 0.36, 5.24 + b * 0.36);
+      for (const a of [0, 1, 2]) tempelan(r, ["cat", "#8b8574"], ...sisi(s, 5.75 + a * 0.36, 5.98 + a * 0.36), muka - 0.05, 5 + b * 0.36, 5.24 + b * 0.36);
     for (const n of [0, 1, 2]) {
       const u = s * (11.7 + n * 2.5);
       r.kotak(["cat", "#d3cec1"], u - 0.82, u + 0.82, wajah - 0.06, wajah, 4, 7);
       for (let a = 0; a < 4; a++)
         for (let b = 0; b < 8; b++) {
           const [ua, zb] = [u - 0.66 + a * 0.36, 4.14 + b * 0.35];
-          r.kotak(["cat", "#6d675a"], ua, ua + 0.24, wajah - 0.08, wajah - 0.05, zb, zb + 0.24);
+          tempelan(r, ["cat", "#6d675a"], ua, ua + 0.24, wajah - 0.08, zb, zb + 0.24);
         }
       bukaan(r, u, wajah, 1.05, -1, 1.15, 2.3, ["cat", "#4e4636"], 4);
     }
@@ -156,7 +156,7 @@ export function lempuyangan(): Dua {
       bukaan(r, s * u, muka + 1.4, 1.5, -1, 1.5, 1.5, kusen, 4);
       for (let b = 0; b < 3; b++)
         for (let a = 0; a < 5; a++)
-          r.kotak(["cat", "#7b827f"], s * u - 0.8 + a * 0.34, s * u - 0.56 + a * 0.34, muka + 1.35, muka + 1.39, 3.4 + b * 0.2, 3.52 + b * 0.2);
+          tempelan(r, ["cat", "#7b827f"], s * u - 0.8 + a * 0.34, s * u - 0.56 + a * 0.34, muka + 1.35, 3.4 + b * 0.2, 3.52 + b * 0.2);
     }
   }
   samping(r, x, muka + 1.4, 1.5, 1.5, kusen);

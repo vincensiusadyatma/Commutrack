@@ -1,10 +1,9 @@
 import { tx } from "@/lib/bahasa";
-import { ambil, taruh } from "@/lib/simpan";
-import { mesinSuara } from "@/lib/suara";
+import { useSuaraJalan } from "./suaraJalan";
 import { dekatkan, type Dunia, gantiDuduk, gantiSudut, mulaiNaik, mulaiTurun, type Pejalan, type StatusJalan, tengok } from "@/lib/peta/jalan";
 import type { Aktif, Keberangkatan, Stasiun } from "@/lib/posisi";
-import { Armchair, Clock, DoorOpen, Eye, PersonStanding, Volume2, VolumeX, X } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { Armchair, Clock, DoorOpen, Eye, Megaphone, PersonStanding, Volume2, VolumeX, X } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, type PointerEvent, type ReactNode, type RefObject } from "react";
 
 const RADIAN_PER_PX = { mouse: 0.0042, touch: 0.0062, kunci: 0.0026 };
 const JARI_TUAS = 46;
@@ -13,8 +12,6 @@ const TIBA_SEBELUM = 1.5;
 const TUNGGU_LAMA = 3;
 const KLIK_PX = 4;
 const JEDA_ESC_MS = 500;
-const JEDA_SUARA_MS = 100;
-const UMUMKAN_MENIT = 1.5;
 const BULAT =
   "pointer-events-auto grid h-11 w-11 place-items-center rounded-full bg-latar text-teks shadow-[0_4px_16px_-4px_rgb(0_0_0/0.45)] transition-colors hover:bg-kartu focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teks aria-pressed:bg-aksen aria-pressed:text-stone-950";
 
@@ -55,44 +52,7 @@ export default function ModeJalan({ jalanRef, duniaRef, gelapRef, status, kepala
   const tekan = useRef(new Set<string>());
   const seret = useRef(new Map<number, Seret>());
   const kunciLepas = useRef(-Infinity);
-  const [bisu, setBisu] = useState(() => ambil("suara-mati") === "1");
-
-  const mesinRef = useRef<ReturnType<typeof mesinSuara> | null>(null);
-  const diumumkan = useRef("");
-
-  const bunyi = () => {
-    const j = jalanRef.current;
-    const w = duniaRef.current;
-    if (!j || !w) return { dalam: false, kereta: null };
-    let kereta: { no: string; jarak: number; laju: number; pintu: number } | null = null;
-    for (const { k, gerbong } of w.kereta) {
-      if (j.naik && k.no !== j.naik.no) continue;
-      const jarak = j.naik ? 0 : Math.min(...gerbong.map((g) => Math.hypot((g.lng - j.lng) * Math.cos((j.lat * Math.PI) / 180), g.lat - j.lat) * 111_320));
-      if (!kereta || jarak < kereta.jarak) kereta = { no: k.no, jarak, laju: k.kmj, pintu: k.pintu };
-    }
-    return { dalam: Boolean(j.naik), kereta };
-  };
-  const bunyikan = useEffectEvent((mesin: ReturnType<typeof mesinSuara>) => mesin.atur(bunyi(), bisu));
-  useEffect(() => {
-    const mesin = (mesinRef.current = mesinSuara());
-    const id = setInterval(() => bunyikan(mesin), JEDA_SUARA_MS);
-    return () => {
-      clearInterval(id);
-      mesin.buang();
-    };
-  }, []);
-  const segera = !naik && berikut && berikut.lagi > 1 && berikut.lagi <= UMUMKAN_MENIT ? berikut.trip : null;
-  const umumkan = useEffectEvent(() => {
-    if (bisu) return mesinRef.current?.diam();
-    if (!segera || !stasiun) return;
-    const kunci = `${stasiun.kode} ${segera.no}`;
-    if (diumumkan.current === kunci) return;
-    diumumkan.current = kunci;
-    mesinRef.current?.umumkan(
-      `Perhatian. Kereta tujuan ${segera.tujuan} akan segera tiba di stasiun ${stasiun.nama}. Penumpang harap berdiri di belakang garis aman, dan dahulukan penumpang yang turun.`,
-    );
-  });
-  useEffect(() => umumkan(), [segera?.no, stasiun?.kode, bisu]);
+  const { bisu, gantiBisu, teks } = useSuaraJalan({ jalanRef, duniaRef, naik, stasiun, berikut });
 
   const dengan = (f: (j: Pejalan, w: Dunia) => void) => {
     if (jalanRef.current && duniaRef.current) f(jalanRef.current, duniaRef.current);
@@ -267,10 +227,7 @@ export default function ModeJalan({ jalanRef, duniaRef, gelapRef, status, kepala
         <button
           type="button"
           className={BULAT}
-          onClick={() => {
-            taruh("suara-mati", bisu ? "0" : "1");
-            setBisu(!bisu);
-          }}
+          onClick={gantiBisu}
           aria-label={bisu ? tx("Nyalakan suara") : tx("Matikan suara")}
           title={bisu ? tx("Nyalakan suara") : tx("Matikan suara")}
         >
@@ -293,6 +250,17 @@ export default function ModeJalan({ jalanRef, duniaRef, gelapRef, status, kepala
       <div
         className={`pointer-events-none absolute inset-x-3 bottom-4 flex flex-col items-center gap-2 pointer-coarse:items-end pointer-coarse:pl-40 ${waktuBuka ? "md:bottom-48" : ""}`}
       >
+        <p role="status" className="contents">
+          {teks && (
+            <span
+              key={teks}
+              className="masuk flex max-w-md items-start gap-2.5 rounded-2xl bg-latar px-4 py-2.5 text-kecil leading-snug text-teks shadow-[0_4px_16px_-4px_rgb(0_0_0/0.45)]"
+            >
+              <Megaphone className="mt-px h-4 w-4 shrink-0 text-aksen" aria-hidden="true" />
+              {teks}
+            </span>
+          )}
+        </p>
         <div className="flex flex-wrap justify-center gap-2 pointer-coarse:flex-col pointer-coarse:items-end">
           {pintu && (
             <Aksi key={naik ? "turun" : "naik"} kunci="E" utama ikon={<DoorOpen className={ikon} aria-hidden="true" />} onClick={lewatPintu}>

@@ -98,10 +98,10 @@ function lembaran({ k }: Dua, seng: string, x: number, bentuk: Titik[], bawah = 
 const busurAtap = (c: number, l: number, z: number, t: number, n = 8) =>
   Array.from({ length: n + 1 }, (_, i): Titik => [c - l * Math.cos((i / n) * Math.PI), z + t * Math.sin((i / n) * Math.PI)]);
 function kakiTiang({ k, r }: Dua, tiang: Cat, x: number, y: number, atas: number, j = 0.13) {
-  k.silinder(tiang, j, atas - 0.9, x, y, (atas + 0.9) / 2, "z", j * 0.88);
+  k.tabung(tiang, j, x, y, 0.9, atas, j * 0.88);
   r.kotak(BAJA_GELAP, x - 0.25, x + 0.25, y - 0.25, y + 0.25, 0.9, 0.95);
-  r.silinder(["cat", "#e9b824"], j + 0.012, 0.18, x, y, 1.9, "z");
-  r.silinder(HITAM, j + 0.012, 0.18, x, y, 1.72, "z");
+  r.tabung(["cat", "#e9b824"], j + 0.012, x, y, 1.81, 1.99);
+  r.tabung(HITAM, j + 0.012, x, y, 1.63, 1.81);
 }
 
 function atapSisi(d: Dua, sisi: readonly Sisi[], { tiang, seng }: Kanopi, balon: boolean, modul: number[]) {
@@ -114,8 +114,8 @@ function atapSisi(d: Dua, sisi: readonly Sisi[], { tiang, seng }: Kanopi, balon:
       lembaran(d, seng, x, bentuk);
       kakiTiang(d, w, x, Y(3.97), 5.3);
       for (const e of [x - SETENGAH_MODUL + 0.1, x])
-        for (let i = 1; i < bentuk.length; i++) r.batang(w, [e, bentuk[i - 1][0], bentuk[i - 1][1] - 0.12], [e, bentuk[i][0], bentuk[i][1] - 0.12], 0.08);
-      for (const v of [2.1, 5.4]) r.batang(w, [x, Y(3.97), 4.35], [x, Y(v), balon ? 5.5 : 5.42], 0.09);
+        for (let i = 1; i < bentuk.length; i++) r.kisi(w, [e, bentuk[i - 1][0], bentuk[i - 1][1] - 0.12], [e, bentuk[i][0], bentuk[i][1] - 0.12], 0.08);
+      for (const v of [2.1, 5.4]) r.kisi(w, [x, Y(3.97), 4.35], [x, Y(v), balon ? 5.5 : 5.42], 0.09);
       for (const v of [2.7, 3.97, 4.6]) r.kotak(w, x - SETENGAH_MODUL, x + SETENGAH_MODUL, Y(v) - 0.035, Y(v) + 0.035, 5.24, 5.33);
     }
   }
@@ -142,9 +142,9 @@ function atapPulau(d: Dua, c: number, { tiang, seng }: Kanopi, jenis: AtapPulau,
     lembaran(d, seng, x, b);
     kakiTiang(d, w, x, c, 5.3);
     for (const e of [x - SETENGAH_MODUL + 0.1, x])
-      for (let i = 1; i < b.length; i++) r.batang(w, [e, b[i - 1][0], b[i - 1][1] - 0.1], [e, b[i][0], b[i][1] - 0.1], 0.08);
+      for (let i = 1; i < b.length; i++) r.kisi(w, [e, b[i - 1][0], b[i - 1][1] - 0.1], [e, b[i][0], b[i][1] - 0.1], 0.08);
     for (const s of [-1, 1]) {
-      r.batang(w, [x, c, 4.3], [x, c + s * 1.85, zTepi], 0.09);
+      r.kisi(w, [x, c, 4.3], [x, c + s * 1.85, zTepi], 0.09);
       r.kotak(w, x - SETENGAH_MODUL, x + SETENGAH_MODUL, c + s * 1.4 - 0.03, c + s * 1.4 + 0.03, 5.2, 5.28);
     }
     r.kotak(w, x - SETENGAH_MODUL, x + SETENGAH_MODUL, c - 0.05, c + 0.05, 5.2, 5.32);
@@ -167,21 +167,21 @@ function atapLos(d: Dua, { tiang, seng, busur, ventilasi, ujung }: AtapPeron, { 
     lembaran(d, seng, x, bentuk, "#a9acac");
     for (const y of kolom) {
       kakiTiang(d, w, x, y, z + 0.05, 0.16);
-      for (const e of [-1, 1]) r.batang(w, [x, y, z - 1.3], [x + e * 1.4, y, z - 0.12], 0.09);
+      for (const e of [-1, 1]) r.kisi(w, [x, y, z - 1.3], [x + e * 1.4, y, z - 0.12], 0.09);
       for (const t of [z - 0.62, z - 0.08]) r.kotak(w, x - SETENGAH_MODUL, x + SETENGAH_MODUL, y - 0.05, y + 0.05, t - 0.05, t + 0.05);
       for (let i = 0; i < 8; i++) {
         const u = x - SETENGAH_MODUL + i * 1.5;
-        r.batang(w, [u, y, i % 2 ? z - 0.62 : z - 0.08], [u + 1.5, y, i % 2 ? z - 0.08 : z - 0.62], 0.05);
+        r.kisi(w, [u, y, i % 2 ? z - 0.62 : z - 0.08], [u + 1.5, y, i % 2 ? z - 0.08 : z - 0.62], 0.05);
       }
     }
     r.kotak(w, x - 0.07, x + 0.07, c - l, c + l, z - 0.05, z + 0.08);
     const n = 2 * Math.max(3, Math.round(l / 1.6));
     for (let i = 0; i < n; i++) {
       const [y0, y1] = [c - l + (2 * l * i) / n, c - l + (2 * l * (i + 1)) / n];
-      r.batang(w, [x, y0, tinggi(y0) - 0.14], [x, y1, tinggi(y1) - 0.14], 0.13);
-      if (i) r.batang(w, [x, y0, z], [x, y0, tinggi(y0) - 0.14], 0.06);
+      r.kisi(w, [x, y0, tinggi(y0) - 0.14], [x, y1, tinggi(y1) - 0.14], 0.13);
+      if (i) r.kisi(w, [x, y0, z], [x, y0, tinggi(y0) - 0.14], 0.06);
       const [p, q] = i < n / 2 ? [y0, y1] : [y1, y0];
-      r.batang(w, [x, p, z], [x, q, tinggi(q) - 0.14], 0.06);
+      r.kisi(w, [x, p, z], [x, q, tinggi(q) - 0.14], 0.06);
     }
     for (const u of [0.3, 0.62, 0.9])
       for (const s of [-1, 1])
@@ -191,7 +191,7 @@ function atapLos(d: Dua, { tiang, seng, busur, ventilasi, ujung }: AtapPeron, { 
   const [x0, x1] = [modul[0] - SETENGAH_MODUL, modul[modul.length - 1] + SETENGAH_MODUL];
   for (const y of [a + 0.7, a + 2.55]) {
     r.kotak(w, x0, x1, y - 0.04, y + 0.04, 5.32, 5.42);
-    for (const x of modul) r.batang(w, [x, y, 5.4], [x, y, z], 0.05);
+    for (const x of modul) r.kisi(w, [x, y, 5.4], [x, y, z], 0.05);
   }
   for (const y of kolom.slice(1)) {
     r.kotak(w, x0, x1, y - 0.05, y + 0.05, 5.24, 5.34);
@@ -241,14 +241,27 @@ const GEDUNG: Record<KodeGedung, () => Dua> = {
   KM: prameks.kebumen,
 };
 const stasiun = new Map<KodeGedung, Cetak>();
+const setengahJadi = new Map<KodeGedung, Dua>();
+const rakitGedung = (kode: KodeGedung) => {
+  const { geser }: Tata = tataDi({ jawa: STASIUN_JAWA[kode] });
+  const d = GEDUNG[kode]();
+  for (const x of [d.k, d.r, d.i]) x.geserY(-geser);
+  setengahJadi.set(kode, d);
+};
+export const TAHAP_STASIUN = (kode: KodeGedung) => [() => rakitGedung(kode), () => void STASIUN(kode)];
+export const buangStasiun = (kode: KodeGedung) => {
+  for (const { geo } of stasiun.get(kode) ?? []) geo.dispose();
+  stasiun.delete(kode);
+};
 export const STASIUN = (kode: KodeGedung) => {
   let c = stasiun.get(kode);
   if (c) return c;
   const jawa = STASIUN_JAWA[kode]!;
-  const { sisi, geser }: Tata = tataDi({ jawa });
+  const { sisi }: Tata = tataDi({ jawa });
   const o = ATAP[kode];
-  const d = GEDUNG[kode]();
-  for (const x of [d.k, d.r]) x.geserY(-geser);
+  if (!setengahJadi.has(kode)) rakitGedung(kode);
+  const d = setengahJadi.get(kode)!;
+  setengahJadi.delete(kode);
   const penuh = o.sisi === "penuh";
   const tengah = KOLOM.filter((x) => Math.abs(x) < 48);
   const pinggir = KOLOM.filter((x) => Math.abs(x) > 48);
@@ -263,7 +276,7 @@ export const STASIUN = (kode: KodeGedung) => {
     });
   if (o.sisi !== "los") atapSisi(d, sisi, o, o.sisi === "balon", penuh ? pinggir : KOLOM);
   if (o.pulau) for (const c of o.sisi === "los" ? [TENGAH_PULAU] : PULAU_DI) atapPulau(d, c, o, o.pulau, penuh ? pinggir : KOLOM);
-  c = jadi([d.k, d.r], kunciTata(jawa), 0.28);
+  c = jadi([d.k, d.r, d.i], kunciTata(jawa), 0.28);
   stasiun.set(kode, c);
   return c;
 };
@@ -385,18 +398,20 @@ const gantri = new Map<number, Cetak>();
 export const GANTRI_JAWA = (sepur: 2 | 4) => {
   let c = gantri.get(sepur);
   if (c) return c;
+  const k = new Rakit();
   const r = new Rakit();
   for (const e of [-1, 1]) {
-    portal(r, e * (X_UJUNG + 9.5), sepur === 4 ? 12.4 : 5.6, sepurDi(sepur));
+    portal(k, r, e * (X_UJUNG + 9.5), sepur === 4 ? 12.4 : 5.6, sepurDi(sepur));
     sinyal(r, e * (X_UJUNG + 11), -e * TENGAH_PULAU, -e, true);
     if (sepur === 2) continue;
     portal(
+      k,
       r,
       e * 138,
       9.6,
       [-1, 1].flatMap((s) => [s * SEPUR, s * (SEPUR + BELOK * bagianBelok(138))]),
     );
-    portal(r, e * 186, 5.6, [-SEPUR, SEPUR]);
+    portal(k, r, e * 186, 5.6, [-SEPUR, SEPUR]);
   }
   if (sepur === 4) {
     const titik = [0, ...rentang(MULAI_WESEL, MULAI_WESEL + PANJANG_WESEL, 10)];
@@ -405,10 +420,10 @@ export const GANTRI_JAWA = (sepur: 2 | 4) => {
         for (const z of [5.2, 6.2])
           for (let i = 1; i < titik.length; i++) {
             const [a, b] = [titik[i - 1], titik[i]].map((x): V3 => [e * x, s * (SEPUR + BELOK * bagianBelok(x)), z]);
-            r.batang(["cat", "#2f3338"], a, b, 0.03);
+            k.kisi(["cat", "#2f3338"], a, b, 0.03);
           }
   }
-  c = jadi([r], "satu", 0);
+  c = jadi([k, r], "satu", 0);
   gantri.set(sepur, c);
   return c;
 };

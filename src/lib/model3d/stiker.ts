@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { ANISOTROPI, XE, keWarna, kilap, Rakit, urut, type Cat } from "./rakit";
 import { OKLUSI_KERETA } from "./interior";
 import type { Profil } from "./profil";
-import { MEMORI_HEMAT } from "@/lib/peta/mutu";
+import { HEMAT_3D, MEMORI_HEMAT } from "@/lib/peta/mutu";
 
 export const SKALA_PETA = !MEMORI_HEMAT && Math.max(window.innerWidth, window.innerHeight) > 1000 ? 2 : 1;
 const L = 256;
@@ -206,10 +206,26 @@ const olahPeta: Olah = (m) => {
   };
   m.customProgramCacheKey = () => "stiker";
 };
+const KILAP = [
+  "normalMap",
+  "normalScale",
+  "metalnessMap",
+  "roughnessMap",
+  "clearcoatMap",
+  "metalness",
+  "roughness",
+  "clearcoat",
+  "clearcoatRoughness",
+  "envMapIntensity",
+] as const;
 const bahan = (kunci: string, buat: () => THREE.MeshPhysicalMaterialParameters, olah: Olah) => {
   let m = cache.get(kunci);
   if (m) return m;
-  m = new THREE.MeshPhysicalMaterial({ transparent: true, depthWrite: false, polygonOffset: true, ...buat() });
+  const sifat: THREE.MeshPhysicalMaterialParameters = { transparent: true, depthWrite: false, polygonOffset: true, ...buat() };
+  if (HEMAT_3D.nilai && olah === olahPeta) {
+    for (const k of KILAP) delete sifat[k];
+    m = new THREE.MeshLambertMaterial(sifat) as unknown as THREE.MeshPhysicalMaterial;
+  } else m = new THREE.MeshPhysicalMaterial(sifat);
   olah(m);
   cache.set(kunci, m);
   return m;

@@ -561,7 +561,7 @@ export const peronBagian = (varian: number) =>
         ]));
 
 const BAJA_TIANG: Cat = ["baja", "#858d95"];
-export function portal(r: Rakit, x: number, y: number, sepur: number[]) {
+export function portal(k: Rakit, r: Rakit, x: number, y: number, sepur: number[]) {
   const W = BAJA_TIANG;
   for (const t of [-y, y]) {
     r.kotak(["cat", "#a5a39c"], x - 0.45, x + 0.45, t - 0.45, t + 0.45, 0, 0.5);
@@ -571,12 +571,12 @@ export function portal(r: Rakit, x: number, y: number, sepur: number[]) {
       [-0.2, 0.2],
       [0.2, 0.2],
     ])
-      r.batang(W, [x + dx, t + dy, 0.5], [x + dx, t + dy, 8.1], 0.075);
+      k.kisi(W, [x + dx, t + dy, 0.5], [x + dx, t + dy, 8.1], 0.09);
     for (let k = 0; k < 10; k++) {
       const z = 0.5 + k * 0.76;
       for (const d of [-0.2, 0.2]) {
-        r.batang(W, [x - 0.2, t + d, k % 2 ? z : z + 0.76], [x + 0.2, t + d, k % 2 ? z + 0.76 : z], 0.04);
-        r.batang(W, [x + d, t - 0.2, k % 2 ? z + 0.76 : z], [x + d, t + 0.2, k % 2 ? z : z + 0.76], 0.04);
+        r.kisi(W, [x - 0.2, t + d, k % 2 ? z : z + 0.76], [x + 0.2, t + d, k % 2 ? z + 0.76 : z], 0.04);
+        r.kisi(W, [x + d, t - 0.2, k % 2 ? z + 0.76 : z], [x + d, t + 0.2, k % 2 ? z : z + 0.76], 0.04);
       }
     }
   }
@@ -584,13 +584,13 @@ export function portal(r: Rakit, x: number, y: number, sepur: number[]) {
   const n = Math.round((2 * ujung) / 0.85);
   const l = (2 * ujung) / n;
   for (const dx of [-0.2, 0.2]) {
-    for (const z of [7.4, 8.1]) r.batang(W, [x + dx, -ujung, z], [x + dx, ujung, z], 0.08);
-    for (let k = 0; k < n; k++) r.batang(W, [x + dx, -ujung + k * l, k % 2 ? 8.1 : 7.4], [x + dx, -ujung + (k + 1) * l, k % 2 ? 7.4 : 8.1], 0.045);
+    for (const z of [7.4, 8.1]) k.kisi(W, [x + dx, -ujung, z], [x + dx, ujung, z], 0.09);
+    for (let k = 0; k < n; k++) r.kisi(W, [x + dx, -ujung + k * l, k % 2 ? 8.1 : 7.4], [x + dx, -ujung + (k + 1) * l, k % 2 ? 7.4 : 8.1], 0.045);
   }
   for (const t of sepur) {
-    r.batang(W, [x, t + 0.9, 7.4], [x, t + 0.9, 5.4], 0.07);
+    r.kisi(W, [x, t + 0.9, 7.4], [x, t + 0.9, 5.4], 0.07);
     for (const z of [6.2, 5.4]) {
-      r.batang(W, [x, t + 0.9, z], [x, t + 0.3, z], 0.05);
+      r.kisi(W, [x, t + 0.9, z], [x, t + 0.3, z], 0.05);
       r.silinder(["cat", "#7b4a2e"], 0.09, 0.3, x, t + 0.2, z);
     }
   }
@@ -610,7 +610,7 @@ export const GANTRI = () => {
   if (gantri) return gantri;
   const r = new Rakit();
   for (const e of [-1, 1]) {
-    portal(r, e * (X_UJUNG + 7), 6.6, [0]);
+    portal(r, r, e * (X_UJUNG + 7), 6.6, [0]);
     sinyal(r, e * (X_UJUNG + 5.4), e * 3.6, e);
   }
   return (gantri = jadi([r]));
@@ -892,7 +892,7 @@ export function mobil(r: Rakit, x: number, y: number, putar: number, warna: stri
     diDinding(0, 0.75, 0, -1),
   );
   pasang(["cat", warna], new THREE.BoxGeometry(1.75, 1.46, 0.05), geser(-0.4, 0, 1.45));
-  for (const dx of [-1.3, 1.3]) for (const s of [-1, 1]) pasang(["cat", "#17181a"], new THREE.CylinderGeometry(0.32, 0.32, 0.2, 12), geser(dx, s * 0.78, 0.32));
+  for (const dx of [-1.3, 1.3]) for (const s of [-1, 1]) pasang(["cat", "#17181a"], new THREE.CylinderGeometry(0.32, 0.32, 0.2, 9), geser(dx, s * 0.78, 0.32));
   for (const s of [-1, 1]) {
     pasang(["cat", "#f7f4e6"], new THREE.BoxGeometry(0.05, 0.32, 0.13), geser(2.1, s * 0.62, 0.7));
     pasang(["cat", "#a81f1a"], new THREE.BoxGeometry(0.05, 0.3, 0.13), geser(-2.1, s * 0.64, 0.76));
@@ -902,7 +902,7 @@ export function mobil(r: Rakit, x: number, y: number, putar: number, warna: stri
 export function motor(r: Rakit, x: number, y: number, putar: number, warna: string) {
   const M = geser(x, y, 0.06).multiply(new THREE.Matrix4().makeRotationZ(putar));
   const pasang = (w: Cat, g: THREE.BufferGeometry, m: THREE.Matrix4) => r.geo(w, g, M.clone().multiply(m));
-  for (const dx of [-0.62, 0.62]) pasang(["cat", "#17181a"], new THREE.CylinderGeometry(0.29, 0.29, 0.1, 12), geser(dx, 0, 0.29));
+  for (const dx of [-0.62, 0.62]) pasang(["cat", "#17181a"], new THREE.CylinderGeometry(0.29, 0.29, 0.1, 8), geser(dx, 0, 0.29));
   pasang(
     ["cat", warna],
     tarik(

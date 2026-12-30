@@ -1,8 +1,10 @@
 import { ANISOTROPI, keWarna, Rakit, type Cetak, type V3 } from "./rakit";
+import { MEMORI_HEMAT } from "@/lib/peta/mutu";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 const UKURAN = 512;
+const SISI = MEMORI_HEMAT ? 256 : 512;
 const LAPIS = { polos: 6, genteng: 2.4, seng: 2, paving: 2, batu: 2.4, marmer: 2.4, kayu: 2, rumput: 4, belang: 1.6, aspal: 5 } as const;
 export type Lapis = keyof typeof LAPIS;
 export type Petak = readonly [Lapis, string];
@@ -136,15 +138,16 @@ const LUKISAN: Record<Lapis, Lukis> = {
 let tekstur: THREE.DataArrayTexture | null = null;
 export const teksturLapis = () => {
   if (tekstur) return tekstur;
-  const satu = UKURAN * UKURAN * 4;
-  const data = new Uint8Array(satu * NAMA.length);
-  const c = Object.assign(document.createElement("canvas"), { width: UKURAN, height: UKURAN });
+  const isiLapis = SISI * SISI * 4;
+  const data = new Uint8Array(isiLapis * NAMA.length);
+  const c = Object.assign(document.createElement("canvas"), { width: SISI, height: SISI });
   const g = c.getContext("2d", { willReadFrequently: true })!;
+  g.scale(SISI / UKURAN, SISI / UKURAN);
   NAMA.forEach((nama, i) => {
     LUKISAN[nama](g, acakDari(31 + i));
-    data.set(g.getImageData(0, 0, UKURAN, UKURAN).data, i * satu);
+    data.set(g.getImageData(0, 0, SISI, SISI).data, i * isiLapis);
   });
-  tekstur = new THREE.DataArrayTexture(data, UKURAN, UKURAN, NAMA.length);
+  tekstur = new THREE.DataArrayTexture(data, SISI, SISI, NAMA.length);
   tekstur.colorSpace = THREE.SRGBColorSpace;
   tekstur.wrapS = tekstur.wrapT = THREE.RepeatWrapping;
   tekstur.magFilter = THREE.LinearFilter;

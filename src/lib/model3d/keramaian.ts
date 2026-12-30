@@ -33,9 +33,11 @@ type Keadaan = {
   fokus: number;
   gerbong: GerbongRamai[];
   melaju: THREE.Vector3 | null;
+  hemat: boolean;
   pemain: (Pemain & { x: number; y: number }) | null;
 };
 
+const ORANG_HEMAT = 60;
 const UJUNG = 79;
 const JANGKAU = 170;
 const TERLALU_DEKAT = 0.34;
@@ -161,7 +163,7 @@ export function buatKeramaian(scene: THREE.Scene, aset: AsetOrang) {
     },
     penumpangDi,
     wargaPeron: (nama: string) => warga.get(nama) ?? [],
-    gambar({ kini, dt, menit, siang, malam, mata, pandang, fokus, gerbong, melaju, pemain }: Keadaan) {
+    gambar({ kini, dt, menit, siang, malam, mata, pandang, fokus, gerbong, melaju, pemain, hemat }: Keadaan) {
       menitKini = menit;
       const naik = pemain?.kereta;
       const [langitDalam, lampuDalam] = [0.62 * (0.1 + 0.9 * siang), 0.55 + 0.45 * malam];
@@ -207,7 +209,7 @@ export function buatKeramaian(scene: THREE.Scene, aset: AsetOrang) {
           orang.tambah(m, o.sosok, o.tingkah, tingkat, 1, teduh ? 0.68 : 1, malam * (teduh ? 0.6 : 0.12));
         }
       }
-      orang.selesai();
+      orang.selesai(hemat ? ORANG_HEMAT : undefined);
     },
   };
 }

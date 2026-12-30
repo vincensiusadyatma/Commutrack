@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { BAHAN, keWarna, kilap } from "./rakit";
 import { PROFIL, yMasinis } from "./profil";
+import { HEMAT_3D } from "@/lib/peta/mutu";
 
 const MASINIS = { value: Object.values(PROFIL).map(yMasinis) };
 export const HEMAT = { value: 0 };
@@ -256,7 +257,7 @@ export const PINTU = (m: THREE.Material) => {
   if (m === B.nyala) return m;
   let x = bahan.get(m);
   if (!x) {
-    x = m.clone();
+    x = HEMAT_3D.nilai && (m === B.cat || m === B.baja) ? new THREE.MeshLambertMaterial({ vertexColors: true }) : m.clone();
     const isi = m === B.kabin ? KOKPIT : m === B.kaca || m === B.ruang ? GERBONG : "";
     x.onBeforeCompile = (sh) => {
       sh.uniforms.hemat = HEMAT;

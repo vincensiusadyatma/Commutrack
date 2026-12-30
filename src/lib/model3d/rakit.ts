@@ -215,6 +215,19 @@ export class Rakit {
     this.geo(w, new THREE.BoxGeometry(d.length(), t, t), m);
   }
 
+  kisi(w: Cat, a: V3, b: V3, t: number) {
+    const A = new THREE.Vector3(...a);
+    const d = new THREE.Vector3(...b).sub(A);
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+    const m = new THREE.Matrix4().compose(A.addScaledVector(d, 0.5), q, new THREE.Vector3(1, 1, 1));
+    this.geo(w, new THREE.CylinderGeometry(t * 0.62, t * 0.62, d.length(), 3, 1, true), m);
+  }
+
+  tabung(w: Cat, r: number, x: number, y: number, z0: number, z1: number, r1 = r) {
+    const g = new THREE.CylinderGeometry(r1, r, z1 - z0, 8, 1, true).rotateX(Math.PI / 2);
+    this.geo(w, g, new THREE.Matrix4().makeTranslation(x, y, (z0 + z1) / 2));
+  }
+
   bulat(w: Cat, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, r: number, empuk = false, m = new THREE.Matrix4()) {
     const [l, d, t] = [x1 - x0, y1 - y0, z1 - z0];
     const jari = Math.min(r, 0.499 * Math.min(l, d, t));

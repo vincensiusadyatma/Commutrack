@@ -22,6 +22,7 @@ const BAGIAN: [string, string[]][] = [
       "CCTV: Pemerintah Kota Yogyakarta, JITV Pemda DIY, dan situs CCTV stasiun DJKA Kemenhub.",
       "Cuaca: ramalan Open-Meteo.com (CC-BY 4.0).",
       "Karakter dan gerak orang di mode 3D: Microsoft Rocketbox (MIT).",
+      "Suara kereta dan stasiun: rekaman Freesound oleh hizaro, dannyah, TRP, dan waweee (CC0), serta Bokir26 dan adhihargo (CC BY 3.0), dipotong dan dibersihkan.",
       "Hari libur: SKB 3 Menteri.",
     ],
   ],

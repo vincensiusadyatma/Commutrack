@@ -1,0 +1,26 @@
+Semua berkas di folder ini dipotong, dibersihkan, dan disambung ulang dari rekaman di freesound.org.
+
+dalam-krl.mp3, dalam-diam.mp3, klakson-dalam.mp3
+  "Indonesia Commuter line - Brambanan Srowot" oleh hizaro, CC0 1.0
+  https://freesound.org/s/825395/
+bel.mp3
+  "Bunyi no.1 Stasiun kereta.mp3" oleh dannyah, CC0 1.0
+  https://freesound.org/s/610568/
+klakson-diesel.mp3
+  "train horn Jakarta INDONESIA 940316.flac" oleh TRP, CC0 1.0
+  https://freesound.org/s/567323/
+peluit.mp3
+  "whistle for train Jakarta INDONESIA 940316.flac" oleh TRP, CC0 1.0
+  https://freesound.org/s/567326/
+dalam-diesel.mp3
+  "Train going - interior.WAV" oleh waweee, CC0 1.0
+  https://freesound.org/s/517992/
+klakson-krl.mp3, luar-roda.mp3
+  "Commuter Train 01 Traffic Jakarta Indonesia.wav" oleh Bokir26, CC BY 3.0
+  https://freesound.org/s/383924/
+peron.mp3
+  "121005Lempuyangan2.mp3" oleh adhihargo, CC BY 3.0
+  https://freesound.org/s/201529/
+
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+CC BY 3.0: https://creativecommons.org/licenses/by/3.0/

@@ -215,10 +215,10 @@ export function buatOrang(scene: THREE.Scene, { badan: bentuk, klip, rupa, topen
       Object.assign(x, { jauh, kunci: sosok.model * tingkatan + tingkat, sosok, raga });
       [x.terang[0], x.terang[1], x.terang[2]] = [sinar, langit, lampu];
     },
-    selesai() {
+    selesai(maks = MUATAN) {
       const urut = antrean.slice(0, n);
-      if (n > MUATAN) {
-        n = MUATAN;
+      if (n > maks) {
+        n = maks;
         urut.sort((a, b) => a.jauh - b.jauh).splice(n);
       }
       urut.sort((a, b) => a.kunci - b.kunci);

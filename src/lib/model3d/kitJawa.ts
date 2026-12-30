@@ -5,7 +5,7 @@ import { BENTUK, type KodeGedung } from "@/lib/sepur";
 import * as THREE from "three";
 
 export type Titik = [number, number];
-export type Dua = { k: Bangun; r: Bangun };
+export type Dua = { k: Bangun; r: Bangun; i: Bangun };
 
 export const PUTIH: Petak = ["polos", "#f6f4ee"];
 export const ABU: Cat = ["cat", "#5f6b76"];
@@ -28,7 +28,12 @@ export const lurus = (x0: number, x1: number, tiap: number, sela = 0) =>
 
 export type Kotak = { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number };
 type OpsiAtap = { lis?: string; tajam?: number; puncak?: boolean };
-export function limas({ k, r }: Dua, warna: string, { x0, x1, y0, y1, z0, z1 }: Kotak, { lis = "#8d98a3", tajam = 1, puncak = false }: OpsiAtap = {}) {
+export function limas(
+  { k, r }: Pick<Dua, "k" | "r">,
+  warna: string,
+  { x0, x1, y0, y1, z0, z1 }: Kotak,
+  { lis = "#8d98a3", tajam = 1, puncak = false }: OpsiAtap = {},
+) {
   const [xc, yc] = [(x0 + x1) / 2, (y0 + y1) / 2];
   const [l, d] = [(x1 - x0) / 2, (y1 - y0) / 2];
   const melintang = d > l;
@@ -64,7 +69,7 @@ export function limas({ k, r }: Dua, warna: string, { x0, x1, y0, y1, z0, z1 }: 
 
 type Pelana = Kotak & { sumbu: "x" | "y" };
 type OpsiPelana = { lis?: string; dinding?: Petak; masuk?: number; tebal?: number };
-export function pelana({ k, r }: Dua, bahan: Petak, { x0, x1, y0, y1, z0, z1, sumbu }: Pelana, opsi: OpsiPelana = {}) {
+export function pelana({ k, r }: Pick<Dua, "k" | "r">, bahan: Petak, { x0, x1, y0, y1, z0, z1, sumbu }: Pelana, opsi: OpsiPelana = {}) {
   const { lis = "#8d98a3", dinding, masuk = 0.5, tebal = 0.14 } = opsi;
   const P = (a: number, b: number, z: number): V3 => (sumbu === "x" ? [a, b, z] : [b, a, z]);
   const [a0, a1, b0, b1] = sumbu === "x" ? [x0, x1, y0, y1] : [y0, y1, x0, x1];
@@ -89,7 +94,17 @@ export function pelana({ k, r }: Dua, bahan: Petak, { x0, x1, y0, y1, z0, z1, su
     );
 }
 
-export function emper({ k, r }: Dua, warna: string, [x0, x1]: Titik, y: number, z: number, dalam: number, turun: number, h = -1, lis = "#8d98a3") {
+export function emper(
+  { k, r }: Pick<Dua, "k" | "r">,
+  warna: string,
+  [x0, x1]: Titik,
+  y: number,
+  z: number,
+  dalam: number,
+  turun: number,
+  h = -1,
+  lis = "#8d98a3",
+) {
   const luar = y + h * dalam;
   const segi = (dz: number): V3[] => [
     [x0, luar, z - turun - dz],
@@ -102,30 +117,33 @@ export function emper({ k, r }: Dua, warna: string, [x0, x1]: Titik, y: number, 
   r.kotak(["cat", lis], x0, x1, luar - 0.05, luar + 0.05, z - turun - 0.2, z - turun + 0.04);
 }
 
+const datar = (r: Bangun, w: Cat, x0: number, x1: number, y: number, h: number, z0: number, z1: number) =>
+  h > 0 ? r.lembar(w, [x1, y, z0], [x0 - x1, 0, 0], [0, 0, z1 - z0], Infinity) : r.lembar(w, [x0, y, z0], [x1 - x0, 0, 0], [0, 0, z1 - z0], Infinity);
+export const tempelan = (r: Bangun, w: Cat, x0: number, x1: number, y: number, z0: number, z1: number) => datar(r, w, x0, x1, y, -1, z0, z1);
 export function bukaan(r: Bangun, x: number, y: number, z: number, h: number, l: number, t: number, kusen: Cat = COKELAT, kisi = 3) {
   const luar = keluar(y, h);
   r.kotak(kusen, x - l / 2 - 0.11, x + l / 2 + 0.11, ...luar(0, 0.09), z - 0.11, z + t + 0.11);
-  r.kotak(KACA, x - l / 2, x + l / 2, ...luar(0.08, 0.1), z, z + t);
-  r.kotak(kusen, x - 0.05, x + 0.05, ...luar(0.09, 0.14), z, z + t);
-  for (let i = 1; i < kisi; i++) r.kotak(PUTIH_CAT, x - l / 2, x + l / 2, ...luar(0.09, 0.12), z + (t * i) / kisi - 0.025, z + (t * i) / kisi + 0.025);
-  for (const s of [-1, 1]) r.kotak(PUTIH_CAT, x + (s * l) / 4 - 0.02, x + (s * l) / 4 + 0.02, ...luar(0.09, 0.12), z, z + t);
+  datar(r, KACA, x - l / 2, x + l / 2, y + h * 0.1, h, z, z + t);
+  datar(r, kusen, x - 0.05, x + 0.05, y + h * 0.14, h, z, z + t);
+  for (let i = 1; i < kisi; i++) datar(r, PUTIH_CAT, x - l / 2, x + l / 2, y + h * 0.12, h, z + (t * i) / kisi - 0.025, z + (t * i) / kisi + 0.025);
+  for (const s of [-1, 1]) datar(r, PUTIH_CAT, x + (s * l) / 4 - 0.02, x + (s * l) / 4 + 0.02, y + h * 0.125, h, z, z + t);
   r.kotak(["cat", "#d8d3c8"], x - l / 2 - 0.22, x + l / 2 + 0.22, ...luar(0, 0.2), z - 0.2, z - 0.1);
 }
 export function pintu(r: Bangun, x: number, y: number, z: number, h: number, l = 1.6, t = 2.5, kusen: Cat = COKELAT) {
   const luar = keluar(y, h);
   r.kotak(kusen, x - l / 2 - 0.13, x + l / 2 + 0.13, ...luar(0, 0.1), z, z + t + 0.5);
-  r.kotak(KACA, x - l / 2, x + l / 2, ...luar(0.09, 0.11), z + t + 0.06, z + t + 0.38);
+  datar(r, KACA, x - l / 2, x + l / 2, y + h * 0.11, h, z + t + 0.06, z + t + 0.38);
   for (const s of [-1, 1]) {
     const c = x + (s * l) / 4;
     r.kotak(["cat", tua(kusen[1], 1.25)], c - l / 4 + 0.02, c + l / 4 - 0.02, ...luar(0.09, 0.13), z, z + t);
-    r.kotak(KACA, c - l / 4 + 0.12, c + l / 4 - 0.12, ...luar(0.12, 0.14), z + t * 0.48, z + t * 0.92);
-    r.kotak(kusen, c - l / 4 + 0.12, c + l / 4 - 0.12, ...luar(0.12, 0.15), z + 0.2, z + t * 0.4);
+    datar(r, KACA, c - l / 4 + 0.12, c + l / 4 - 0.12, y + h * 0.14, h, z + t * 0.48, z + t * 0.92);
+    datar(r, kusen, c - l / 4 + 0.12, c + l / 4 - 0.12, y + h * 0.145, h, z + 0.2, z + t * 0.4);
   }
 }
 export function angin(r: Bangun, x: number, y: number, z: number, h: number, n = 3, l = 0.46, t = 0.2) {
   for (let i = 0; i < n; i++) {
     const c = x + (i - (n - 1) / 2) * (l + 0.16);
-    r.kotak(GELAP, c - l / 2, c + l / 2, ...keluar(y, h)(0, 0.03), z, z + t);
+    datar(r, GELAP, c - l / 2, c + l / 2, y + h * 0.03, h, z, z + t);
   }
 }
 export function pintuMasuk({ r }: Dua, l: number, y: number, z: number, t: number, rangka: Cat = ABU) {
@@ -176,10 +194,14 @@ const gumpal = (j: number, a: () => number) => {
 };
 export function rindang(r: Bangun, x: number, y: number, besar: number, a: () => number) {
   r.silinder(["cat", "#6b5440"], 0.26 * besar, 3 * besar, x, y, 1.5 * besar, "z", 0.17 * besar);
-  for (let i = 0; i < 13; i++) {
-    const j = i ? (i < 8 ? 1.5 : 0.75) * besar : 0;
-    const bentuk = gumpal((0.95 + 0.4 * a()) * besar, a);
-    r.tempel(["rumput", DAUN[i % 4]], bentuk, pindah(x + Math.cos(i * 2.4) * j, y + Math.sin(i * 2.4) * j, (3.3 + 1.1 * a() + (i < 8 && i ? 0 : 1.2)) * besar));
+  for (let i = 0; i < 9; i++) {
+    const j = i ? (i < 7 ? 1.5 : 0.7) * besar : 0;
+    const bentuk = gumpal((1.05 + 0.4 * a()) * besar, a);
+    r.tempel(
+      ["rumput", DAUN[i % 4]],
+      bentuk,
+      pindah(x + Math.cos(i * 2.4) * j, y + Math.sin(i * 2.4) * j, (3.3 + 1.1 * a() + (i < 7 && i ? 0 : 1.25)) * besar),
+    );
   }
 }
 function cemara(r: Bangun, x: number, y: number, t = 5) {
@@ -216,9 +238,9 @@ function menara(r: Bangun, x: number, y: number, t: number) {
     KAKI.forEach((p, j) => {
       const q = KAKI[(j + 1) % 4];
       const bawah: V3 = [x + p[0] * a, y + p[1] * a, z0];
-      r.batang(w, bawah, [x + p[0] * b, y + p[1] * b, z1], 0.12);
-      r.batang(w, bawah, [x + q[0] * b, y + q[1] * b, z1], 0.06);
-      r.batang(w, bawah, [x + q[0] * a, y + q[1] * a, z0], 0.06);
+      r.kisi(w, bawah, [x + p[0] * b, y + p[1] * b, z1], 0.12);
+      r.kisi(w, bawah, [x + q[0] * b, y + q[1] * b, z1], 0.06);
+      r.kisi(w, bawah, [x + q[0] * a, y + q[1] * a, z0], 0.06);
     });
   }
   r.silinder(["nyala", "#ff5a4a"], 0.16, 0.3, x, y, t + 0.15, "z");
@@ -245,8 +267,8 @@ function pagar(r: Bangun, jenis: JenisPagar, x0: number, x1: number, y: number, 
     }
     for (const u of lurus(a + 0.4, b - 0.4, jenis === "putih" ? 0.55 : 0.42)) {
       if (jenis === "putih" || jenis === "beton") r.kotak(w, u - 0.11, u + 0.11, y - 0.06, y + 0.06, 0.42, 1.42);
-      else r.kotak(w, u - 0.022, u + 0.022, y - 0.022, y + 0.022, 0.42, 1.55);
-      if (jenis === "emas") r.kotak(["cat", "#d9a520"], u - 0.035, u + 0.035, y - 0.035, y + 0.035, 1.55, 1.72);
+      else r.kisi(w, [u, y, 0.42], [u, y, 1.55], 0.045);
+      if (jenis === "emas") r.kisi(["cat", "#d9a520"], [u, y, 1.55], [u, y, 1.74], 0.075);
     }
     if (jenis === "putih") r.kotak(PUTIH_CAT, a, b, y - 0.12, y + 0.12, 1.4, 1.56);
     else for (const z of [0.6, 1.4]) r.kotak(w, a, b, y - 0.03, y + 0.03, z, z + 0.06);
@@ -255,8 +277,8 @@ function pagar(r: Bangun, jenis: JenisPagar, x0: number, x1: number, y: number, 
 
 export type Halaman = { pagar?: JenisPagar; pohon: "palem" | "rindang" | "cemara"; alas?: Petak; bunga?: boolean; menara?: number };
 export function mulaiGedung(kode: KodeGedung, { pagar: jenis, pohon, alas = ["paving", "#a9a49a"], bunga, menara: tinggi }: Halaman) {
-  const d: Dua = { k: new Bangun(), r: new Bangun() };
-  const { k, r } = d;
+  const d: Dua = { k: new Bangun(), r: new Bangun(), i: new Bangun() };
+  const { k, r, i } = d;
   const { x, muka, portal, teras } = BENTUK[kode];
   const a = acakDari([...kode].reduce((n, c) => n * 31 + c.charCodeAt(0), 7));
   const L = Math.max(x + 5, 21);
@@ -270,19 +292,19 @@ export function mulaiGedung(kode: KodeGedung, { pagar: jenis, pohon, alas = ["pa
   const tanam = (u: number, y: number) => {
     if (pohon === "palem") palem(r, u, y, 4 + a());
     else if (pohon === "cemara") cemara(r, u, y, 4.4 + a());
-    else rindang(r, u, y, 0.95 + 0.25 * a(), a);
+    else rindang(k, u, y, 0.95 + 0.25 * a(), a);
   };
   for (const s of [-1, 1]) {
     const [t0, t1] = sisi(s, masuk + 0.9, L - 1);
     k.balok(["rumput", "#6f9a4a"], t0, t1, taman - 1.7, taman, 0.05, 0.26, 6);
     for (const y0 of [taman - 1.86, taman]) k.balok(["belang", "#ffffff"], t0, t1, y0, y0 + 0.16, 0.05, 0.34, 9);
     for (const u of rentang(masuk + 2, L - 2, 2.2)) {
-      if (bunga && a() < 0.4) bugenvil(r, s * u, taman - 0.85);
-      else semak(r, s * u, taman - 0.85, 0.24, 1 + 0.7 * a());
+      if (bunga && a() < 0.4) bugenvil(i, s * u, taman - 0.85);
+      else semak(i, s * u, taman - 0.85, 0.24, 1 + 0.7 * a());
     }
     tanam(s * (masuk + (s < 0 ? 12 : 7)), taman - 0.85);
     tanam(s * (L - 2.6), taman - 0.85);
-    rindang(r, s * (L - 1.6), depan + 1.8, 1.15, a);
+    rindang(k, s * (L - 1.6), depan + 1.8, 1.15, a);
     lampuTaman(r, s * (masuk + 1.3), taman - 0.85);
   }
   const bendera = -masuk - 4.2;
@@ -290,10 +312,10 @@ export function mulaiGedung(kode: KodeGedung, { pagar: jenis, pohon, alas = ["pa
   r.kotak(["cat", "#d3202b"], bendera + 0.04, bendera + 1.6, taman - 0.87, taman - 0.83, 7.85, 8.35);
   r.kotak(["cat", "#f7f7f5"], bendera + 0.04, bendera + 1.6, taman - 0.87, taman - 0.83, 7.35, 7.85);
   const parkir = taman - 4.2;
-  for (const u of rentang(masuk + 2.4, L - 3, 0.86)) motor(r, u, parkir, Math.PI / 2 + (a() - 0.5) * 0.16, pilih(CAT_MOTOR, a));
+  for (const u of rentang(masuk + 2.4, L - 3, 0.86)) motor(i, u, parkir, Math.PI / 2 + (a() - 0.5) * 0.16, pilih(CAT_MOTOR, a));
   const cat = ["#e8e8e6", "#7b1f1a", "#2b2f34", "#c9ced3", "#1f3f73"];
-  for (const u of rentang(-L + 4, -masuk - 2, 5.4)) if (a() < 0.8) mobil(r, u, parkir - 0.4, a() < 0.5 ? 0 : Math.PI, pilih(cat, a));
-  for (const u of rentang(-L + 1.3, -masuk - 0.6, 5.4)) r.kotak(PUTIH_CAT, u - 0.06, u + 0.06, parkir - 1.9, parkir + 1.1, 0.05, 0.065);
+  for (const u of rentang(-L + 4, -masuk - 2, 5.4)) if (a() < 0.8) mobil(k, u, parkir - 0.4, a() < 0.5 ? 0 : Math.PI, pilih(cat, a));
+  for (const u of rentang(-L + 1.3, -masuk - 0.6, 5.4)) i.lembar(PUTIH_CAT, [u - 0.06, parkir - 1.9, 0.06], [0.12, 0, 0], [0, 3, 0], Infinity);
   if (jenis) pagar(r, jenis, -L, L, depan + 0.3, 3.6);
   if (tinggi) menara(r, -L + 2.4, -9.5, tinggi);
   return { ...d, d, x, muka, p: portal, teras };

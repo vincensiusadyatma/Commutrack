@@ -2,7 +2,7 @@ import type { Pilihan } from "@/components/Peta";
 import { JARAK_GERBONG, type Pose } from "@/lib/gerbong";
 import type { Denah, Pemain, Peron } from "@/lib/model3d";
 import type { Aktif } from "@/lib/posisi";
-import { bentukDi, PAGAR_SEBERANG, tataDi, TENGAH_PULAU } from "@/lib/sepur";
+import { BELOK_DI, bentukDi, PAGAR_SEBERANG, tataDi, TENGAH_PULAU } from "@/lib/sepur";
 
 type Titik = { lng: number; lat: number };
 type Rangka = Titik & { arah: number };
@@ -182,6 +182,13 @@ const pintuGedung = (p: Peron): [number, number] | null => {
 };
 const diPeron = (p: Peron, y: number, lebih = 0) => tataDi(p).peron.some(([a, b]) => y >= a - lebih && y <= b + lebih);
 const diCelah = (p: Peron, y: number) => tataDi(p).celah.some(([a, b]) => y > a + JARAK_TEPI && y < b - JARAK_TEPI);
+export function jalurKereta(p: Peron, rute: string, dari: Titik | undefined, ke: Titik | undefined) {
+  if (!p.jawa || (!dari && !ke)) return null;
+  const maju = ke ? keLokal(p, ke)[0] > 0 : keLokal(p, dari!)[0] < 0;
+  if (p.jawa.sepur === 2) return maju ? 1 : 2;
+  const belok = BELOK_DI[rute]?.includes(p.jawa.kode);
+  return maju ? (belok ? 1 : 2) : belok ? 4 : 3;
+}
 const adaPeron = (peron: Peron[], g: Pose, sisi: number) => {
   const p = terdekat(peron, g);
   return diPeron(p, keLokal(p, titikDari(keDunia(g, 0, sisi * 2.6)))[1]);

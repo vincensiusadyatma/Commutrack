@@ -184,6 +184,14 @@ export const EN: Record<string, string> = {
   "Geser di kiri untuk jalan, di kanan untuk melihat sekitar.": "Slide on the left to walk, on the right to look around.",
   "Lihat semua kereta": "Show all trains",
 
+  "Mode 3D cukup berat": "3D mode is demanding",
+  "Mode ini lebih banyak memakai baterai, memori, dan kuota. Di perangkat lama, peta bisa tersendat dan perangkat terasa hangat.":
+    "This mode uses more battery, memory, and data. On older devices the map may stutter and the device may feel warm.",
+  Hemat: "Light",
+  "Mutu penuh": "Full quality",
+  disarankan: "recommended",
+  "Tanpa bayangan dan kilap. Paling lancar dan irit baterai.": "No shadows or reflections. The smoothest and easiest on the battery.",
+  "Bayangan, pantulan, dan rincian lengkap. Untuk perangkat kuat.": "Shadows, reflections, and full detail. For powerful devices.",
   "Menyiapkan tampilan 3D": "Preparing the 3D view",
   "Menyiapkan model 3D": "Preparing the 3D model",
   "Mengunduh model 3D…": "Downloading the 3D model…",
@@ -315,6 +323,8 @@ export const EN: Record<string, string> = {
     "CCTV: Yogyakarta City Government, JITV (DIY Government), and the DJKA (Ministry of Transportation) station CCTV site.",
   "Cuaca: ramalan Open-Meteo.com (CC-BY 4.0).": "Weather: Open-Meteo.com forecast (CC-BY 4.0).",
   "Karakter dan gerak orang di mode 3D: Microsoft Rocketbox (MIT).": "Characters and motion in 3D mode: Microsoft Rocketbox (MIT).",
+  "Suara kereta dan stasiun: rekaman Freesound oleh hizaro, dannyah, TRP, dan waweee (CC0), serta Bokir26 dan adhihargo (CC BY 3.0), dipotong dan dibersihkan.":
+    "Train and station sounds: Freesound recordings by hizaro, dannyah, TRP, and waweee (CC0), and by Bokir26 and adhihargo (CC BY 3.0), trimmed and cleaned.",
   "Cuaca di peta adalah ramalan per jam untuk area sekitar 11 km, bukan pengukuran di stasiun.":
     "Weather on the map is an hourly forecast for an area of about 11 km, not a measurement at the station.",
   "Hari libur: SKB 3 Menteri.": "Public holidays: joint ministerial decree (SKB 3 Menteri).",

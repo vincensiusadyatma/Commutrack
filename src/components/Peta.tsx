@@ -3,7 +3,7 @@ import { tx, useBahasa } from "@/lib/bahasa";
 import { ZOOM_IKON_STASIUN, ZOOM_CCTV, ZOOM_LABEL_DETAIL, KOSONG, ZOOM_LAPANG, LABEL_LAIN, PALET } from "@/lib/peta/konstanta";
 import { gayaPeta, LAPIS_DIAM, LAPIS_JALAN } from "@/lib/peta/gaya";
 import { geoWilayah, lahanStasiun } from "@/lib/peta/geo";
-import { GPU_LEMAH } from "@/lib/peta/mutu";
+import { GPU_LEMAH, pilihMutu3d } from "@/lib/peta/mutu";
 import { mulaiAnimasi, type ModeKamera, setinggiMata } from "@/lib/peta/animasi";
 import { DIAM, type Dunia, pejalanDi, type Pejalan, type StatusJalan } from "@/lib/peta/jalan";
 import { type mataOrang, zoomOrang } from "@/lib/peta/mataOrang";
@@ -15,6 +15,7 @@ import Legenda from "@/components/kontrol/Legenda";
 import ModeJalan from "@/components/kontrol/ModeJalan";
 import PanelWaktu from "@/components/kontrol/PanelWaktu";
 import BadgeCuaca from "@/components/kontrol/BadgeCuaca";
+import PeringatanBerat from "@/components/kontrol/PeringatanBerat";
 import PetaMini from "@/components/kontrol/PetaMini";
 import LayarBangun from "@/components/kontrol/LayarBangun";
 import LapisanPeta from "@/components/kontrol/LapisanPeta";
@@ -173,6 +174,11 @@ export default memo(function Peta({
   const arahSinar = useMemo(() => (tiga ? arahCahaya(gelap ? 0 : menitLangit) : null), [tiga, gelap, menitLangit]);
   const [gaya] = useState(() => gayaPeta(suasana, KORIDOR));
   const [maju3d, setMaju3d] = useState(0);
+  const [tunda3d, setTunda3d] = useState<(() => void) | null>(null);
+  const masuk3d = (buka: () => void) => {
+    if (maju3d > 0) buka();
+    else setTunda3d(() => buka);
+  };
   const [siap, setSiap] = useState(false);
   const [gagal, setGagal] = useState(false);
   useEffect(() => {
@@ -679,17 +685,27 @@ export default memo(function Peta({
           petaRef={ref}
           kompasRef={kompasRef}
           tiga={tiga}
-          toggle3d={toggle3d}
+          toggle3d={() => (tiga || mode ? toggle3d() : masuk3d(toggle3d))}
           lokasiku={lokasiku}
           onModel={() => onModel(d.gayaRute((pilihan ? pilihan.rute : jalurRute?.[0]) ?? d.RUTE[0].id))}
           adaPilihan={Boolean(pilihan) && adaKepala}
           mode={mode}
-          masukMode={masukMode}
-          mulaiJalan={mulaiJalan}
+          masukMode={(m) => masuk3d(() => masukMode(m))}
+          mulaiJalan={() => masuk3d(mulaiJalan)}
           keluarMode={keluarMode}
           geserBuka={geserBuka}
           setGeserBuka={setGeserBuka}
           digeser={digeser}
+        />
+      )}
+      {tunda3d && (
+        <PeringatanBerat
+          onBatal={() => setTunda3d(null)}
+          onPilih={(mutu) => {
+            pilihMutu3d(mutu);
+            setTunda3d(null);
+            tunda3d();
+          }}
         />
       )}
       {geserBuka && <PanelWaktu kini={kini} digeser={digeser} />}

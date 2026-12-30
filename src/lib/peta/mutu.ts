@@ -26,6 +26,22 @@ export const catatLambat = () => taruh(KUNCI_LAMBAT, `${Date.now() + INGAT_MS}|$
 export const GPU_LEMAH = typeof document !== "undefined" && (gpuLemah(NAMA_GPU) || pernahLambat());
 export const MEMORI_HEMAT = GPU_LEMAH || (typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches);
 
+export type Mutu3d = "hemat" | "penuh";
+const KUNCI_MUTU = "mutu-3d";
+const PIKSEL_HEMAT = 1_100_000;
+export const HEMAT_3D = { nilai: false };
+export const mutuSaran = (): Mutu3d => (MEMORI_HEMAT ? "hemat" : "penuh");
+export const mutuTersimpan = () => {
+  const x = ambil(KUNCI_MUTU);
+  return x === "hemat" || x === "penuh" ? x : null;
+};
+export const pilihMutu3d = (m: Mutu3d) => {
+  taruh(KUNCI_MUTU, m);
+  HEMAT_3D.nilai = m === "hemat";
+};
+export const rasioHemat = (lebar: number, tinggi: number, rasio: number) =>
+  Math.max(0.75, Math.min(rasio, 1.5, Math.sqrt(PIKSEL_HEMAT / Math.max(1, lebar * tinggi))));
+
 const BINGKAI = 60;
 const LAMBAT_MS = 21;
 

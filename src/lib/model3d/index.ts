@@ -1,4 +1,4 @@
-import { XE, BAHAN, type Cetak, aturRinci, instans, instansBersama, segarkan, selesai } from "./rakit";
+import { XE, BAHAN, type Cetak, aturRinci, KACA, Rakit, instans, instansBersama, segarkan, selesai } from "./rakit";
 import { PROFIL } from "./profil";
 import { BAHAN_BAYANG, gerbong, kunciGerbong } from "./kereta";
 import {
@@ -14,7 +14,7 @@ import {
   GEDUNG,
   GEDUNG_KECIL,
 } from "./stasiun";
-import { GANTRI_JAWA, mukaJawa, papanJawa, PERON_JAWA, STASIUN } from "./stasiunJawa";
+import { GANTRI_JAWA, mukaJawa, buangStasiun, papanJawa, PERON_JAWA, STASIUN, TAHAP_STASIUN } from "./stasiunJawa";
 import { teksturLapis } from "./lapisan";
 import {
   BAHAN_BERKAS,
@@ -91,6 +91,9 @@ const JANGKAU_WARGA = 520;
 const JANGKAU_REL = 1500;
 const JANGKAU_NYATA = 36;
 const NYATA_MAKS = 5;
+const NYATA_HEMAT = 2;
+const JANGKAU_RAKIT = 3500;
+const STASIUN_BUANG = 15000;
 const JARI_BAYANG_JALAN = 26;
 const LAJU_TANPA_BAYANG = [12, 35];
 const LAJU_TERLIHAT = 4;
@@ -138,7 +141,7 @@ export function lapisanKereta3d(id: string, gelap: boolean, ganda = false) {
   kawat.frustumCulled = false;
   const rel = tambah(new THREE.Mesh(new THREE.BufferGeometry(), BAHAN_REL));
   Object.assign(rel, { frustumCulled: false, matrixAutoUpdate: false, visible: false });
-  type Susunan = { c: Cetak; ims: THREE.InstancedMesh[] };
+  type Susunan = { c: Cetak; ims: THREE.InstancedMesh[]; ringkas: boolean };
   const peronIm: Susunan[] = [];
   type Bangunan = "besar" | "kecil" | "gantri" | "gantri2" | "gantri4" | KodeGedung;
   const BANGUNAN: Bangunan[] = ["besar", "kecil", "gantri", "gantri2", "gantri4", ...KODE_GEDUNG];
@@ -378,6 +381,10 @@ export function lapisanKereta3d(id: string, gelap: boolean, ganda = false) {
         papan.buang();
         papan = papanObj[i] = undefined;
       }
+      if (p.jawa && p.jawa.kode !== "YIA") {
+        if (jauh < JANGKAU_RAKIT) mintaStasiun(p.jawa.kode);
+        else if (jauh > STASIUN_BUANG && bangunanIm[p.jawa.kode]) lepasStasiun(p.jawa.kode);
+      }
       const k = varianPeron(p, i);
       const lapis = lapisPeron(k);
       if (zoom < 16 || jauh > JANGKAU_PERON || nPeron[k] >= PERON_MAKS) {
@@ -416,11 +423,12 @@ export function lapisanKereta3d(id: string, gelap: boolean, ganda = false) {
       papan.letak(bantu, lebar);
     }
     keramaian?.aturPeron(ramai);
-    const isi = hemat && !pemain ? 0 : +(zoom >= ZOOM_RANGKA_STASIUN) + +(zoom >= ZOOM_ISI_STASIUN);
-    const tampilkan = ({ c, ims }: Susunan, n: number) =>
+    const isi = hemat && !pemain ? +(zoom >= ZOOM_ISI_STASIUN) : +(zoom >= ZOOM_RANGKA_STASIUN) + +(zoom >= ZOOM_ISI_STASIUN);
+    const tampilkan = ({ c, ims, ringkas }: Susunan, n: number) =>
       ims.forEach((im, j) => {
         aturRinci(im, c[j].batas, isi);
         selesai(im, n);
+        if (ringkas && n) im.computeBoundingSphere();
       });
     peronIm.forEach((x, k) => tampilkan(x, nPeron[k]));
     for (const b of BANGUNAN) {
@@ -506,7 +514,20 @@ export function lapisanKereta3d(id: string, gelap: boolean, ganda = false) {
   const bila = (perlu: (p: Peron) => boolean, rakit: () => void) => () => {
     if (peronData.some(perlu)) rakit();
   };
-  const jadikan = (c: Cetak, n = PERON_MAKS): Susunan => ({ c, ims: susunan(c, n) });
+  const jadikan = (c: Cetak, n = PERON_MAKS): Susunan => ({ c, ims: susunan(c, n), ringkas: false });
+  const ringkaskan = (x: Susunan): Susunan => {
+    x.ims.forEach((im, j) => {
+      const { geometry } = im;
+      let penuh = 0;
+      im.frustumCulled = true;
+      im.onBeforeShadow = () => {
+        penuh = geometry.drawRange.count;
+        geometry.setDrawRange(0, x.c[j].batas[0]);
+      };
+      im.onAfterShadow = () => geometry.setDrawRange(0, penuh);
+    });
+    return { ...x, ringkas: true };
+  };
   const rakitLapis = (nomor: number, tata: KunciTata, beratap: boolean) => () => {
     const lantai = LANTAI(tata, beratap);
     const ims = susunan(
@@ -516,6 +537,10 @@ export function lapisanKereta3d(id: string, gelap: boolean, ganda = false) {
     ims[1].castShadow = false;
     lapisIm[nomor] = ims;
     daftarTekstur(lantai.mat);
+    if (tata === "satu") return;
+    const contoh = new Rakit();
+    contoh.kotak(KACA, 0, 1, 0, 1, 0, 1);
+    susunan([{ geo: contoh.bagian()[0].geo, mat: bahanStasiun(kaca, tata) }], 1);
   };
   const tugasStasiun = [
     bila(
@@ -533,13 +558,7 @@ export function lapisanKereta3d(id: string, gelap: boolean, ganda = false) {
     ...([2, 4] as const).map((n) =>
       bila(
         (p) => p.listrik && p.jawa?.sepur === n,
-        () => (bangunanIm[`gantri${n}`] = jadikan(GANTRI_JAWA(n))),
-      ),
-    ),
-    ...KODE_GEDUNG.map((kode) =>
-      bila(
-        (p) => p.jawa?.kode === kode,
-        () => (bangunanIm[kode] = jadikan(STASIUN(kode), 1)),
+        () => (bangunanIm[`gantri${n}`] = ringkaskan(jadikan(GANTRI_JAWA(n)))),
       ),
     ),
     bila(
@@ -552,7 +571,10 @@ export function lapisanKereta3d(id: string, gelap: boolean, ganda = false) {
     ...JENIS_PERON_JAWA.flatMap((jenis, i) => {
       const k = VARIAN_PERON + 1 + i;
       const ada = (p: Peron) => Boolean(p.jawa) && varianPeron(p, 0) === k;
-      return [bila(ada, () => (peronIm[k] = jadikan(PERON_JAWA(jenis)))), bila(ada, rakitLapis(lapisPeron(k), jenis === "empat" ? "empat" : "dua", false))];
+      return [
+        bila(ada, () => (peronIm[k] = ringkaskan(jadikan(PERON_JAWA(jenis))))),
+        bila(ada, rakitLapis(lapisPeron(k), jenis === "empat" ? "empat" : "dua", false)),
+      ];
     }),
     ...Array.from({ length: VARIAN_PERON + 1 }, (_, k) =>
       bila(
@@ -563,18 +585,49 @@ export function lapisanKereta3d(id: string, gelap: boolean, ganda = false) {
     bila((p) => !p.jawa && p.modern, rakitLapis(1, "satu", false)),
     bila((p) => !p.jawa && !p.modern, rakitLapis(0, "satu", true)),
   ];
-  const cicil = () =>
+  let mencicil = false;
+  const cicil = () => {
+    if (mencicil) return;
+    mencicil = true;
     setTimeout(() => {
+      mencicil = false;
       if (!map || !tampil) return;
       antre.pop()?.();
       if (antre.length) cicil();
       map.triggerRepaint();
     });
+  };
 
   const titip = (...tugas: (() => void)[]) => {
-    const diam = !antre.length;
     antre.push(...tugas);
-    if (diam && map) cicil();
+    if (siap) nAntre += tugas.length;
+    if (map) cicil();
+  };
+  const diminta = new Set<KodeGedung>();
+  const mintaStasiun = (kode: KodeGedung) => {
+    if (diminta.has(kode)) return;
+    diminta.add(kode);
+    const pasang = () => {
+      bangunanIm[kode] = ringkaskan(jadikan(STASIUN(kode), 1));
+      kunciStatis = "";
+    };
+    titip(pasang, ...TAHAP_STASIUN(kode).reverse());
+  };
+  const lepasStasiun = (kode: KodeGedung) => {
+    for (const im of bangunanIm[kode]?.ims ?? []) {
+      scene.remove(im);
+      im.dispose();
+    }
+    delete bangunanIm[kode];
+    diminta.delete(kode);
+    buangStasiun(kode);
+  };
+  const rakitSekitar = () => {
+    if (!map) return;
+    const c = map.getCenter();
+    const [x, y] = [mercX(c.lng), mercY(c.lat)];
+    const s = MercatorCoordinate.fromLngLat(c, 0).meterInMercatorCoordinateUnits();
+    for (const p of peronData) if (p.jawa && p.jawa.kode !== "YIA" && Math.hypot(p.mx - x, p.my - y) < JANGKAU_RAKIT * s) mintaStasiun(p.jawa.kode);
   };
 
   const gambarKereta = (kini: number, f: number, malam: number, zoom: number) => {
@@ -602,7 +655,7 @@ export function lapisanKereta3d(id: string, gelap: boolean, ganda = false) {
         if (jarak < (naik ? 1.5 : JANGKAU_NYATA) && nyataSiap(ps.gaya, ps.jenis)) urutDekat.push({ ps, jarak });
       }
     urutDekat.sort((a, b) => a.jarak - b.jarak);
-    urutDekat.length = Math.min(urutDekat.length, NYATA_MAKS);
+    urutDekat.length = Math.min(urutDekat.length, hemat && !naik ? NYATA_HEMAT : NYATA_MAKS);
     gerbongRamai.length = 0;
     for (const ps of pose) {
       const mx = mercX(ps.lng);
@@ -625,7 +678,7 @@ export function lapisanKereta3d(id: string, gelap: boolean, ganda = false) {
     let nBay = 0;
     let nSorot = 0;
     let baru = false;
-    const tingkat = zoom < (hemat ? 17.5 : ZOOM_RINCI) ? 0 : hemat || zoom < ZOOM_HALUS ? 1 : 2;
+    const tingkat = hemat || zoom < ZOOM_RINCI ? 0 : zoom < ZOOM_HALUS ? 1 : 2;
     bingkai++;
     for (const [k, daftar] of kelompok) {
       if (!daftar.length) continue;
@@ -877,6 +930,7 @@ export function lapisanKereta3d(id: string, gelap: boolean, ganda = false) {
         pandang,
         fokus: map.getContainer().clientHeight / (2 * Math.tan((map.getVerticalFieldOfView() * Math.PI) / 360)),
         gerbong: gerbongRamai,
+        hemat,
         melaju: jauhMelaju < JANGKAU_MELAJU ? melaju : null,
         pemain: pemain && { ...pemain, x: ke(mercX(pemain.lng), mercY(pemain.lat)).x, y: v.y },
       });
@@ -895,6 +949,7 @@ export function lapisanKereta3d(id: string, gelap: boolean, ganda = false) {
       siap = selesai;
       const tipe = [...new Map(p.map((x) => [kunciGerbong(x), x])).values()].sort((a, b) => +(a.jenis === "depan") - +(b.jenis === "depan"));
       antre = [
+        rakitSekitar,
         ...tugasStasiun.map((rakit) => () => {
           rakit();
           perluKompil = true;
